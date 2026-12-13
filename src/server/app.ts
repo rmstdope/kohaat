@@ -7,7 +7,7 @@ import { MAX_IMPORT_BYTES, createApi } from "./api";
 import { openDatabase, recordStart } from "./db";
 import { PIN_LENGTH } from "../shared/protocol";
 import { Games, type SocketData } from "./games";
-import { clientAddress } from "./http";
+import { clientAddress, isCrossSite } from "./http";
 import { Quizzes } from "./quizzes";
 
 export interface AppOptions {
@@ -67,11 +67,13 @@ export async function startApp(options: AppOptions): Promise<App> {
         if (!pinPattern.test(pin) || (role !== "host" && role !== "player")) {
           return new Response("Bad request", { status: 400 });
         }
+        // Browsers send Origin on WebSocket handshakes; another site's page is refused.
+        if (isCrossSite(request)) return new Response("Forbidden", { status: 403 });
         if (role === "host") {
           // Only the account that opened the game may run it.
           const user = api.currentUser(request);
           if (!user || !games.isHost(pin, user.id)) return new Response("Forbidden", { status: 403 });
-        } else if (!api.allowPinAttempt(address)) {
+        } else if (!api.allowPin(address, pin)) {
           return new Response("Too many requests", { status: 429 });
         }
         // An unknown PIN is still upgraded, then closed with a code the client understands.

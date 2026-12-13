@@ -22,6 +22,12 @@ export class RateLimiter {
     return window.count <= this.limit;
   }
 
+  /** Whether the key has used up its attempts, without recording a new one. */
+  exceeded(key: string, now: number): boolean {
+    const window = this.windows.get(key);
+    return window !== undefined && now - window.startedAt < this.windowMs && window.count >= this.limit;
+  }
+
   reset(key: string): void {
     this.windows.delete(key);
   }

@@ -13,8 +13,11 @@ const LOGIN_ATTEMPTS = 10;
 const LOGIN_WINDOW_MS = 5 * 60 * 1000;
 /** A quiz export embeds its images as base64, so imports are large. */
 export const MAX_IMPORT_BYTES = 64 * 1024 * 1024;
-/** Guessing PINs is slowed down per address; a family joining from one network fits easily. */
-const PIN_ATTEMPTS = 60;
+/**
+ * Guessing PINs is slowed down per address. Only wrong PINs count, so a whole
+ * family joining and reconnecting from one network is never held back.
+ */
+const PIN_ATTEMPTS = 20;
 const PIN_WINDOW_MS = 5 * 60 * 1000;
 
 export interface ApiContext {
@@ -30,14 +33,21 @@ export interface Api {
   handle(request: Request, address: string): Promise<Response>;
   /** The logged-in user of a request, from its session cookie. */
   currentUser(request: Request): User | undefined;
-  /** Counts one attempt to reach a game by PIN; false when the address has made too many. */
-  allowPinAttempt(address: string): boolean;
+  /**
+   * Whether the address may try to reach the game with this PIN. A wrong PIN
+   * is recorded; after too many, every PIN is refused for a while.
+   */
+  allowPin(address: string, pin: string): boolean;
 }
 
 export function createApi(context: ApiContext): Api {
   const { accounts, quizzes, games, now } = context;
   const pinLimiter = new RateLimiter(PIN_ATTEMPTS, PIN_WINDOW_MS);
-  const allowPinAttempt = (address: string) => pinLimiter.attempt(address, now());
+  const allowPin = (address: string, pin: string) => {
+    if (pinLimiter.exceeded(address, now())) return false;
+    if (!games.exists(pin)) pinLimiter.attempt(address, now());
+    return true;
+  };
   const loginLimiter = new RateLimiter(LOGIN_ATTEMPTS, LOGIN_WINDOW_MS);
 
   const sessionToken = (request: Request) => readCookie(request, SESSION_COOKIE);
@@ -136,7 +146,7 @@ export function createApi(context: ApiContext): Api {
 
     const gameMatch = /^\/api\/games\/(\d+)$/.exec(pathname);
     if (gameMatch && method === "GET") {
-      if (!allowPinAttempt(address)) throw new HttpError(429, "rate-limited");
+      if (!allowPin(address, gameMatch[1]!)) throw new HttpError(429, "rate-limited");
       const quizTitle = games.quizTitle(gameMatch[1]!);
       if (quizTitle === undefined) throw new HttpError(404, "game-not-found");
       const user = currentUser(request);
@@ -191,7 +201,7 @@ export function createApi(context: ApiContext): Api {
 
   return {
     currentUser,
-    allowPinAttempt,
+    allowPin,
     async handle(request, address) {
       try {
         return await route(request, address);

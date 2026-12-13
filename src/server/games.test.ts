@@ -276,11 +276,27 @@ test("an unknown PIN closes the connection with a dedicated code, and the lookup
   expect(await (await api("GET", `/api/games/${pin}`)).json()).toEqual({ quizTitle: "Djur", isHost: true });
 });
 
-test("PIN lookups are rate-limited per address", async () => {
-  const lookup = () => api("GET", "/api/games/123456", undefined, { "X-Forwarded-For": "10.9.9.9" });
-  for (let i = 0; i < 60; i++) expect((await lookup()).status).toBe(404);
-  expect((await lookup()).status).toBe(429);
-  expect((await api("GET", "/api/games/123456", undefined, { "X-Forwarded-For": "10.9.9.10" })).status).toBe(404);
+test("wrong PINs are rate-limited per address; right ones are free until then", async () => {
+  const pin = await createGame();
+  const from = (address: string, code: string) => api("GET", `/api/games/${code}`, undefined, { "X-Forwarded-For": address });
+
+  // Any number of lookups and connections with the right PIN.
+  for (let i = 0; i < 30; i++) expect((await from("10.9.9.9", pin)).status).toBe(200);
+
+  for (let i = 0; i < 20; i++) expect((await from("10.9.9.9", "000000")).status).toBe(404);
+  // Once guessing is detected, even the right PIN is refused, so nothing can be probed.
+  expect((await from("10.9.9.9", "000000")).status).toBe(429);
+  expect((await from("10.9.9.9", pin)).status).toBe(429);
+  const socket = connect<PlayerMessage>(pin, "player", { "X-Forwarded-For": "10.9.9.9" });
+  expect((await socket.closed).code).not.toBe(1000);
+
+  expect((await from("10.9.9.10", pin)).status).toBe(200);
+});
+
+test("a WebSocket from another site's page is refused", async () => {
+  const pin = await createGame();
+  const foreign = connect<HostMessage>(pin, "host", { Cookie: cookie, Origin: "https://evil.example" });
+  expect((await foreign.closed).code).not.toBe(1000);
 });
 
 test("a game needs a quiz with questions, and a login", async () => {
