@@ -1,0 +1,62 @@
+# Kohaat
+
+A quiz game for the family: one shared screen shows the questions, everyone
+answers on their phone. Runs at <https://kohaat.rmstdope.eu>.
+
+## How it works
+
+- **Players** open the site, enter the six-digit game code (or scan the QR
+  code on the shared screen) and pick a name. No account is needed.
+- **Creators** log in to write quizzes and start games. The admin account
+  comes from the server's environment and creates all other accounts.
+- A game lives in the server's memory. Quizzes, accounts and images are stored
+  in SQLite and on disk under the data directory.
+
+## Development
+
+Requires [Bun](https://bun.sh) 1.4.
+
+```sh
+bun install
+cp .env.example .env   # local admin account
+bun run dev            # server on :8080, client with hot reload on :5173
+```
+
+Open <http://localhost:5173>.
+
+| Command | Purpose |
+|---|---|
+| `bun test` | All tests |
+| `bun run typecheck` | TypeScript check |
+| `bun run build` | Production build into `dist/` |
+| `bun run start` | Run the production build |
+
+## Layout
+
+| Path | Contents |
+|---|---|
+| `src/game` | The rules of a game: pure TypeScript, no I/O, time passed in |
+| `src/shared` | Types and validation used by both server and client |
+| `src/server` | HTTP API, WebSocket protocol, SQLite, accounts |
+| `src/client` | The React app; all Swedish texts are in `texts.ts` |
+| `deploy/runtime` | The bundle registered with `rmstdope-infra` |
+
+## Configuration
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `ADMIN_USERNAME`, `ADMIN_PASSWORD` | none | The admin account, created or reset at every start |
+| `DATA_DIR` | `./data` | SQLite database and uploaded images |
+| `PORT` | `8080` | Listening port |
+| `STATIC_DIR` | unset | Built client to serve; unset in development |
+| `REVISION` | `development` | Published at `/release.json` |
+
+## Deployment
+
+Every push to `main` runs the tests, publishes an image to GHCR and uploads a
+`deployment-manifest` artifact, which `rmstdope-infra` on the VPS picks up.
+The deploy bundle in `deploy/runtime` is frozen at registration: changing it
+means registering the app again.
+
+Database migrations in `src/server/db.ts` must stay backward-compatible,
+because a rollback restores the previous image against the migrated database.
