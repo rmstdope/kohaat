@@ -5,10 +5,25 @@ import { join } from "node:path";
 /**
  * Migrations are applied in order at startup, one transaction each. They must
  * stay backward-compatible: the previous release may be restored against a
- * database that a newer release has already migrated.
+ * database that a newer release has already migrated. Never edit a migration
+ * that has been deployed; add a new one.
  */
-const migrations: string[] = [
-  `CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT`,
+const migrations: string[][] = [
+  [`CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT`],
+  [
+    `CREATE TABLE users (
+       id INTEGER PRIMARY KEY,
+       username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+       password_hash TEXT NOT NULL,
+       is_admin INTEGER NOT NULL DEFAULT 0,
+       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+     ) STRICT`,
+    `CREATE TABLE sessions (
+       token_hash TEXT PRIMARY KEY,
+       user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+       expires_at INTEGER NOT NULL
+     ) STRICT`,
+  ],
 ];
 
 export function openDatabase(dataDir: string): Database {
@@ -25,7 +40,7 @@ function migrate(db: Database): void {
   const { user_version: current } = db.query("PRAGMA user_version").get() as { user_version: number };
   for (let version = current; version < migrations.length; version++) {
     db.transaction(() => {
-      db.run(migrations[version]!);
+      for (const statement of migrations[version]!) db.run(statement);
       db.run(`PRAGMA user_version = ${version + 1}`);
     })();
   }

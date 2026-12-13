@@ -1,7 +1,11 @@
 import type { Database } from "bun:sqlite";
 import { join, normalize } from "node:path";
+import type { Credentials } from "../shared/api";
 import type { Status } from "../shared/status";
+import { Accounts } from "./accounts";
+import { createApi } from "./api";
 import { openDatabase, recordStart } from "./db";
+import { clientAddress } from "./http";
 
 export interface AppOptions {
   port: number;
@@ -10,6 +14,10 @@ export interface AppOptions {
   revision: string;
   /** Directory with the built client, or undefined when Vite serves it in dev. */
   staticDir?: string;
+  /** The admin account, created or updated at startup. */
+  admin?: Credentials;
+  /** Clock in milliseconds; replaceable in tests. */
+  now?: () => number;
 }
 
 export interface App {
@@ -19,9 +27,12 @@ export interface App {
 
 const noStore = { "Cache-Control": "no-store" };
 
-export function startApp(options: AppOptions): App {
+export async function startApp(options: AppOptions): Promise<App> {
   const db = openDatabase(options.dataDir);
   const status: Status = { revision: options.revision, starts: recordStart(db) };
+  const accounts = new Accounts(db);
+  if (options.admin) await accounts.ensureAdmin(options.admin.username, options.admin.password);
+  const api = createApi({ accounts, status, now: options.now ?? Date.now });
 
   const server = Bun.serve({
     port: options.port,
@@ -35,14 +46,14 @@ export function startApp(options: AppOptions): App {
             : new Response("unhealthy", { status: 503, headers: noStore });
         case "/release.json":
           return Response.json({ revision: options.revision }, { headers: noStore });
-        case "/api/status":
-          return Response.json(status, { headers: noStore });
         case "/ws":
           return server.upgrade(request)
             ? undefined
             : new Response("Expected a WebSocket upgrade", { status: 426 });
       }
-      if (pathname.startsWith("/api/")) return new Response("Not found", { status: 404 });
+      if (pathname.startsWith("/api/")) {
+        return api(request, clientAddress(request, server.requestIP(request)?.address));
+      }
       if (request.method !== "GET" && request.method !== "HEAD") {
         return new Response("Method not allowed", { status: 405 });
       }

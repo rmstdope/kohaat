@@ -10,9 +10,9 @@ let app: App;
 
 const start = () => startApp({ port: 0, dataDir, revision });
 
-beforeEach(() => {
+beforeEach(async () => {
   dataDir = mkdtempSync(join(tmpdir(), "kohaat-"));
-  app = start();
+  app = await start();
 });
 
 afterEach(async () => {
@@ -36,7 +36,7 @@ test("the start counter survives a restart", async () => {
   const first = await (await fetch(new URL("/api/status", app.url))).json();
   expect(first).toEqual({ revision, starts: 1 });
   await app.stop();
-  app = start();
+  app = await start();
   const second = await (await fetch(new URL("/api/status", app.url))).json();
   expect(second).toEqual({ revision, starts: 2 });
 });
