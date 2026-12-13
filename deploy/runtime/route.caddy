@@ -1,0 +1,4 @@
+kohaat.rmstdope.eu {
+	encode zstd gzip
+	reverse_proxy kohaat-web:8080
+}

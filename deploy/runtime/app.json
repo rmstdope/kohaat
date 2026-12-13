@@ -1,0 +1,19 @@
+{
+  "name": "kohaat",
+  "domain": "kohaat.rmstdope.eu",
+  "profile": "fullstack",
+  "stateful": true,
+  "migration_policy": "backward-compatible",
+  "deployment": {
+    "repository": "rmstdope/kohaat",
+    "workflow": "ci.yml",
+    "branch": "main"
+  },
+  "services": {
+    "web": {
+      "repository": "ghcr.io/rmstdope/kohaat",
+      "port": 8080,
+      "health_path": "/healthz"
+    }
+  }
+}

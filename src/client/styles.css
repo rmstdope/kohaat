@@ -1,0 +1,56 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+  background: #2b1055;
+  color: #fff;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+}
+
+main {
+  width: min(28rem, 100% - 2rem);
+  text-align: center;
+}
+
+h1 {
+  font-size: 3.5rem;
+  margin: 0;
+}
+
+.tagline {
+  margin-top: 0;
+  opacity: 0.8;
+}
+
+dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem 1rem;
+  text-align: left;
+  background: rgb(255 255 255 / 0.1);
+  border-radius: 0.75rem;
+  padding: 1rem 1.25rem;
+}
+
+dt {
+  opacity: 0.8;
+}
+
+dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.good {
+  color: #7dffa0;
+}
+
+.bad {
+  color: #ffb37d;
+}

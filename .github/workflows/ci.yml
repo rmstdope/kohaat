@@ -1,0 +1,78 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      - run: bun test
+      - run: bun run build
+
+  publish:
+    # Images are published only after the checks pass, and only for main.
+    # rmstdope-infra deploys from the deployment-manifest artifact of this run.
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Keep an existing manifest on reruns
+        # A rerun would build a different image for the same revision, which
+        # rmstdope-infra rejects. The first published manifest stays.
+        id: existing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          count=$(gh api --paginate "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts" \
+            --jq '[.artifacts[] | select(.name == "deployment-manifest" and (.expired | not))] | length')
+          echo "found=$([ "$count" -gt 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        if: steps.existing.outputs.found != 'true'
+      - uses: docker/setup-buildx-action@v3
+        if: steps.existing.outputs.found != 'true'
+      - uses: docker/login-action@v3
+        if: steps.existing.outputs.found != 'true'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: build
+        if: steps.existing.outputs.found != 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          platforms: linux/amd64
+          tags: ghcr.io/rmstdope/kohaat:${{ github.sha }}
+          build-args: REVISION=${{ github.sha }}
+          provenance: false
+      - name: Write deployment manifest
+        if: steps.existing.outputs.found != 'true'
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          jq -n --arg revision "$GITHUB_SHA" --arg web "ghcr.io/rmstdope/kohaat@$DIGEST" \
+            '{revision: $revision, images: {web: $web}}' > deployment.json
+          cat deployment.json
+      - uses: actions/upload-artifact@v4
+        if: steps.existing.outputs.found != 'true'
+        with:
+          name: deployment-manifest
+          path: deployment.json
+          retention-days: 90
+          if-no-files-found: error
