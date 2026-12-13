@@ -7,19 +7,64 @@ export const texts = {
   unknownError: "Något gick fel. Försök igen.",
 
   home: {
-    underConstruction: "Spelet är under uppbyggnad. Snart kan du gå med i ett spel här.",
+    pin: "Spelkod",
+    join: "Gå med",
     login: "Logga in för att skapa quiz",
     toQuizzes: "Till mina quiz",
+    version: (revision: string) => `Version ${revision}`,
   },
 
-  status: {
-    revision: "Version",
-    starts: "Antal serverstarter",
-    connection: "Anslutning",
-    connected: "Ansluten",
+  game: {
+    questionOf: (number: number, count: number) => `Fråga ${number} av ${count}`,
+  },
+
+  play: {
+    nickname: "Ditt namn",
+    join: "Gå med",
+    connecting: "Ansluter …",
     reconnecting: "Återansluter …",
-    roundTrip: "Svarstid",
-    reconnects: "Återanslutningar",
+    notFound: "Det finns inget spel med den koden.",
+    removed: "Du har tagits bort från spelet.",
+    closed: "Spelet är avslutat.",
+    toStart: "Till startsidan",
+    joinErrors: {
+      "nickname-taken": "Namnet är upptaget. Välj ett annat.",
+      "nickname-invalid": "Namnet måste vara 1–15 tecken.",
+      "game-over": "Spelet är redan slut.",
+    },
+    points: (score: number) => `${score} poäng`,
+    youAreIn: "Du är med!",
+    seeYourName: "Ser du ditt namn på skärmen?",
+    getReady: "Gör dig redo …",
+    answerSent: "Svaret är registrerat. Väntar på de andra …",
+    correct: "Rätt!",
+    wrong: "Fel",
+    noAnswer: "Tiden tog slut",
+    pointsEarned: (points: number) => `+${points} poäng`,
+    correctWas: "Rätt svar:",
+    rank: (rank: number, count: number) => `Plats ${rank} av ${count}`,
+    lookAtScreen: "Titta på skärmen!",
+    finished: "Spelet är slut",
+  },
+
+  host: {
+    notFound: "Spelet finns inte längre.",
+    notHost: "Bara den som startade spelet kan visa den här skärmen.",
+    toQuizzes: "Till alla quiz",
+    joinAt: "Gå med på",
+    pin: "Spelkod",
+    qrAlt: "QR-kod för att gå med i spelet",
+    waiting: "Väntar på spelare …",
+    playerCount: (count: number) => (count === 1 ? "1 spelare" : `${count} spelare`),
+    remove: (nickname: string) => `Ta bort ${nickname}`,
+    start: "Starta",
+    answered: (count: number) => `av ${count} har svarat`,
+    showScoreboard: "Visa ställningen",
+    showPodium: "Visa vinnarna",
+    scoreboard: "Ställning",
+    nextQuestion: "Nästa fråga",
+    podium: "Vinnare",
+    finish: "Avsluta",
   },
 
   nav: {
@@ -39,6 +84,7 @@ export const texts = {
   quizzes: {
     title: "Quiz",
     create: "Nytt quiz",
+    start: "Starta",
     import: "Importera",
     imported: (title: string) => `Quizet ${title} har importerats.`,
     empty: "Det finns inga quiz än. Skapa det första!",
@@ -132,5 +178,7 @@ export const texts = {
     "image-invalid": "Bilden kunde inte läsas.",
     "image-too-large": "Bilden är för stor.",
     "import-invalid": "Filen är inte ett giltigt Kohaat-quiz.",
+    "quiz-empty": "Quizet har inga frågor än.",
+    "game-not-found": "Det finns inget spel med den koden.",
   } satisfies Record<ApiErrorCode, string>,
 };

@@ -3,7 +3,9 @@ import { AuthProvider } from "./auth";
 import { CreatorLayout } from "./pages/CreatorLayout";
 import { AdminPage } from "./pages/AdminPage";
 import { HomePage } from "./pages/HomePage";
+import { HostPage } from "./pages/HostPage";
 import { LoginPage } from "./pages/LoginPage";
+import { PlayPage } from "./pages/PlayPage";
 import { QuizEditorPage } from "./pages/QuizEditorPage";
 import { QuizzesPage } from "./pages/QuizzesPage";
 
@@ -14,6 +16,8 @@ export function App() {
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/play/:pin" element={<PlayPage />} />
+          <Route path="/host/:pin" element={<HostPage />} />
           <Route element={<CreatorLayout />}>
             <Route path="/quizzes" element={<QuizzesPage />} />
             <Route path="/quizzes/new" element={<QuizEditorPage />} />

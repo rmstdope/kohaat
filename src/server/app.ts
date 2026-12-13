@@ -5,6 +5,8 @@ import type { Status } from "../shared/status";
 import { Accounts } from "./accounts";
 import { MAX_IMPORT_BYTES, createApi } from "./api";
 import { openDatabase, recordStart } from "./db";
+import { PIN_LENGTH } from "../shared/protocol";
+import { Games, type SocketData } from "./games";
 import { clientAddress } from "./http";
 import { Quizzes } from "./quizzes";
 
@@ -19,6 +21,8 @@ export interface AppOptions {
   admin?: Credentials;
   /** Clock in milliseconds; replaceable in tests. */
   now?: () => number;
+  /** Overrides how long a question is shown before its answers; for tests. */
+  introMs?: number;
 }
 
 export interface App {
@@ -36,9 +40,11 @@ export async function startApp(options: AppOptions): Promise<App> {
   const now = options.now ?? Date.now;
   const quizzes = new Quizzes(db, options.dataDir);
   quizzes.collectImages(now());
-  const api = createApi({ accounts, quizzes, status, now });
+  const games = new Games({ now, introMs: options.introMs });
+  const api = createApi({ accounts, quizzes, games, status, now });
+  const pinPattern = new RegExp(`^\\d{${PIN_LENGTH}}$`);
 
-  const server = Bun.serve({
+  const server = Bun.serve<SocketData>({
     port: options.port,
     hostname: "0.0.0.0",
     // Room for a quiz import with embedded images.
@@ -52,14 +58,28 @@ export async function startApp(options: AppOptions): Promise<App> {
             : new Response("unhealthy", { status: 503, headers: noStore });
         case "/release.json":
           return Response.json({ revision: options.revision }, { headers: noStore });
-        case "/ws":
-          return server.upgrade(request)
-            ? undefined
-            : new Response("Expected a WebSocket upgrade", { status: 426 });
       }
-      if (pathname.startsWith("/api/")) {
-        return api(request, clientAddress(request, server.requestIP(request)?.address));
+      const address = clientAddress(request, server.requestIP(request)?.address);
+      if (pathname === "/ws") {
+        const { searchParams } = new URL(request.url);
+        const pin = searchParams.get("pin") ?? "";
+        const role = searchParams.get("role");
+        if (!pinPattern.test(pin) || (role !== "host" && role !== "player")) {
+          return new Response("Bad request", { status: 400 });
+        }
+        if (role === "host") {
+          // Only the account that opened the game may run it.
+          const user = api.currentUser(request);
+          if (!user || !games.isHost(pin, user.id)) return new Response("Forbidden", { status: 403 });
+        } else if (!api.allowPinAttempt(address)) {
+          return new Response("Too many requests", { status: 429 });
+        }
+        // An unknown PIN is still upgraded, then closed with a code the client understands.
+        return server.upgrade(request, { data: { pin, role } })
+          ? undefined
+          : new Response("Expected a WebSocket upgrade", { status: 426 });
       }
+      if (pathname.startsWith("/api/")) return api.handle(request, address);
       if (request.method !== "GET" && request.method !== "HEAD") {
         return new Response("Method not allowed", { status: 405 });
       }
@@ -68,16 +88,16 @@ export async function startApp(options: AppOptions): Promise<App> {
         : new Response("Not found", { status: 404 });
     },
     websocket: {
-      // Skeleton behaviour: echo. Replaced by the game protocol in a later step.
-      message(socket, message) {
-        socket.send(message);
-      },
+      open: (socket) => games.opened(socket),
+      message: (socket, message) => games.received(socket, message),
+      close: (socket) => games.closed(socket),
     },
   });
 
   return {
     url: server.url,
     async stop() {
+      games.stop();
       await server.stop(true);
       db.close();
     },

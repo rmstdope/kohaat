@@ -24,7 +24,9 @@ export type ApiErrorCode =
   | "quiz-invalid"
   | "image-invalid"
   | "image-too-large"
-  | "import-invalid";
+  | "import-invalid"
+  | "quiz-empty"
+  | "game-not-found";
 
 export interface ApiErrorBody {
   error: ApiErrorCode;

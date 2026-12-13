@@ -41,17 +41,11 @@ test("the start counter survives a restart", async () => {
   expect(second).toEqual({ revision, starts: 2 });
 });
 
-test("the WebSocket echoes messages", async () => {
-  const url = new URL("/ws", app.url);
-  url.protocol = "ws:";
-  const socket = new WebSocket(url);
-  const reply = new Promise<string>((resolve, reject) => {
-    socket.onmessage = (event) => resolve(String(event.data));
-    socket.onerror = () => reject(new Error("WebSocket failed"));
-  });
-  socket.onopen = () => socket.send("ping");
-  expect(await reply).toBe("ping");
-  socket.close();
+test("the WebSocket endpoint refuses requests without a valid PIN and role", async () => {
+  for (const query of ["", "?pin=123&role=player", "?pin=123456&role=admin"]) {
+    const response = await fetch(new URL(`/ws${query}`, app.url));
+    expect(response.status).toBe(400);
+  }
 });
 
 test("unknown API paths are 404, not the app shell", async () => {

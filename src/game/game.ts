@@ -31,6 +31,8 @@ export interface GameOptions {
   now: number;
   /** Returns a new unguessable identifier on every call. */
   createId: () => string;
+  /** How long a question's text is shown alone; defaults to INTRO_MS. */
+  introMs?: number;
 }
 
 interface Player {
@@ -74,6 +76,7 @@ const fail = (error: GameError) => ({ ok: false as const, error });
 export class Game {
   private readonly quiz: QuizContent;
   private readonly createId: () => string;
+  private readonly introMs: number;
   /** In join order, which is the final tie-break. */
   private readonly players: Player[] = [];
   private phase: Phase = { name: "lobby" };
@@ -83,6 +86,7 @@ export class Game {
     // Copied so later edits to the quiz cannot affect a game in progress.
     this.quiz = structuredClone(quiz);
     this.createId = options.createId;
+    this.introMs = options.introMs ?? INTRO_MS;
     this.lastActivityAt = options.now;
   }
 
@@ -143,7 +147,7 @@ export class Game {
     if (this.phase.name !== "lobby") return fail("wrong-phase");
     if (this.players.length === 0) return fail("no-players");
     this.touch(now);
-    this.phase = { name: "intro", index: 0, endsAt: now + INTRO_MS };
+    this.phase = { name: "intro", index: 0, endsAt: now + this.introMs };
     return ok;
   }
 
@@ -157,7 +161,7 @@ export class Game {
     }
     if (phase.name === "scoreboard") {
       this.touch(now);
-      this.phase = { name: "intro", index: phase.index + 1, endsAt: now + INTRO_MS };
+      this.phase = { name: "intro", index: phase.index + 1, endsAt: now + this.introMs };
       return ok;
     }
     return fail("wrong-phase");

@@ -1,5 +1,6 @@
 import { type ChangeEvent, useCallback, useEffect, useRef, useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
+import type { CreatedGame } from "../../shared/protocol";
 import type { Quiz, QuizSummary } from "../../shared/quiz";
 import { api, errorMessage } from "../api";
 import { downloadJson } from "../image";
@@ -11,6 +12,14 @@ export function QuizzesPage() {
   const [notice, setNotice] = useState<string>();
   const [deleting, setDeleting] = useState<number>();
   const fileInput = useRef<HTMLInputElement>(null);
+  const navigate = useNavigate();
+
+  const startGame = (quiz: QuizSummary) => {
+    setError(undefined);
+    api<CreatedGame>("POST", "/api/games", { quizId: quiz.id })
+      .then(({ pin }) => navigate(`/host/${pin}`))
+      .catch((caught) => setError(errorMessage(caught)));
+  };
 
   const load = useCallback(async () => {
     const result = await api<{ quizzes: QuizSummary[] }>("GET", "/api/quizzes");
@@ -98,6 +107,9 @@ export function QuizzesPage() {
                   </div>
                   {quiz.description && <div>{quiz.description}</div>}
                 </div>
+                <button type="button" disabled={quiz.questionCount === 0} onClick={() => startGame(quiz)}>
+                  {texts.quizzes.start}
+                </button>
                 <Link to={`/quizzes/${quiz.id}`} className="button quiet">
                   {quiz.canEdit ? texts.quizzes.edit : texts.quizzes.view}
                 </Link>

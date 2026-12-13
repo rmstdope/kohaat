@@ -3,6 +3,8 @@ import type { Status } from "../shared/status";
 import type { Accounts } from "./accounts";
 import { SESSION_LIFETIME_MS } from "./accounts";
 import { HttpError, errorResponse, isCrossSite, json, readCookie, readJson, requireString } from "./http";
+import type { CreatedGame, GameInfo } from "../shared/protocol";
+import type { Games } from "./games";
 import type { Quizzes } from "./quizzes";
 import { RateLimiter } from "./rateLimit";
 
@@ -11,19 +13,31 @@ const LOGIN_ATTEMPTS = 10;
 const LOGIN_WINDOW_MS = 5 * 60 * 1000;
 /** A quiz export embeds its images as base64, so imports are large. */
 export const MAX_IMPORT_BYTES = 64 * 1024 * 1024;
+/** Guessing PINs is slowed down per address; a family joining from one network fits easily. */
+const PIN_ATTEMPTS = 60;
+const PIN_WINDOW_MS = 5 * 60 * 1000;
 
 export interface ApiContext {
   accounts: Accounts;
   quizzes: Quizzes;
+  games: Games;
   status: Status;
   now: () => number;
 }
 
-export type ApiHandler = (request: Request, address: string) => Promise<Response>;
+export interface Api {
+  /** Answers everything under /api/. */
+  handle(request: Request, address: string): Promise<Response>;
+  /** The logged-in user of a request, from its session cookie. */
+  currentUser(request: Request): User | undefined;
+  /** Counts one attempt to reach a game by PIN; false when the address has made too many. */
+  allowPinAttempt(address: string): boolean;
+}
 
-/** Everything under /api/. */
-export function createApi(context: ApiContext): ApiHandler {
-  const { accounts, quizzes, now } = context;
+export function createApi(context: ApiContext): Api {
+  const { accounts, quizzes, games, now } = context;
+  const pinLimiter = new RateLimiter(PIN_ATTEMPTS, PIN_WINDOW_MS);
+  const allowPinAttempt = (address: string) => pinLimiter.attempt(address, now());
   const loginLimiter = new RateLimiter(LOGIN_ATTEMPTS, LOGIN_WINDOW_MS);
 
   const sessionToken = (request: Request) => readCookie(request, SESSION_COOKIE);
@@ -104,10 +118,30 @@ export function createApi(context: ApiContext): ApiHandler {
         return json({ quiz: await quizzes.import(await readJson(request, MAX_IMPORT_BYTES), user) }, { status: 201 });
       }
 
+      case "POST /api/games": {
+        const user = requireUser(request);
+        const quizId = (await readJson(request)).quizId;
+        if (typeof quizId !== "number") throw new HttpError(400, "bad-request");
+        const quiz = quizzes.get(quizId, user);
+        if (quiz.questions.length === 0) throw new HttpError(400, "quiz-empty");
+        const created: CreatedGame = { pin: games.create(quiz, user.id) };
+        return json(created, { status: 201 });
+      }
+
       case "POST /api/images": {
         requireUser(request);
         return json({ imageId: await quizzes.saveImage(await request.bytes()) }, { status: 201 });
       }
+    }
+
+    const gameMatch = /^\/api\/games\/(\d+)$/.exec(pathname);
+    if (gameMatch && method === "GET") {
+      if (!allowPinAttempt(address)) throw new HttpError(429, "rate-limited");
+      const quizTitle = games.quizTitle(gameMatch[1]!);
+      if (quizTitle === undefined) throw new HttpError(404, "game-not-found");
+      const user = currentUser(request);
+      const info: GameInfo = { quizTitle, isHost: user !== undefined && games.isHost(gameMatch[1]!, user.id) };
+      return json(info);
     }
 
     const imageMatch = /^\/api\/images\/([^/]+)$/.exec(pathname);
@@ -155,13 +189,17 @@ export function createApi(context: ApiContext): ApiHandler {
     throw new HttpError(404, "not-found");
   }
 
-  return async (request, address) => {
-    try {
-      return await route(request, address);
-    } catch (error) {
-      if (error instanceof HttpError) return errorResponse(error);
-      console.error(error);
-      return new Response("Internal server error", { status: 500 });
-    }
+  return {
+    currentUser,
+    allowPinAttempt,
+    async handle(request, address) {
+      try {
+        return await route(request, address);
+      } catch (error) {
+        if (error instanceof HttpError) return errorResponse(error);
+        console.error(error);
+        return new Response("Internal server error", { status: 500 });
+      }
+    },
   };
 }
