@@ -1,7 +1,7 @@
 import type { ApiErrorBody, ApiErrorCode } from "../shared/api";
 
 const noStore = { "Cache-Control": "no-store" };
-const MAX_JSON_BYTES = 64 * 1024;
+const MAX_JSON_BYTES = 256 * 1024;
 
 /** Thrown anywhere in a handler to answer with an error code. */
 export class HttpError extends Error {
@@ -23,12 +23,12 @@ export function errorResponse(error: HttpError): Response {
 }
 
 /** Reads a JSON object body; anything else is a bad request. */
-export async function readJson(request: Request): Promise<Record<string, unknown>> {
+export async function readJson(request: Request, maxBytes = MAX_JSON_BYTES): Promise<Record<string, unknown>> {
   if (!request.headers.get("Content-Type")?.startsWith("application/json")) {
     throw new HttpError(400, "bad-request");
   }
   const text = await request.text();
-  if (text.length > MAX_JSON_BYTES) throw new HttpError(400, "bad-request");
+  if (text.length > maxBytes) throw new HttpError(400, "bad-request");
   let value: unknown;
   try {
     value = JSON.parse(text);

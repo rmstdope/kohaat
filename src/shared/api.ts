@@ -20,7 +20,11 @@ export type ApiErrorCode =
   | "username-invalid"
   | "username-taken"
   | "password-too-short"
-  | "cannot-delete-self";
+  | "cannot-delete-self"
+  | "quiz-invalid"
+  | "image-invalid"
+  | "image-too-large"
+  | "import-invalid";
 
 export interface ApiErrorBody {
   error: ApiErrorCode;

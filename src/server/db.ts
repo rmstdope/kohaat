@@ -24,6 +24,18 @@ const migrations: string[][] = [
        expires_at INTEGER NOT NULL
      ) STRICT`,
   ],
+  [
+    // Questions are stored as one JSON document: a quiz is always read and saved whole.
+    `CREATE TABLE quizzes (
+       id INTEGER PRIMARY KEY,
+       owner_id INTEGER REFERENCES users (id) ON DELETE SET NULL,
+       title TEXT NOT NULL,
+       description TEXT NOT NULL DEFAULT '',
+       questions TEXT NOT NULL DEFAULT '[]',
+       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+       updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+     ) STRICT`,
+  ],
 ];
 
 export function openDatabase(dataDir: string): Database {

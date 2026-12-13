@@ -3,14 +3,18 @@ import type { Status } from "../shared/status";
 import type { Accounts } from "./accounts";
 import { SESSION_LIFETIME_MS } from "./accounts";
 import { HttpError, errorResponse, isCrossSite, json, readCookie, readJson, requireString } from "./http";
+import type { Quizzes } from "./quizzes";
 import { RateLimiter } from "./rateLimit";
 
 const SESSION_COOKIE = "kohaat_session";
 const LOGIN_ATTEMPTS = 10;
 const LOGIN_WINDOW_MS = 5 * 60 * 1000;
+/** A quiz export embeds its images as base64, so imports are large. */
+export const MAX_IMPORT_BYTES = 64 * 1024 * 1024;
 
 export interface ApiContext {
   accounts: Accounts;
+  quizzes: Quizzes;
   status: Status;
   now: () => number;
 }
@@ -19,7 +23,7 @@ export type ApiHandler = (request: Request, address: string) => Promise<Response
 
 /** Everything under /api/. */
 export function createApi(context: ApiContext): ApiHandler {
-  const { accounts, now } = context;
+  const { accounts, quizzes, now } = context;
   const loginLimiter = new RateLimiter(LOGIN_ATTEMPTS, LOGIN_WINDOW_MS);
 
   const sessionToken = (request: Request) => readCookie(request, SESSION_COOKIE);
@@ -85,6 +89,50 @@ export function createApi(context: ApiContext): ApiHandler {
         const body = await readJson(request);
         const user = await accounts.create(requireString(body, "username"), requireString(body, "password"));
         return json({ user }, { status: 201 });
+      }
+
+      case "GET /api/quizzes":
+        return json({ quizzes: quizzes.list(requireUser(request)) });
+
+      case "POST /api/quizzes": {
+        const user = requireUser(request);
+        return json({ quiz: quizzes.create(await readJson(request), user) }, { status: 201 });
+      }
+
+      case "POST /api/quizzes/import": {
+        const user = requireUser(request);
+        return json({ quiz: await quizzes.import(await readJson(request, MAX_IMPORT_BYTES), user) }, { status: 201 });
+      }
+
+      case "POST /api/images": {
+        requireUser(request);
+        return json({ imageId: await quizzes.saveImage(await request.bytes()) }, { status: 201 });
+      }
+    }
+
+    const imageMatch = /^\/api\/images\/([^/]+)$/.exec(pathname);
+    if (imageMatch && method === "GET") {
+      // Public: players see question images without an account. Ids are unguessable.
+      const image = await quizzes.image(imageMatch[1]!);
+      if (!image) throw new HttpError(404, "not-found");
+      return new Response(image, {
+        headers: { "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=31536000, immutable" },
+      });
+    }
+
+    const quizMatch = /^\/api\/quizzes\/(\d+)(\/export)?$/.exec(pathname);
+    if (quizMatch) {
+      const user = requireUser(request);
+      const quizId = Number(quizMatch[1]);
+      if (quizMatch[2]) {
+        if (method === "GET") return json(await quizzes.export(quizId, user));
+      } else if (method === "GET") {
+        return json({ quiz: quizzes.get(quizId, user) });
+      } else if (method === "PUT") {
+        return json({ quiz: quizzes.update(quizId, await readJson(request), user) });
+      } else if (method === "DELETE") {
+        quizzes.delete(quizId, user);
+        return json({});
       }
     }
 

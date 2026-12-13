@@ -3,9 +3,10 @@ import { join, normalize } from "node:path";
 import type { Credentials } from "../shared/api";
 import type { Status } from "../shared/status";
 import { Accounts } from "./accounts";
-import { createApi } from "./api";
+import { MAX_IMPORT_BYTES, createApi } from "./api";
 import { openDatabase, recordStart } from "./db";
 import { clientAddress } from "./http";
+import { Quizzes } from "./quizzes";
 
 export interface AppOptions {
   port: number;
@@ -32,11 +33,16 @@ export async function startApp(options: AppOptions): Promise<App> {
   const status: Status = { revision: options.revision, starts: recordStart(db) };
   const accounts = new Accounts(db);
   if (options.admin) await accounts.ensureAdmin(options.admin.username, options.admin.password);
-  const api = createApi({ accounts, status, now: options.now ?? Date.now });
+  const now = options.now ?? Date.now;
+  const quizzes = new Quizzes(db, options.dataDir);
+  quizzes.collectImages(now());
+  const api = createApi({ accounts, quizzes, status, now });
 
   const server = Bun.serve({
     port: options.port,
     hostname: "0.0.0.0",
+    // Room for a quiz import with embedded images.
+    maxRequestBodySize: MAX_IMPORT_BYTES + 1024 * 1024,
     async fetch(request, server) {
       const { pathname } = new URL(request.url);
       switch (pathname) {
