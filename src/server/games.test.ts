@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { CLOSE_GAME_NOT_FOUND, type HostMessage, type PlayerMessage } from "../shared/protocol";
+import { CLOSE_GAME_NOT_FOUND, type HostMessage, type PlayerMessage, type ThemeMessage } from "../shared/protocol";
 import type { QuizInput } from "../shared/quiz";
 import type { HostView, PlayerView } from "../shared/views";
 import { type App, startApp } from "./app";
@@ -154,6 +154,39 @@ test("a whole game: lobby, two questions, podium", async () => {
   const podium = await screen.view("podium");
   expect(podium.standings.map((standing) => standing.nickname)).toEqual(["Anna", "Bo"]);
   expect(await bo.view("podium")).toMatchObject({ rank: 2, playerCount: 2 });
+});
+
+test("the host's theme reaches every screen, including late and reconnecting ones", async () => {
+  const pin = await createGame();
+  const isTheme = (message: HostMessage | PlayerMessage): message is ThemeMessage => message.type === "theme";
+  const screen = host(pin);
+  expect((await screen.next(isTheme)).theme).toBe("classic");
+
+  const anna = player(pin);
+  await anna.send({ type: "join", nickname: "Anna" });
+  await anna.joined();
+  // Still choosing a name: has not joined.
+  const undecided = player(pin);
+  expect((await undecided.next(isTheme)).theme).toBe("classic");
+
+  await screen.send({ type: "theme", theme: "neon" });
+  expect((await screen.next(isTheme)).theme).toBe("neon");
+  expect((await anna.next(isTheme)).theme).toBe("neon");
+  expect((await undecided.next(isTheme)).theme).toBe("neon");
+  expect((await player(pin).next(isTheme)).theme).toBe("neon");
+
+  await screen.send({ type: "theme", theme: "comic-sans" });
+  expect((await screen.next((message): message is Extract<HostMessage, { type: "error" }> => message.type === "error")).error).toBe("bad-message");
+  await anna.send({ type: "theme", theme: "classic" });
+  expect((await anna.error()).error).toBe("bad-message");
+});
+
+test("a game can be opened with a theme; an unknown theme is refused", async () => {
+  const created = (await (await api("POST", "/api/quizzes", quiz)).json()) as { quiz: { id: number } };
+  const game = (await (await api("POST", "/api/games", { quizId: created.quiz.id, theme: "neon" })).json()) as { pin: string };
+  const first = await player(game.pin).next((message): message is ThemeMessage => message.type === "theme");
+  expect(first.theme).toBe("neon");
+  expect((await api("POST", "/api/games", { quizId: created.quiz.id, theme: "nope" })).status).toBe(400);
 });
 
 test("a player who loses the connection rejoins with the token and keeps the score", async () => {

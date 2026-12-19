@@ -1,3 +1,4 @@
+import type { ThemeId } from "./themes";
 import type { HostView, PlayerView } from "./views";
 
 /**
@@ -28,12 +29,20 @@ export type PlayerCommand =
   | { type: "rejoin"; token: string }
   | { type: "answer"; index: number };
 
-export type HostCommand = { type: "start" } | { type: "next" } | { type: "kick"; playerId: string };
+export type HostCommand =
+  | { type: "start" }
+  | { type: "next" }
+  | { type: "kick"; playerId: string }
+  | { type: "theme"; theme: ThemeId };
+
+/** Sent to every connection when it opens and whenever the host changes the theme. */
+export type ThemeMessage = { type: "theme"; theme: ThemeId };
 
 export type PlayerMessage =
   /** Sent once after join or rejoin. The token is what a later rejoin needs. */
   | { type: "joined"; playerId: string; token: string }
   | { type: "view"; view: PlayerView }
+  | ThemeMessage
   | { type: "error"; error: GameErrorCode }
   /** The host removed this player. */
   | { type: "removed" }
@@ -42,6 +51,7 @@ export type PlayerMessage =
 
 export type HostMessage =
   | { type: "view"; view: HostView }
+  | ThemeMessage
   | { type: "error"; error: GameErrorCode }
   | { type: "closed" };
 

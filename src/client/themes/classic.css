@@ -1,0 +1,446 @@
+/*
+ * Classic: a bright, playful quiz-show look. Saturated answer tiles, chunky
+ * buttons with a pressed-down edge, and bouncy entrances.
+ */
+
+.game[data-theme="classic"] {
+  --bg: #1d3fa8;
+  --bg-deep: #142c7a;
+  --surface: rgb(255 255 255 / 0.16);
+  --border: rgb(255 255 255 / 0.45);
+  --accent: #ffd43b;
+  --accent-ink: #1b1b3a;
+  --good: #8ce99a;
+  --danger: #ffa8a8;
+  --answer-ink: #fff;
+  --bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+  background: radial-gradient(120% 90% at 50% 0%, #4263eb 0%, #1d3fa8 55%, #142c7a 100%);
+  font-family: ui-rounded, "SF Pro Rounded", "Nunito", "Trebuchet MS", system-ui, sans-serif;
+}
+
+.game[data-theme="classic"] .answer-0 {
+  --answer: #f2622e;
+}
+
+.game[data-theme="classic"] .answer-1 {
+  --answer: #7b4ddb;
+}
+
+.game[data-theme="classic"] .answer-2 {
+  --answer: #0e9f9f;
+}
+
+.game[data-theme="classic"] .answer-3 {
+  --answer: #d6336c;
+}
+
+/* Backdrop: big soft shapes drifting slowly. */
+
+.game[data-theme="classic"] .backdrop span {
+  display: block;
+  background: rgb(255 255 255 / 0.06);
+  animation: classic-float 22s ease-in-out infinite alternate;
+}
+
+.game[data-theme="classic"] .backdrop span:nth-child(1) {
+  width: 46vmax;
+  height: 46vmax;
+  left: -14vmax;
+  top: -18vmax;
+  border-radius: 50%;
+}
+
+.game[data-theme="classic"] .backdrop span:nth-child(2) {
+  width: 30vmax;
+  height: 30vmax;
+  right: -8vmax;
+  bottom: -10vmax;
+  border-radius: 18%;
+  rotate: 24deg;
+  animation-duration: 28s;
+  animation-direction: alternate-reverse;
+}
+
+.game[data-theme="classic"] .backdrop span:nth-child(3) {
+  width: 18vmax;
+  height: 18vmax;
+  right: 16vmax;
+  top: 8vmax;
+  border-radius: 50%;
+  background: none;
+  border: 2.5vmax solid rgb(255 255 255 / 0.05);
+  animation-duration: 17s;
+}
+
+@keyframes classic-float {
+  from {
+    translate: 0 0;
+  }
+  to {
+    translate: 4vmax 3vmax;
+  }
+}
+
+/* Answers: solid colour with a darker bottom edge, like a physical button. */
+
+.game[data-theme="classic"] .answer {
+  border: 0;
+  border-radius: 0.6em;
+  box-shadow: 0 0.3em 0 color-mix(in srgb, var(--answer) 62%, #000);
+  text-shadow: 0 0.06em 0 rgb(0 0 0 / 0.2);
+}
+
+.game[data-theme="classic"] .answer .letter {
+  background: #fff;
+  color: var(--answer);
+  text-shadow: none;
+}
+
+.game[data-theme="classic"] .host-answers .answer,
+.game[data-theme="classic"] .play-answers .answer {
+  animation: classic-pop 450ms var(--bounce) backwards;
+  animation-delay: calc(var(--i) * 70ms + 100ms);
+}
+
+@keyframes classic-pop {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+
+.game[data-theme="classic"] .play-answers .answer {
+  transition:
+    translate 80ms,
+    box-shadow 80ms,
+    opacity 200ms;
+}
+
+.game[data-theme="classic"] .play-answers .answer:active:not(:disabled) {
+  translate: 0 0.3em;
+  box-shadow: 0 0 0 color-mix(in srgb, var(--answer) 62%, #000);
+}
+
+.game[data-theme="classic"] .answer.chosen {
+  outline: 0.25rem solid #fff;
+  outline-offset: 0.15rem;
+}
+
+.game[data-theme="classic"] .answer.correct {
+  outline: 0.3rem solid #fff;
+  outline-offset: 0.15rem;
+  animation: classic-tada 900ms ease-in-out 200ms backwards;
+}
+
+.game[data-theme="classic"] .answer.dimmed {
+  box-shadow: none;
+}
+
+@keyframes classic-tada {
+  0% {
+    scale: 0.9;
+  }
+  30%,
+  60% {
+    scale: 1.06;
+    rotate: -1.5deg;
+  }
+  45%,
+  75% {
+    scale: 1.06;
+    rotate: 1.5deg;
+  }
+}
+
+.game[data-theme="classic"] .check {
+  animation: classic-pop 400ms var(--bounce) 500ms backwards;
+}
+
+/* Buttons */
+
+.game[data-theme="classic"] button:not(.answer):not(.quiet),
+.game[data-theme="classic"] .theme-picker button[aria-pressed="true"] {
+  border-radius: 999px;
+  box-shadow: 0 0.25em 0 #b88a00;
+  transition:
+    translate 80ms,
+    box-shadow 80ms;
+}
+
+.game[data-theme="classic"] button:not(.answer):not(.quiet):active:not(:disabled) {
+  translate: 0 0.25em;
+  box-shadow: none;
+}
+
+.game[data-theme="classic"] button.quiet,
+.game[data-theme="classic"] .button.quiet {
+  border-radius: 999px;
+}
+
+.game[data-theme="classic"] .start:not(:disabled) {
+  animation: classic-nudge 2.4s ease-in-out infinite;
+}
+
+@keyframes classic-nudge {
+  0%,
+  80%,
+  100% {
+    scale: 1;
+  }
+  90% {
+    scale: 1.07;
+  }
+}
+
+/* Questions and headings */
+
+.game[data-theme="classic"] .host-question,
+.game[data-theme="classic"] .play-main h1 {
+  text-shadow: 0 0.07em 0 rgb(0 0 0 / 0.25);
+}
+
+.game[data-theme="classic"] .host-question,
+.game[data-theme="classic"] .scene-intro h1,
+.game[data-theme="classic"] .play-question {
+  animation: classic-drop 500ms var(--bounce) backwards;
+}
+
+@keyframes classic-drop {
+  from {
+    opacity: 0;
+    translate: 0 -40%;
+  }
+}
+
+.game[data-theme="classic"] .host-image:is(img) {
+  border: 0.35em solid #fff;
+  box-shadow: 0 0.4em 1.2em rgb(0 0 0 / 0.3);
+  rotate: -1deg;
+  animation: classic-pop 500ms var(--bounce) 150ms backwards;
+}
+
+/* Countdowns */
+
+.game[data-theme="classic"] .countdown-bar {
+  height: 1rem;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.25);
+}
+
+.game[data-theme="classic"] .countdown-bar.urgent > div {
+  background: #ff6b6b;
+}
+
+.game[data-theme="classic"] .timer .countdown-number {
+  display: grid;
+  place-items: center;
+  width: 2em;
+  height: 2em;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: 0 0.1em 0 #b88a00;
+}
+
+.game[data-theme="classic"] .tick {
+  animation: classic-tick 350ms var(--bounce);
+}
+
+.game[data-theme="classic"] .timer .countdown-number.urgent {
+  background: #ff6b6b;
+  color: #fff;
+  box-shadow: 0 0.1em 0 #c92a2a;
+  animation: classic-wobble 500ms ease-in-out;
+}
+
+@keyframes classic-tick {
+  from {
+    scale: 1.25;
+  }
+}
+
+@keyframes classic-wobble {
+  0% {
+    scale: 1.3;
+  }
+  30% {
+    rotate: -8deg;
+  }
+  60% {
+    rotate: 8deg;
+  }
+}
+
+/* Reveal */
+
+.game[data-theme="classic"] .bar {
+  border-radius: 0.5rem 0.5rem 0 0;
+  animation: classic-grow 700ms var(--bounce) backwards;
+  animation-delay: calc(var(--i) * 100ms + 150ms);
+}
+
+@keyframes classic-grow {
+  from {
+    scale: 1 0;
+  }
+}
+
+.game[data-theme="classic"] .bar-count {
+  font-weight: 800;
+  animation: classic-pop 300ms var(--bounce) backwards;
+  animation-delay: calc(var(--i) * 100ms + 600ms);
+}
+
+/* Lobby */
+
+.game[data-theme="classic"] .pin {
+  text-shadow: 0 0.07em 0 rgb(0 0 0 / 0.25);
+}
+
+.game[data-theme="classic"] .pin span {
+  animation: classic-pop 500ms var(--bounce) backwards;
+  animation-delay: calc(var(--i) * 80ms);
+}
+
+.game[data-theme="classic"] .qr {
+  border: 0.3em solid #fff;
+  box-shadow: 0 0.4em 1.2em rgb(0 0 0 / 0.3);
+  animation: classic-pop 500ms var(--bounce) 400ms backwards;
+}
+
+.game[data-theme="classic"] .lobby-players li {
+  background: #fff;
+  color: var(--accent-ink);
+  box-shadow: 0 0.15em 0 rgb(0 0 0 / 0.25);
+  animation: classic-pop 450ms var(--bounce) backwards;
+}
+
+.game[data-theme="classic"] .lobby-players li button {
+  color: var(--accent-ink);
+  border-color: rgb(0 0 0 / 0.25);
+}
+
+/* Standings */
+
+.game[data-theme="classic"] .standings li,
+.game[data-theme="classic"] .podium li {
+  box-shadow: 0 0.15em 0 rgb(0 0 0 / 0.2);
+}
+
+.game[data-theme="classic"] .standings li {
+  animation: classic-rise 450ms var(--bounce) backwards;
+  animation-delay: calc(var(--i) * 110ms + 150ms);
+}
+
+.game[data-theme="classic"] .podium li {
+  animation: classic-rise 600ms var(--bounce) backwards;
+  animation-delay: calc(var(--i) * 700ms + 300ms);
+}
+
+@keyframes classic-rise {
+  from {
+    opacity: 0;
+    translate: 0 60%;
+    scale: 0.9;
+  }
+}
+
+.game[data-theme="classic"] .podium .place-1 strong::after {
+  content: " ★";
+}
+
+/* Player screen */
+
+.game[data-theme="classic"] .waiting {
+  display: flex;
+  justify-content: center;
+  gap: 0.6rem;
+}
+
+.game[data-theme="classic"] .waiting span {
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: classic-hop 900ms ease-in-out infinite;
+}
+
+.game[data-theme="classic"] .waiting span:nth-child(2) {
+  animation-delay: 150ms;
+}
+
+.game[data-theme="classic"] .waiting span:nth-child(3) {
+  animation-delay: 300ms;
+}
+
+@keyframes classic-hop {
+  0%,
+  60%,
+  100% {
+    translate: 0 0;
+  }
+  30% {
+    translate: 0 -0.9rem;
+  }
+}
+
+.game[data-theme="classic"] .result h1 {
+  font-size: 3rem;
+}
+
+.game[data-theme="classic"] .result.correct h1 {
+  animation: classic-pop 500ms var(--bounce) backwards;
+}
+
+.game[data-theme="classic"] .result.wrong h1 {
+  animation: classic-shake 450ms ease-in-out;
+}
+
+.game[data-theme="classic"] .result .big {
+  animation: classic-rise 450ms var(--bounce) 250ms backwards;
+}
+
+@keyframes classic-shake {
+  20%,
+  60% {
+    translate: -0.5rem 0;
+  }
+  40%,
+  80% {
+    translate: 0.5rem 0;
+  }
+}
+
+/* A burst of coloured dots behind a right answer and a medal place. */
+.game[data-theme="classic"] .result.correct .burst,
+.game[data-theme="classic"] .medal .burst {
+  display: block;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  pointer-events: none;
+  box-shadow:
+    0 -7rem 0 #ffd43b,
+    5rem -5rem 0 #f2622e,
+    7rem 0 0 #8ce99a,
+    5rem 5rem 0 #d6336c,
+    0 7rem 0 #ffd43b,
+    -5rem 5rem 0 #0e9f9f,
+    -7rem 0 0 #fff,
+    -5rem -5rem 0 #7b4ddb;
+  animation: classic-burst 900ms ease-out both;
+}
+
+@keyframes classic-burst {
+  from {
+    scale: 0.1;
+    opacity: 1;
+  }
+  to {
+    scale: 1.8;
+    opacity: 0;
+  }
+}

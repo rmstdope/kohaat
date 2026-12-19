@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router";
 import type { CreatedGame } from "../../shared/protocol";
 import type { Quiz, QuizSummary } from "../../shared/quiz";
 import { api, errorMessage } from "../api";
+import { preferredTheme } from "../game/theme";
 import { downloadJson } from "../image";
 import { texts } from "../texts";
 
@@ -16,7 +17,7 @@ export function QuizzesPage() {
 
   const startGame = (quiz: QuizSummary) => {
     setError(undefined);
-    api<CreatedGame>("POST", "/api/games", { quizId: quiz.id })
+    api<CreatedGame>("POST", "/api/games", { quizId: quiz.id, theme: preferredTheme.get() })
       .then(({ pin }) => navigate(`/host/${pin}`))
       .catch((caught) => setError(errorMessage(caught)));
   };

@@ -7,6 +7,9 @@ export interface Deadline {
   totalMs: number;
 }
 
+/** From this many seconds left, the countdown is marked urgent for themes to style. */
+const URGENT_SECONDS = 5;
+
 export function deadlineFrom(remainingMs: number, totalMs: number): Deadline {
   return { endsAt: performance.now() + remainingMs, totalMs };
 }
@@ -26,8 +29,9 @@ function useRemaining(deadline: Deadline): number {
 export function CountdownBar({ deadline }: { deadline: Deadline }) {
   const remaining = useRemaining(deadline);
   const fraction = deadline.totalMs > 0 ? Math.min(remaining / deadline.totalMs, 1) : 0;
+  const urgent = deadline.totalMs > URGENT_SECONDS * 1000 && remaining <= URGENT_SECONDS * 1000;
   return (
-    <div className="countdown-bar" aria-hidden="true">
+    <div className={`countdown-bar${urgent ? " urgent" : ""}`} aria-hidden="true">
       <div style={{ width: `${fraction * 100}%` }} />
     </div>
   );
@@ -35,6 +39,11 @@ export function CountdownBar({ deadline }: { deadline: Deadline }) {
 
 /** Whole seconds left, counted so that 0 only shows when the time is up. */
 export function CountdownNumber({ deadline }: { deadline: Deadline }) {
-  const remaining = useRemaining(deadline);
-  return <span className="countdown-number">{Math.ceil(remaining / 1000)}</span>;
+  const seconds = Math.ceil(useRemaining(deadline) / 1000);
+  // Keyed by the value, so a theme's animation replays on every tick.
+  return (
+    <span key={seconds} className={`countdown-number tick${seconds <= URGENT_SECONDS ? " urgent" : ""}`}>
+      {seconds}
+    </span>
+  );
 }

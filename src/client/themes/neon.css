@@ -1,0 +1,929 @@
+/*
+ * Neon: a dark, futuristic look. A moving grid floor, drifting light, glowing
+ * outlines, and everything arrives with a glitch.
+ */
+
+.game[data-theme="neon"] {
+  --bg: #05060f;
+  --bg-deep: #0a0d1f;
+  --surface: rgb(0 240 255 / 0.07);
+  --border: rgb(0 240 255 / 0.45);
+  --accent: #00f0ff;
+  --accent-ink: #031018;
+  --neon-2: #ff2bd6;
+  --good: #39ff88;
+  --danger: #ff3d81;
+  --answer-ink: #fff;
+  --glow: 0 0 0.5em rgb(0 240 255 / 0.65);
+  --snap: cubic-bezier(0.2, 0.9, 0.2, 1);
+  background: radial-gradient(110% 70% at 50% 100%, #1b0b3a 0%, #05060f 62%);
+  font-family: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+  letter-spacing: 0.02em;
+}
+
+.game[data-theme="neon"] .answer-0 {
+  --answer: #00f0ff;
+}
+
+.game[data-theme="neon"] .answer-1 {
+  --answer: #ff2bd6;
+}
+
+.game[data-theme="neon"] .answer-2 {
+  --answer: #f9f871;
+}
+
+.game[data-theme="neon"] .answer-3 {
+  --answer: #39ff88;
+}
+
+/* Backdrop: a grid floor rushing towards the viewer, drifting light, scanlines. */
+
+.game[data-theme="neon"] .backdrop span {
+  display: block;
+}
+
+.game[data-theme="neon"] .backdrop span:nth-child(1) {
+  left: -60%;
+  right: -60%;
+  bottom: -2%;
+  height: 80%;
+  background-image:
+    linear-gradient(rgb(0 240 255 / 0.55) 2px, transparent 2px),
+    linear-gradient(90deg, rgb(255 43 214 / 0.5) 2px, transparent 2px);
+  background-size: 7vmin 7vmin;
+  transform: perspective(60vmin) rotateX(60deg);
+  transform-origin: 50% 100%;
+  mask-image: linear-gradient(to top, #000 10%, transparent 80%);
+  animation: neon-grid 1.6s linear infinite;
+}
+
+@keyframes neon-grid {
+  to {
+    background-position: 0 7vmin;
+  }
+}
+
+.game[data-theme="neon"] .backdrop span:nth-child(2) {
+  inset: -25%;
+  background:
+    radial-gradient(32vmax circle at 22% 28%, rgb(255 43 214 / 0.2), transparent 62%),
+    radial-gradient(36vmax circle at 78% 18%, rgb(0 240 255 / 0.18), transparent 62%),
+    radial-gradient(26vmax circle at 55% 70%, rgb(57 255 136 / 0.08), transparent 62%);
+  animation: neon-drift 16s ease-in-out infinite alternate;
+}
+
+@keyframes neon-drift {
+  from {
+    translate: -4% -3%;
+    rotate: -4deg;
+  }
+  to {
+    translate: 5% 4%;
+    rotate: 5deg;
+  }
+}
+
+.game[data-theme="neon"] .backdrop span:nth-child(3) {
+  inset: 0;
+  background: repeating-linear-gradient(to bottom, transparent 0 3px, rgb(255 255 255 / 0.035) 3px 4px);
+}
+
+.game[data-theme="neon"] .backdrop span:nth-child(3)::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 24vh;
+  background: linear-gradient(to bottom, transparent, rgb(0 240 255 / 0.08), transparent);
+  animation: neon-sweep 6s linear infinite;
+}
+
+@keyframes neon-sweep {
+  from {
+    translate: 0 -30vh;
+  }
+  to {
+    translate: 0 110vh;
+  }
+}
+
+/* Type */
+
+.game[data-theme="neon"] .host-meta,
+.game[data-theme="neon"] .play-main .muted,
+.game[data-theme="neon"] .host-side span:not(.countdown-number) {
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+  font-size: 0.7em;
+  color: var(--accent);
+  opacity: 0.9;
+}
+
+.game[data-theme="neon"] .host-question,
+.game[data-theme="neon"] .play-main h1,
+.game[data-theme="neon"] .play-question,
+.game[data-theme="neon"] .logo {
+  font-family: "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  text-shadow:
+    0 0 0.35em rgb(0 240 255 / 0.7),
+    0 0 1.2em rgb(0 240 255 / 0.35);
+  animation:
+    neon-glitch-in 700ms steps(1, end) backwards,
+    neon-flicker 7s linear 1s infinite;
+}
+
+/* Arrives torn in slices with split colour channels, then snaps together. */
+@keyframes neon-glitch-in {
+  0% {
+    opacity: 0;
+    translate: -4% 0;
+    clip-path: inset(0 0 70% 0);
+    text-shadow:
+      -0.14em 0 var(--neon-2),
+      0.14em 0 var(--accent);
+  }
+  15% {
+    opacity: 1;
+    translate: 3% 0;
+    clip-path: inset(55% 0 5% 0);
+  }
+  30% {
+    translate: -2% 0;
+    clip-path: inset(20% 0 40% 0);
+    text-shadow:
+      0.1em 0 var(--neon-2),
+      -0.1em 0 var(--accent);
+  }
+  45% {
+    translate: 1.5% 0;
+    clip-path: inset(0 0 25% 0);
+  }
+  60% {
+    translate: -1% 0;
+    clip-path: inset(35% 0 0 0);
+    text-shadow:
+      -0.05em 0 var(--neon-2),
+      0.05em 0 var(--accent);
+  }
+  80% {
+    translate: 0.5% 0;
+    clip-path: inset(0);
+  }
+}
+
+@keyframes neon-flicker {
+  0%,
+  91%,
+  93%,
+  96%,
+  100% {
+    opacity: 1;
+  }
+  92% {
+    opacity: 0.55;
+  }
+  94.5% {
+    opacity: 0.75;
+  }
+}
+
+/* Answers: dark glass with a glowing outline in the answer's colour. */
+
+.game[data-theme="neon"] .answer {
+  border: 2px solid var(--answer);
+  border-radius: 1em 0.2em;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--answer) 22%, #05060f),
+    color-mix(in srgb, var(--answer) 8%, #05060f)
+  );
+  box-shadow:
+    0 0 1em color-mix(in srgb, var(--answer) 55%, transparent),
+    inset 0 0 1.4em color-mix(in srgb, var(--answer) 22%, transparent);
+  text-shadow: 0 0 0.5em color-mix(in srgb, var(--answer) 80%, transparent);
+}
+
+/* The letter stays upright inside a diamond. */
+.game[data-theme="neon"] .answer .letter {
+  position: relative;
+  background: transparent;
+  color: var(--answer);
+}
+
+.game[data-theme="neon"] .answer .letter::before {
+  content: "";
+  position: absolute;
+  inset: 0.1em;
+  border: 2px solid currentColor;
+  border-radius: 0.2em;
+  rotate: 45deg;
+  box-shadow: 0 0 0.5em color-mix(in srgb, var(--answer) 70%, transparent);
+}
+
+.game[data-theme="neon"] .host-answers .answer,
+.game[data-theme="neon"] .play-answers .answer {
+  animation:
+    neon-tile-in 550ms var(--snap) backwards,
+    neon-breathe 2.6s ease-in-out infinite alternate;
+  animation-delay:
+    calc(var(--i) * 110ms + 150ms),
+    calc(var(--i) * -650ms);
+}
+
+@keyframes neon-tile-in {
+  0% {
+    opacity: 0;
+    translate: 0 45%;
+    scale: 0.9;
+    filter: blur(10px) brightness(4);
+  }
+  60% {
+    filter: blur(0) brightness(1.8);
+  }
+}
+
+@keyframes neon-breathe {
+  from {
+    filter: brightness(0.92);
+  }
+  to {
+    filter: brightness(1.18);
+  }
+}
+
+.game[data-theme="neon"] .play-answers .answer {
+  transition:
+    scale 90ms,
+    opacity 250ms;
+}
+
+.game[data-theme="neon"] .play-answers .answer:active:not(:disabled) {
+  scale: 0.95;
+  filter: brightness(2.2);
+}
+
+.game[data-theme="neon"] .answer.chosen {
+  background: var(--answer);
+  color: var(--accent-ink);
+  text-shadow: none;
+  animation: neon-lock 500ms ease-out;
+}
+
+.game[data-theme="neon"] .answer.chosen .letter {
+  color: var(--accent-ink);
+}
+
+@keyframes neon-lock {
+  0% {
+    filter: brightness(4);
+    scale: 1.06;
+  }
+}
+
+.game[data-theme="neon"] .answer.dimmed {
+  opacity: 0.2;
+  filter: grayscale(0.7);
+  animation: none;
+}
+
+.game[data-theme="neon"] .answer.correct {
+  border-color: #fff;
+  background: color-mix(in srgb, var(--answer) 45%, #05060f);
+  animation: neon-correct 900ms ease-in-out infinite alternate;
+}
+
+@keyframes neon-correct {
+  from {
+    filter: brightness(1);
+    scale: 1;
+  }
+  to {
+    filter: brightness(1.7);
+    scale: 1.025;
+  }
+}
+
+.game[data-theme="neon"] .check {
+  color: #fff;
+  text-shadow: 0 0 0.5em #fff;
+  animation: neon-materialize 500ms var(--snap) 300ms backwards;
+}
+
+/* Buttons: outlined, with a light sweeping across. */
+
+.game[data-theme="neon"] button:not(.answer),
+.game[data-theme="neon"] .button {
+  position: relative;
+  overflow: hidden;
+  border: 2px solid var(--accent);
+  border-radius: 0.25em;
+  background: rgb(0 240 255 / 0.08);
+  color: var(--accent);
+  font-family: inherit;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  text-shadow: var(--glow);
+  box-shadow:
+    0 0 0.9em rgb(0 240 255 / 0.4),
+    inset 0 0 0.9em rgb(0 240 255 / 0.15);
+  transition:
+    background 150ms,
+    scale 90ms;
+}
+
+.game[data-theme="neon"] button:not(.answer):not(:disabled)::after,
+.game[data-theme="neon"] .button::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 40%;
+  background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.35), transparent);
+  translate: -150% 0;
+  animation: neon-shine 3.2s ease-in-out infinite;
+}
+
+@keyframes neon-shine {
+  0%,
+  55% {
+    translate: -150% 0;
+  }
+  100% {
+    translate: 400% 0;
+  }
+}
+
+.game[data-theme="neon"] button:not(.answer):active:not(:disabled) {
+  scale: 0.96;
+  background: rgb(0 240 255 / 0.3);
+}
+
+.game[data-theme="neon"] button:not(.answer):disabled {
+  box-shadow: none;
+  text-shadow: none;
+}
+
+.game[data-theme="neon"] .start:not(:disabled) {
+  animation: neon-pulse 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes neon-pulse {
+  from {
+    box-shadow:
+      0 0 0.6em rgb(0 240 255 / 0.35),
+      inset 0 0 0.9em rgb(0 240 255 / 0.15);
+  }
+  to {
+    box-shadow:
+      0 0 2.2em rgb(0 240 255 / 0.85),
+      inset 0 0 1.4em rgb(0 240 255 / 0.35);
+  }
+}
+
+.game[data-theme="neon"] .theme-picker button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+  text-shadow: none;
+}
+
+/* Countdowns */
+
+.game[data-theme="neon"] .countdown-bar {
+  height: 0.6rem;
+  border-radius: 0;
+  background: rgb(255 255 255 / 0.08);
+  overflow: visible;
+}
+
+.game[data-theme="neon"] .countdown-bar > div {
+  border-radius: 0;
+  background-image:
+    repeating-linear-gradient(115deg, transparent 0 0.7em, rgb(255 255 255 / 0.35) 0.7em 0.95em),
+    linear-gradient(90deg, var(--neon-2), var(--accent));
+  background-size:
+    3.3em 100%,
+    100% 100%;
+  box-shadow:
+    0 0 1em rgb(0 240 255 / 0.8),
+    0 0 2.5em rgb(255 43 214 / 0.4);
+  animation: neon-stripes 900ms linear infinite;
+}
+
+@keyframes neon-stripes {
+  to {
+    background-position:
+      3.3em 0,
+      0 0;
+  }
+}
+
+.game[data-theme="neon"] .countdown-bar.urgent > div {
+  background-image:
+    repeating-linear-gradient(115deg, transparent 0 0.7em, rgb(255 255 255 / 0.4) 0.7em 0.95em),
+    linear-gradient(90deg, #ff3d81, #ff9f1c);
+  box-shadow: 0 0 1.4em rgb(255 61 129 / 0.95);
+  animation:
+    neon-stripes 350ms linear infinite,
+    neon-alarm 500ms ease-in-out infinite alternate;
+}
+
+@keyframes neon-alarm {
+  from {
+    filter: brightness(0.8);
+  }
+  to {
+    filter: brightness(1.6);
+  }
+}
+
+.game[data-theme="neon"] .countdown-number {
+  color: var(--accent);
+  text-shadow:
+    0 0 0.3em rgb(0 240 255 / 0.9),
+    0 0 1em rgb(0 240 255 / 0.5);
+}
+
+.game[data-theme="neon"] .tick {
+  animation: neon-tick 450ms var(--snap);
+}
+
+@keyframes neon-tick {
+  from {
+    scale: 1.7;
+    opacity: 0.2;
+    filter: blur(6px);
+  }
+}
+
+.game[data-theme="neon"] .countdown-number.urgent {
+  color: var(--danger);
+  text-shadow:
+    0 0 0.3em rgb(255 61 129 / 0.95),
+    0 0 1.2em rgb(255 61 129 / 0.6);
+  animation:
+    neon-tick 450ms var(--snap),
+    neon-jitter 250ms steps(2, end) 2;
+}
+
+@keyframes neon-jitter {
+  0% {
+    translate: -0.06em 0.03em;
+  }
+  50% {
+    translate: 0.06em -0.03em;
+  }
+}
+
+/* The timer sits inside two counter-rotating arcs. */
+.game[data-theme="neon"] .timer {
+  position: relative;
+  min-height: 6.5em;
+}
+
+.game[data-theme="neon"] .timer::before,
+.game[data-theme="neon"] .timer::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 6em;
+  height: 6em;
+  translate: -50% -50%;
+  border-radius: 50%;
+  border: 3px solid transparent;
+  border-top-color: var(--accent);
+  border-bottom-color: var(--accent);
+  filter: drop-shadow(0 0 0.4em var(--accent));
+  animation: neon-spin 3s linear infinite;
+}
+
+.game[data-theme="neon"] .timer::after {
+  width: 4.9em;
+  height: 4.9em;
+  border-color: transparent;
+  border-left-color: var(--neon-2);
+  border-right-color: var(--neon-2);
+  filter: drop-shadow(0 0 0.4em var(--neon-2));
+  animation-duration: 2s;
+  animation-direction: reverse;
+}
+
+@keyframes neon-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+
+/* Question image: a framed hologram that scans in. */
+
+.game[data-theme="neon"] .host-image:is(img) {
+  border: 2px solid var(--accent);
+  border-radius: 0.2em;
+  box-shadow:
+    0 0 1.5em rgb(0 240 255 / 0.5),
+    0 0 4em rgb(255 43 214 / 0.2);
+  animation: neon-scan-in 800ms var(--snap) 100ms backwards;
+}
+
+@keyframes neon-scan-in {
+  0% {
+    opacity: 0;
+    clip-path: inset(0 0 100% 0);
+    filter: brightness(3) hue-rotate(60deg);
+  }
+  70% {
+    filter: brightness(1.4) hue-rotate(0deg);
+  }
+  100% {
+    clip-path: inset(0);
+  }
+}
+
+/* Reveal */
+
+.game[data-theme="neon"] .bar {
+  border-radius: 0;
+  background: linear-gradient(to top, color-mix(in srgb, var(--answer) 20%, transparent), var(--answer));
+  box-shadow: 0 0 1.2em color-mix(in srgb, var(--answer) 70%, transparent);
+  animation: neon-rise 900ms var(--snap) backwards;
+  animation-delay: calc(var(--i) * 130ms + 200ms);
+}
+
+@keyframes neon-rise {
+  from {
+    scale: 1 0;
+    filter: brightness(3);
+  }
+}
+
+.game[data-theme="neon"] .bar-count {
+  color: var(--answer);
+  font-weight: 800;
+  text-shadow: 0 0 0.5em var(--answer);
+  animation: neon-materialize 400ms var(--snap) backwards;
+  animation-delay: calc(var(--i) * 130ms + 800ms);
+}
+
+@keyframes neon-materialize {
+  from {
+    opacity: 0;
+    scale: 1.6;
+    filter: blur(10px);
+  }
+}
+
+/* Lobby */
+
+.game[data-theme="neon"] .lobby-join strong {
+  color: var(--accent);
+  text-shadow: var(--glow);
+}
+
+.game[data-theme="neon"] .pin {
+  perspective: 6em;
+}
+
+.game[data-theme="neon"] .pin span {
+  padding: 0 0.14em;
+  border: 2px solid var(--border);
+  border-radius: 0.1em;
+  background: rgb(0 240 255 / 0.07);
+  color: #fff;
+  text-shadow:
+    0 0 0.2em rgb(0 240 255 / 0.9),
+    0 0 0.7em rgb(0 240 255 / 0.6);
+  box-shadow:
+    0 0 0.4em rgb(0 240 255 / 0.4),
+    inset 0 0 0.4em rgb(0 240 255 / 0.2);
+  animation:
+    neon-flip-in 600ms var(--snap) backwards,
+    neon-flicker 5s linear infinite;
+  animation-delay:
+    calc(var(--i) * 110ms),
+    calc(var(--i) * -1.7s);
+}
+
+@keyframes neon-flip-in {
+  from {
+    opacity: 0;
+    rotate: x -100deg;
+    filter: brightness(4);
+  }
+}
+
+.game[data-theme="neon"] .qr {
+  padding: 0.2em;
+  border: 2px solid var(--accent);
+  border-radius: 0.2em;
+  background: #fff;
+  animation:
+    neon-scan-in 900ms var(--snap) 500ms backwards,
+    neon-qr-glow 2.2s ease-in-out infinite alternate;
+}
+
+@keyframes neon-qr-glow {
+  from {
+    box-shadow: 0 0 0.8em rgb(0 240 255 / 0.45);
+  }
+  to {
+    box-shadow:
+      0 0 2em rgb(0 240 255 / 0.9),
+      0 0 4em rgb(255 43 214 / 0.35);
+  }
+}
+
+.game[data-theme="neon"] .lobby-players li {
+  border: 1px solid var(--neon-2);
+  border-radius: 0.2em;
+  background: rgb(255 43 214 / 0.1);
+  text-shadow: 0 0 0.5em rgb(255 43 214 / 0.9);
+  box-shadow: 0 0 0.9em rgb(255 43 214 / 0.35);
+  animation: neon-materialize 550ms var(--snap) backwards;
+}
+
+.game[data-theme="neon"] .lobby-players li button {
+  letter-spacing: 0;
+  border-radius: 0.2em;
+}
+
+/* Standings */
+
+.game[data-theme="neon"] .standings li,
+.game[data-theme="neon"] .podium li {
+  border-left: 3px solid var(--accent);
+  border-radius: 0;
+  background: linear-gradient(90deg, rgb(0 240 255 / 0.16), rgb(0 240 255 / 0.02));
+  box-shadow: -0.4em 0 1.2em -0.4em rgb(0 240 255 / 0.7);
+}
+
+.game[data-theme="neon"] .standings li {
+  animation: neon-slide-in 550ms var(--snap) backwards;
+  animation-delay: calc(var(--i) * 130ms + 200ms);
+}
+
+@keyframes neon-slide-in {
+  from {
+    opacity: 0;
+    translate: 18% 0;
+    filter: blur(8px) brightness(3);
+  }
+}
+
+.game[data-theme="neon"] .place {
+  border: 2px solid var(--accent);
+  border-radius: 0.2em;
+  background: transparent;
+  color: var(--accent);
+  text-shadow: var(--glow);
+}
+
+.game[data-theme="neon"] .podium li {
+  animation: neon-ascend 800ms var(--snap) backwards;
+  animation-delay: calc(var(--i) * 800ms + 300ms);
+}
+
+@keyframes neon-ascend {
+  from {
+    opacity: 0;
+    translate: 0 80%;
+    scale: 0.8;
+    filter: blur(12px) brightness(4);
+  }
+}
+
+.game[data-theme="neon"] .podium .place-1 {
+  color: #fff;
+  border-left-color: var(--neon-2);
+  background: linear-gradient(
+    110deg,
+    rgb(0 240 255 / 0.22) 20%,
+    rgb(255 255 255 / 0.55) 40%,
+    rgb(255 43 214 / 0.3) 60%,
+    rgb(0 240 255 / 0.22) 80%
+  );
+  background-size: 250% 100%;
+  text-shadow: 0 0 0.6em rgb(255 43 214 / 0.9);
+  box-shadow:
+    0 0 2em rgb(255 43 214 / 0.55),
+    0 0 4em rgb(0 240 255 / 0.3);
+  animation:
+    neon-ascend 800ms var(--snap) backwards,
+    neon-shimmer 3s linear infinite;
+  animation-delay:
+    calc(var(--i) * 800ms + 300ms),
+    0s;
+}
+
+@keyframes neon-shimmer {
+  from {
+    background-position: 125% 0;
+  }
+  to {
+    background-position: -125% 0;
+  }
+}
+
+.game[data-theme="neon"] .podium .place-1 .place {
+  border-color: #fff;
+  background: transparent;
+  color: #fff;
+}
+
+/* Player screen */
+
+.game[data-theme="neon"] .play-header {
+  background: rgb(5 6 15 / 0.75);
+  border-bottom: 1px solid var(--accent);
+  box-shadow: 0 0 1.2em rgb(0 240 255 / 0.45);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+
+.game[data-theme="neon"] .play-header .score {
+  color: var(--accent);
+  text-shadow: var(--glow);
+}
+
+.game[data-theme="neon"] .card {
+  border: 1px solid var(--border);
+  border-radius: 0.3rem;
+  background: rgb(5 6 15 / 0.7);
+  box-shadow:
+    0 0 1.5em rgb(0 240 255 / 0.3),
+    inset 0 0 1.5em rgb(0 240 255 / 0.08);
+  animation: neon-materialize 500ms var(--snap) backwards;
+}
+
+.game[data-theme="neon"] input {
+  border-color: var(--accent);
+  border-radius: 0.2rem;
+  font-family: inherit;
+}
+
+/* Waiting: rings expanding like a radar ping. */
+.game[data-theme="neon"] .waiting {
+  display: block;
+  position: relative;
+  width: 7rem;
+  height: 7rem;
+  margin-inline: auto;
+}
+
+.game[data-theme="neon"] .waiting span {
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  box-shadow:
+    0 0 1em rgb(0 240 255 / 0.6),
+    inset 0 0 1em rgb(0 240 255 / 0.3);
+  animation: neon-ping 2.4s ease-out infinite;
+}
+
+.game[data-theme="neon"] .waiting span:nth-child(2) {
+  border-color: var(--neon-2);
+  animation-delay: 0.8s;
+}
+
+.game[data-theme="neon"] .waiting span:nth-child(3) {
+  animation-delay: 1.6s;
+}
+
+@keyframes neon-ping {
+  from {
+    scale: 0.1;
+    opacity: 1;
+  }
+  to {
+    scale: 1;
+    opacity: 0;
+  }
+}
+
+/* Results */
+
+.game[data-theme="neon"] .result h1 {
+  font-size: 3.2rem;
+  text-transform: uppercase;
+}
+
+.game[data-theme="neon"] .result.correct h1 {
+  text-shadow:
+    0 0 0.3em rgb(57 255 136 / 0.9),
+    0 0 1.2em rgb(57 255 136 / 0.55);
+  animation: neon-slam 600ms var(--snap) backwards;
+}
+
+@keyframes neon-slam {
+  0% {
+    opacity: 0;
+    scale: 3;
+    filter: blur(14px);
+  }
+  70% {
+    scale: 0.94;
+  }
+}
+
+.game[data-theme="neon"] .result.wrong h1 {
+  text-shadow:
+    -0.06em 0 var(--accent),
+    0.06em 0 var(--danger),
+    0 0 1em rgb(255 61 129 / 0.6);
+  animation:
+    neon-glitch-in 600ms steps(1, end) backwards,
+    neon-jitter 180ms steps(2, end) 600ms 3;
+}
+
+.game[data-theme="neon"] .result .big,
+.game[data-theme="neon"] .scene-podium .big {
+  color: var(--accent);
+  text-shadow: var(--glow);
+  animation: neon-slide-in 500ms var(--snap) 350ms backwards;
+}
+
+.game[data-theme="neon"] .burst {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+/* Right answer or a medal place: shockwave rings. */
+.game[data-theme="neon"] .result.correct .burst,
+.game[data-theme="neon"] .medal .burst {
+  display: block;
+}
+
+.game[data-theme="neon"] .result.correct .burst::before,
+.game[data-theme="neon"] .result.correct .burst::after,
+.game[data-theme="neon"] .medal .burst::before,
+.game[data-theme="neon"] .medal .burst::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 120vmax;
+  height: 120vmax;
+  translate: -50% -50%;
+  border-radius: 50%;
+  border: 3px solid var(--good);
+  box-shadow:
+    0 0 2em rgb(57 255 136 / 0.8),
+    inset 0 0 2em rgb(57 255 136 / 0.5);
+  animation: neon-shockwave 1.6s ease-out infinite;
+}
+
+.game[data-theme="neon"] .result.correct .burst::after,
+.game[data-theme="neon"] .medal .burst::after {
+  border-color: var(--accent);
+  animation-delay: 0.55s;
+}
+
+.game[data-theme="neon"] .medal .burst::before {
+  border-color: var(--neon-2);
+  box-shadow:
+    0 0 2em rgb(255 43 214 / 0.8),
+    inset 0 0 2em rgb(255 43 214 / 0.5);
+}
+
+@keyframes neon-shockwave {
+  from {
+    scale: 0;
+    opacity: 1;
+  }
+  to {
+    scale: 1;
+    opacity: 0;
+  }
+}
+
+/* Wrong answer: the edges of the screen flash red. */
+.game[data-theme="neon"] .result.wrong .burst {
+  display: block;
+  background: radial-gradient(circle, transparent 35%, rgb(255 61 129 / 0.4));
+  animation: neon-alert 700ms ease-out 2 alternate both;
+}
+
+@keyframes neon-alert {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.25;
+  }
+}
+
+.game[data-theme="neon"] .reconnecting {
+  background: var(--danger);
+  color: #fff;
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+  animation: neon-alarm 500ms ease-in-out infinite alternate;
+}

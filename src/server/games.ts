@@ -10,6 +10,7 @@ import {
   type PlayerMessage,
 } from "../shared/protocol";
 import type { QuizContent } from "../shared/quiz";
+import { DEFAULT_THEME, type ThemeId, isThemeId } from "../shared/themes";
 
 /** What the server remembers about one WebSocket connection. */
 export interface SocketData {
@@ -24,6 +25,8 @@ export type GameSocket = ServerWebSocket<SocketData>;
 interface Session {
   pin: string;
   quizTitle: string;
+  /** Presentation only, so it lives here and not in the game rules. */
+  theme: ThemeId;
   game: Game;
   hostUserId: number;
   hosts: Set<GameSocket>;
@@ -52,13 +55,13 @@ export class Games {
   }
 
   /** Opens a lobby for a copy of the quiz and returns its PIN. */
-  create(quiz: QuizContent, hostUserId: number): string {
+  create(quiz: QuizContent, hostUserId: number, theme: ThemeId = DEFAULT_THEME): string {
     let pin: string;
     do {
       pin = String(crypto.getRandomValues(new Uint32Array(1))[0]! % 10 ** PIN_LENGTH).padStart(PIN_LENGTH, "0");
     } while (this.sessions.has(pin));
     const game = new Game(quiz, { now: this.options.now(), createId, introMs: this.options.introMs });
-    this.sessions.set(pin, { pin, quizTitle: quiz.title, game, hostUserId, hosts: new Set(), spectators: new Set(), players: new Map() });
+    this.sessions.set(pin, { pin, quizTitle: quiz.title, theme, game, hostUserId, hosts: new Set(), spectators: new Set(), players: new Map() });
     return pin;
   }
 
@@ -88,6 +91,7 @@ export class Games {
       socket.close(CLOSE_GAME_NOT_FOUND, "game not found");
       return;
     }
+    send(socket, { type: "theme", theme: session.theme });
     if (socket.data.role === "host") {
       session.hosts.add(socket);
       send(socket, { type: "view", view: session.game.hostView(this.options.now()) } satisfies HostMessage);
@@ -152,6 +156,15 @@ export class Games {
           }
         }
         break;
+      }
+      case "theme": {
+        if (!isThemeId(command.theme)) return sendError(socket, "bad-message");
+        session.theme = command.theme;
+        // Also reaches devices still choosing a name.
+        for (const each of [...session.hosts, ...session.spectators, ...session.players.values()]) {
+          send(each, { type: "theme", theme: session.theme });
+        }
+        return;
       }
       default:
         return sendError(socket, "bad-message");

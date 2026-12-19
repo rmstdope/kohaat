@@ -1,4 +1,5 @@
 import type { ApiErrorCode } from "../shared/api";
+import type { ThemeId } from "../shared/themes";
 
 /** All user-facing strings live here, so a second language is one more object. */
 export const texts = {
@@ -65,7 +66,13 @@ export const texts = {
     nextQuestion: "Nästa fråga",
     podium: "Vinnare",
     finish: "Avsluta",
+    theme: "Tema",
   },
+
+  themes: {
+    classic: "Klassiskt",
+    neon: "Neon",
+  } satisfies Record<ThemeId, string>,
 
   nav: {
     quizzes: "Quiz",

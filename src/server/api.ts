@@ -4,6 +4,7 @@ import type { Accounts } from "./accounts";
 import { SESSION_LIFETIME_MS } from "./accounts";
 import { HttpError, errorResponse, isCrossSite, json, readCookie, readJson, requireString } from "./http";
 import type { CreatedGame, GameInfo } from "../shared/protocol";
+import { isThemeId } from "../shared/themes";
 import type { Games } from "./games";
 import type { Quizzes } from "./quizzes";
 import { RateLimiter } from "./rateLimit";
@@ -130,11 +131,13 @@ export function createApi(context: ApiContext): Api {
 
       case "POST /api/games": {
         const user = requireUser(request);
-        const quizId = (await readJson(request)).quizId;
-        if (typeof quizId !== "number") throw new HttpError(400, "bad-request");
+        const { quizId, theme } = await readJson(request);
+        if (typeof quizId !== "number" || (theme !== undefined && !isThemeId(theme))) {
+          throw new HttpError(400, "bad-request");
+        }
         const quiz = quizzes.get(quizId, user);
         if (quiz.questions.length === 0) throw new HttpError(400, "quiz-empty");
-        const created: CreatedGame = { pin: games.create(quiz, user.id) };
+        const created: CreatedGame = { pin: games.create(quiz, user.id, theme) };
         return json(created, { status: 201 });
       }
 

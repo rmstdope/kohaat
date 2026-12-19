@@ -2,22 +2,28 @@ import QRCode from "qrcode";
 import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useParams } from "react-router";
 import type { GameInfo, HostMessage } from "../../shared/protocol";
+import { DEFAULT_THEME, THEMES, type ThemeId } from "../../shared/themes";
 import type { HostView, QuestionView, Standing } from "../../shared/views";
 import { ApiError, api } from "../api";
 import { useAuth } from "../auth";
 import { CountdownBar, CountdownNumber, deadlineFrom } from "../game/Countdown";
 import { ANSWER_LETTERS, answerClass } from "../game/answers";
+import { GameRoot, preferredTheme, stagger } from "../game/theme";
 import { imageUrl } from "../image";
 import { texts } from "../texts";
 import { type Send, useGameSocket } from "../useGameSocket";
 
 type Access = "checking" | "allowed" | "not-host" | "not-found";
 
+/** Changes when the screen should be rebuilt, so that a theme's entry animations replay. */
+const sceneKey = (view: HostView) => `${view.phase}-${"question" in view ? view.question.index : ""}`;
+
 export function HostPage() {
   const pin = useParams().pin ?? "";
   const { user } = useAuth();
   const [access, setAccess] = useState<Access>("checking");
   const [view, setView] = useState<HostView>();
+  const [theme, setTheme] = useState<ThemeId>(DEFAULT_THEME);
 
   useEffect(() => {
     if (!user) return;
@@ -29,6 +35,7 @@ export function HostPage() {
   const { connected, send } = useGameSocket<HostMessage>(pin, "host", access === "allowed", {
     onMessage(message) {
       if (message.type === "view") setView(message.view);
+      else if (message.type === "theme") setTheme(message.theme);
       else if (message.type === "closed") setAccess("not-found");
     },
     onGameNotFound: () => setAccess("not-found"),
@@ -50,19 +57,32 @@ export function HostPage() {
 
   if (!view) return <main className="centered">{texts.loading}</main>;
 
+  const chooseTheme = (next: ThemeId) => {
+    preferredTheme.set(next);
+    send({ type: "theme", theme: next });
+  };
+
   return (
-    <div className="host">
+    <GameRoot theme={theme} kind="host">
       {!connected && (
         <p className="reconnecting" role="status">
           {texts.play.reconnecting}
         </p>
       )}
-      <HostPhase pin={pin} view={view} send={send} />
-    </div>
+      <HostPhase key={sceneKey(view)} pin={pin} view={view} send={send} theme={theme} onTheme={chooseTheme} />
+    </GameRoot>
   );
 }
 
-function HostPhase({ pin, view, send }: { pin: string; view: HostView; send: Send }) {
+interface HostPhaseProps {
+  pin: string;
+  view: HostView;
+  send: Send;
+  theme: ThemeId;
+  onTheme(theme: ThemeId): void;
+}
+
+function HostPhase({ pin, view, send, theme, onTheme }: HostPhaseProps) {
   const deadline = useMemo(
     () =>
       view.phase === "intro" || view.phase === "answering"
@@ -73,12 +93,13 @@ function HostPhase({ pin, view, send }: { pin: string; view: HostView; send: Sen
 
   switch (view.phase) {
     case "lobby":
-      return <Lobby pin={pin} view={view} send={send} />;
+      return <Lobby pin={pin} view={view} send={send} theme={theme} onTheme={onTheme} />;
 
     case "intro":
       return (
-        <main className="host-main">
+        <main className="host-main scene-intro">
           <QuestionHeader question={view.question} />
+          <div className="host-fill" />
           <h1 className="host-question">{view.question.text}</h1>
           <div className="host-fill" />
           {deadline && <CountdownBar deadline={deadline} />}
@@ -87,20 +108,23 @@ function HostPhase({ pin, view, send }: { pin: string; view: HostView; send: Sen
 
     case "answering":
       return (
-        <main className="host-main">
+        <main className="host-main scene-answering">
           <QuestionHeader question={view.question} />
           <h1 className="host-question">{view.question.text}</h1>
           <div className="host-middle">
-            <div className="host-side">{deadline && <CountdownNumber deadline={deadline} />}</div>
+            <div className="host-side timer">{deadline && <CountdownNumber deadline={deadline} />}</div>
             <QuestionImage question={view.question} />
             <div className="host-side">
-              <span className="countdown-number">{view.answeredCount}</span>
+              <span key={view.answeredCount} className="countdown-number tick">
+                {view.answeredCount}
+              </span>
               <span>{texts.host.answered(view.playerCount)}</span>
             </div>
           </div>
+          {deadline && <CountdownBar deadline={deadline} />}
           <div className="host-answers">
             {view.answers.map((answer, index) => (
-              <div key={index} className={answerClass(index)}>
+              <div key={index} className={answerClass(index)} style={stagger(index)}>
                 <span className="letter">{ANSWER_LETTERS[index]}</span>
                 <span>{answer}</span>
               </div>
@@ -112,13 +136,17 @@ function HostPhase({ pin, view, send }: { pin: string; view: HostView; send: Sen
     case "reveal": {
       const most = Math.max(...view.distribution, 1);
       return (
-        <main className="host-main">
+        <main className="host-main scene-reveal">
           <QuestionHeader question={view.question} />
           <h1 className="host-question">{view.question.text}</h1>
           <div className="host-middle">
             <div className="distribution">
               {view.distribution.map((count, index) => (
-                <div key={index} className={`${answerClass(index)} bar-column`}>
+                <div
+                  key={index}
+                  className={`answer-${index} bar-column${index === view.correctIndex ? " correct" : ""}`}
+                  style={stagger(index)}
+                >
                   <span className="bar-count">{count}</span>
                   <div className="bar" style={{ height: `${(count / most) * 100}%` }} />
                 </div>
@@ -127,7 +155,11 @@ function HostPhase({ pin, view, send }: { pin: string; view: HostView; send: Sen
           </div>
           <div className="host-answers">
             {view.answers.map((answer, index) => (
-              <div key={index} className={`${answerClass(index)}${index === view.correctIndex ? " correct" : " dimmed"}`}>
+              <div
+                key={index}
+                className={`${answerClass(index)}${index === view.correctIndex ? " correct" : " dimmed"}`}
+                style={stagger(index)}
+              >
                 <span className="letter">{ANSWER_LETTERS[index]}</span>
                 <span>{answer}</span>
                 {index === view.correctIndex && <span className="check">✓</span>}
@@ -145,7 +177,7 @@ function HostPhase({ pin, view, send }: { pin: string; view: HostView; send: Sen
 
     case "scoreboard":
       return (
-        <main className="host-main">
+        <main className="host-main scene-scoreboard">
           <QuestionHeader question={view.question} />
           <h1 className="host-question">{texts.host.scoreboard}</h1>
           <StandingsList standings={view.standings} />
@@ -159,12 +191,13 @@ function HostPhase({ pin, view, send }: { pin: string; view: HostView; send: Sen
 
     case "podium":
       return (
-        <main className="host-main">
+        <main className="host-main scene-podium">
           <p className="host-meta">{view.quizTitle}</p>
           <h1 className="host-question">{texts.host.podium}</h1>
           <ol className="podium">
-            {view.standings.map((standing) => (
-              <li key={standing.playerId} className={`place-${standing.rank}`}>
+            {view.standings.map((standing, index) => (
+              // The winner is revealed last.
+              <li key={standing.playerId} className={`place-${standing.rank}`} style={stagger(view.standings.length - 1 - index)}>
                 <span className="place">{standing.rank}</span>
                 <strong>{standing.nickname}</strong>
                 <span>{texts.play.points(standing.score)}</span>
@@ -181,7 +214,9 @@ function HostPhase({ pin, view, send }: { pin: string; view: HostView; send: Sen
   }
 }
 
-function Lobby({ pin, view, send }: { pin: string; view: Extract<HostView, { phase: "lobby" }>; send: Send }) {
+type LobbyProps = Omit<HostPhaseProps, "view"> & { view: Extract<HostView, { phase: "lobby" }> };
+
+function Lobby({ pin, view, send, theme, onTheme }: LobbyProps) {
   const [qr, setQr] = useState<string>();
   const joinUrl = `${location.origin}/play/${pin}`;
 
@@ -190,10 +225,20 @@ function Lobby({ pin, view, send }: { pin: string; view: Extract<HostView, { pha
   }, [joinUrl]);
 
   return (
-    <main className="host-main">
-      <p className="host-meta">
-        {view.quizTitle} · {texts.quizzes.questionCount(view.questionCount)}
-      </p>
+    <main className="host-main scene-lobby">
+      <div className="lobby-top">
+        <p className="host-meta">
+          {view.quizTitle} · {texts.quizzes.questionCount(view.questionCount)}
+        </p>
+        <div className="theme-picker" role="group" aria-label={texts.host.theme}>
+          <span>{texts.host.theme}</span>
+          {THEMES.map((id) => (
+            <button key={id} type="button" className="quiet small" aria-pressed={theme === id} onClick={() => onTheme(id)}>
+              {texts.themes[id]}
+            </button>
+          ))}
+        </div>
+      </div>
       <div className="lobby-join">
         <div>
           <p>
@@ -201,7 +246,11 @@ function Lobby({ pin, view, send }: { pin: string; view: Extract<HostView, { pha
           </p>
           <p>{texts.host.pin}</p>
           <p className="pin">
-            {pin.slice(0, 3)} {pin.slice(3)}
+            {[...pin].map((digit, index) => (
+              <span key={index} style={stagger(index)}>
+                {digit}
+              </span>
+            ))}
           </p>
         </div>
         {qr && <img className="qr" src={qr} alt={texts.host.qrAlt} />}
@@ -228,7 +277,7 @@ function Lobby({ pin, view, send }: { pin: string; view: Extract<HostView, { pha
       </ul>
       <div className="host-fill" />
       <div className="host-actions">
-        <button type="button" disabled={view.players.length === 0} onClick={() => send({ type: "start" })}>
+        <button type="button" className="start" disabled={view.players.length === 0} onClick={() => send({ type: "start" })}>
           {texts.host.start}
         </button>
       </div>
@@ -247,8 +296,8 @@ function QuestionImage({ question }: { question: QuestionView }) {
 function StandingsList({ standings }: { standings: Standing[] }) {
   return (
     <ol className="standings">
-      {standings.map((standing) => (
-        <li key={standing.playerId}>
+      {standings.map((standing, index) => (
+        <li key={standing.playerId} style={stagger(index)}>
           <span className="place">{standing.rank}</span>
           <strong>{standing.nickname}</strong>
           <span>{standing.score}</span>
