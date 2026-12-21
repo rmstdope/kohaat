@@ -184,12 +184,50 @@ test("a game opened without settings is classic with the answers as written", as
   await anna.send({ type: "join", nickname: "Anna" });
   await anna.joined();
   await screen.send({ type: "start" });
-  expect(await anna.view("answering")).toMatchObject({ answers: ["Ko", "Gris"] });
+  expect(await anna.view("answering")).toMatchObject({ answers: ["Ko", "Gris"], question: { count: 2, timeLimitSeconds: 10 } });
 });
 
 test("unknown settings are refused", async () => {
   expect((await openGame({ theme: "nope" })).status).toBe(400);
   expect((await openGame({ shuffleAnswers: "yes" })).status).toBe(400);
+  expect((await openGame({ shuffleQuestions: "yes" })).status).toBe(400);
+  for (const questionCount of [0, 1.5, "1"]) expect((await openGame({ questionCount })).status).toBe(400);
+  for (const answerSeconds of [15, "10", 0]) expect((await openGame({ answerSeconds })).status).toBe(400);
+  for (const readingSeconds of [3, "4", null]) expect((await openGame({ readingSeconds })).status).toBe(400);
+});
+
+/** Restarts the server with its own reading times and every random draw 0. */
+async function restartForSettings() {
+  await app.stop();
+  app = await startApp({ port: 0, dataDir, revision: "test", admin, randomInt: () => 0 });
+  cookie = (await api("POST", "/api/login", admin)).headers.get("Set-Cookie")!.split(";")[0]!;
+}
+
+async function startedGame(settings: Record<string, unknown>) {
+  const { pin } = (await (await openGame(settings)).json()) as { pin: string };
+  const screen = host(pin);
+  const anna = player(pin);
+  await anna.send({ type: "join", nickname: "Anna" });
+  await anna.joined();
+  await screen.send({ type: "start" });
+  return screen;
+}
+
+test("a game is played with the chosen question order, number, answer time and reading time", async () => {
+  await restartForSettings();
+  const screen = await startedGame({ shuffleQuestions: true, questionCount: 1, answerSeconds: 60, readingSeconds: 2 });
+  const intro = await screen.view("intro");
+  expect(intro.question).toMatchObject({ text: "Vilket djur säger nöff?", index: 0, count: 1, timeLimitSeconds: 60 });
+  expect(intro.remainingMs).toBeGreaterThan(1000);
+  expect(intro.remainingMs).toBeLessThanOrEqual(2000);
+});
+
+test("shuffled questions without a limit are all played in a new order", async () => {
+  await restartForSettings();
+  const screen = await startedGame({ shuffleQuestions: true, questionCount: null, answerSeconds: null });
+  const intro = await screen.view("intro");
+  expect(intro.question).toMatchObject({ text: "Vilket djur säger nöff?", count: 2, timeLimitSeconds: 10 });
+  expect(intro.remainingMs).toBeGreaterThan(3000);
 });
 
 test("a shuffled game has one answer order on the host, the phones and after a reconnect", async () => {

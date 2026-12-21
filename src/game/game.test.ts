@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { QuizContent } from "../shared/quiz";
-import { EXPIRY_MS, Game, INTRO_MS, type JoinResult } from "./game";
+import { EXPIRY_MS, Game, type GameOptions, INTRO_MS, type JoinResult } from "./game";
 
 const quiz: QuizContent = {
   title: "Familjequiz",
@@ -69,6 +69,78 @@ describe("shuffled answers", () => {
     expect(game.hostView(now)).toMatchObject({ answers: ["Nej", "Ja"] });
     expect(quiz.questions[0]!.answers).toEqual(["Oslo", "Stockholm", "Köpenhamn"]);
     expect(quiz.questions[1]).toMatchObject({ answers: ["Ja", "Nej"], correctIndex: 0 });
+  });
+});
+
+describe("questions chosen for the game", () => {
+  const three: QuizContent = {
+    title: "Tre",
+    questions: ["ett", "två", "tre"].map((text) => ({ text, answers: ["Ja", "Nej"], correctIndex: 0, timeLimitSeconds: 10 })),
+  };
+  const first = () => 0;
+
+  function open(options: Partial<GameOptions>, content = three) {
+    let next = 0;
+    return new Game(content, { now: 0, createId: () => `id${++next}`, ...options });
+  }
+
+  /** Plays the game through and returns what was asked, with each question's position and count. */
+  function asked(game: Game) {
+    const anna = join(game, "Anna");
+    let now = startAnswering(game, 0);
+    const questions: string[] = [];
+    for (;;) {
+      const view = game.hostView(now);
+      if (view.phase !== "answering") throw new Error(view.phase);
+      questions.push(`${view.question.text} ${view.question.index + 1}/${view.question.count}`);
+      game.answer(anna.playerId, 0, now);
+      game.next(now);
+      if (game.hostView(now).phase === "podium") return questions;
+      game.next(now);
+      now += INTRO_MS;
+      game.tick(now);
+    }
+  }
+
+  test("only as many questions as picked are played and counted, in the quiz's order", () => {
+    const game = open({ pick: { count: 2, randomInt: first } });
+    expect(game.hostView(0)).toMatchObject({ questionCount: 2 });
+    // Picking 0 every time draws the second and third question, in that order.
+    expect(asked(game)).toEqual(["två 1/2", "tre 2/2"]);
+    expect(three.questions).toHaveLength(3);
+  });
+
+  test("which questions are picked follows the draw", () => {
+    expect(asked(open({ pick: { count: 2, randomInt: (bound) => bound - 1 } }))).toEqual(["ett 1/2", "två 2/2"]);
+  });
+
+  test("a pick of as many as there are, or more, plays them all", () => {
+    for (const count of [3, 10]) {
+      expect(asked(open({ pick: { count, randomInt: first } }))).toEqual(["ett 1/3", "två 2/3", "tre 3/3"]);
+    }
+  });
+
+  test("shuffled questions come in a new order and the quiz is left as written", () => {
+    expect(asked(open({ shuffleQuestionsWith: first }))).toEqual(["två 1/3", "tre 2/3", "ett 3/3"]);
+    expect(three.questions.map((question) => question.text)).toEqual(["ett", "två", "tre"]);
+  });
+
+  test("a picked selection can be shuffled too", () => {
+    expect(asked(open({ pick: { count: 2, randomInt: first }, shuffleQuestionsWith: first }))).toEqual(["tre 1/2", "två 2/2"]);
+  });
+
+  test("one answer time for the game replaces each question's own, for the clock and the points", () => {
+    const game = open({ answerSeconds: 60 }, quiz);
+    const anna = join(game, "Anna");
+    join(game, "Bo");
+    const now = startAnswering(game, 0);
+    expect(game.nextDeadline()).toBe(now + 60_000);
+    expect(game.hostView(now)).toMatchObject({ question: { timeLimitSeconds: 60 } });
+    // Halfway through 60 seconds; the quiz's own 20 would already have run out.
+    expect(game.answer(anna.playerId, 1, now + 30_000).ok).toBe(true);
+    game.tick(now + 60_000);
+    expect(game.playerView(anna.playerId, now + 60_000)).toMatchObject({ pointsEarned: 750 });
+    expect(quiz.questions[0]!.timeLimitSeconds).toBe(20);
   });
 });
 

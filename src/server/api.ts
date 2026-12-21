@@ -3,8 +3,9 @@ import type { Status } from "../shared/status";
 import type { Accounts } from "./accounts";
 import { SESSION_LIFETIME_MS } from "./accounts";
 import { HttpError, errorResponse, isCrossSite, json, readCookie, readJson, requireString } from "./http";
-import type { CreatedGame, GameInfo } from "../shared/protocol";
-import { DEFAULT_THEME, isThemeId } from "../shared/themes";
+import { type CreatedGame, DEFAULT_GAME_SETTINGS, type GameInfo, type GameSettings, READING_SECONDS } from "../shared/protocol";
+import { TIME_LIMITS_SECONDS } from "../shared/quiz";
+import { isThemeId } from "../shared/themes";
 import type { Games } from "./games";
 import type { Quizzes } from "./quizzes";
 import { RateLimiter } from "./rateLimit";
@@ -20,6 +21,26 @@ export const MAX_IMPORT_BYTES = 64 * 1024 * 1024;
  */
 const PIN_ATTEMPTS = 20;
 const PIN_WINDOW_MS = 5 * 60 * 1000;
+
+const isOneOf = (values: readonly number[], value: unknown): value is number => typeof value === "number" && values.includes(value);
+
+/** The settings a request asks for, with the defaults for those it leaves out; undefined if any is invalid. */
+function gameSettings(body: Record<string, unknown>): GameSettings | undefined {
+  const {
+    theme = DEFAULT_GAME_SETTINGS.theme,
+    shuffleAnswers = DEFAULT_GAME_SETTINGS.shuffleAnswers,
+    shuffleQuestions = DEFAULT_GAME_SETTINGS.shuffleQuestions,
+    questionCount = DEFAULT_GAME_SETTINGS.questionCount,
+    answerSeconds = DEFAULT_GAME_SETTINGS.answerSeconds,
+    readingSeconds = DEFAULT_GAME_SETTINGS.readingSeconds,
+  } = body;
+  if (!isThemeId(theme) || typeof shuffleAnswers !== "boolean" || typeof shuffleQuestions !== "boolean") return undefined;
+  // More than the quiz has is allowed: it may have become shorter, and then all are played.
+  if (questionCount !== null && !(typeof questionCount === "number" && Number.isInteger(questionCount) && questionCount >= 1)) return undefined;
+  if (answerSeconds !== null && !isOneOf(TIME_LIMITS_SECONDS, answerSeconds)) return undefined;
+  if (!isOneOf(READING_SECONDS, readingSeconds)) return undefined;
+  return { theme, shuffleAnswers, shuffleQuestions, questionCount, answerSeconds, readingSeconds };
+}
 
 export interface ApiContext {
   accounts: Accounts;
@@ -131,13 +152,13 @@ export function createApi(context: ApiContext): Api {
 
       case "POST /api/games": {
         const user = requireUser(request);
-        const { quizId, theme = DEFAULT_THEME, shuffleAnswers = false } = await readJson(request);
-        if (typeof quizId !== "number" || !isThemeId(theme) || typeof shuffleAnswers !== "boolean") {
-          throw new HttpError(400, "bad-request");
-        }
+        const body = await readJson(request);
+        const { quizId } = body;
+        const settings = gameSettings(body);
+        if (typeof quizId !== "number" || !settings) throw new HttpError(400, "bad-request");
         const quiz = quizzes.get(quizId, user);
         if (quiz.questions.length === 0) throw new HttpError(400, "quiz-empty");
-        const created: CreatedGame = { pin: games.create(quiz, user.id, { theme, shuffleAnswers }) };
+        const created: CreatedGame = { pin: games.create(quiz, user.id, settings) };
         return json(created, { status: 201 });
       }
 
