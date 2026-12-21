@@ -1,4 +1,4 @@
-import type { ThemeId } from "./themes";
+import { DEFAULT_THEME, type ThemeId } from "./themes";
 import type { HostView, PlayerView } from "./views";
 
 /**
@@ -10,12 +10,33 @@ import type { HostView, PlayerView } from "./views";
 
 export const PIN_LENGTH = 6;
 
+/** How long, in seconds, a creator can have a question shown before its answers. */
+export const READING_SECONDS = [2, 4, 6, 10] as const;
+
 /** What the creator chooses when opening a game. It holds for that game only. */
 export interface GameSettings {
   theme: ThemeId;
   /** Whether each question's answers get a new random order for the game. */
   shuffleAnswers: boolean;
+  /** Whether the questions come in a random order instead of the quiz's. */
+  shuffleQuestions: boolean;
+  /** How many questions are played, drawn at random; null plays them all. */
+  questionCount: number | null;
+  /** The answer time of every question; null keeps each question's own. */
+  answerSeconds: number | null;
+  /** How long a question's text is shown alone. */
+  readingSeconds: number;
 }
+
+/** How a game is played when nothing else is chosen. */
+export const DEFAULT_GAME_SETTINGS: Readonly<GameSettings> = {
+  theme: DEFAULT_THEME,
+  shuffleAnswers: false,
+  shuffleQuestions: false,
+  questionCount: null,
+  answerSeconds: null,
+  readingSeconds: 4,
+};
 
 export type GameErrorCode =
   | "wrong-phase"

@@ -3,6 +3,7 @@ import type { ServerWebSocket } from "bun";
 import { Game, type Result } from "../game/game";
 import {
   CLOSE_GAME_NOT_FOUND,
+  DEFAULT_GAME_SETTINGS,
   type GameErrorCode,
   type GameSettings,
   type HostCommand,
@@ -12,7 +13,7 @@ import {
   type PlayerMessage,
 } from "../shared/protocol";
 import type { QuizContent } from "../shared/quiz";
-import { DEFAULT_THEME, type ThemeId } from "../shared/themes";
+import type { ThemeId } from "../shared/themes";
 
 /** What the server remembers about one WebSocket connection. */
 export interface SocketData {
@@ -42,7 +43,7 @@ interface Session {
 export interface GamesOptions {
   now: () => number;
   introMs?: number;
-  /** Draws the shuffled answer orders; replaceable in tests. */
+  /** Draws the random selections and orders; replaceable in tests. */
   randomInt?: (bound: number) => number;
 }
 
@@ -59,14 +60,22 @@ export class Games {
   }
 
   /** Opens a lobby for a copy of the quiz and returns its PIN. */
-  create(quiz: QuizContent, hostUserId: number, settings: GameSettings = { theme: DEFAULT_THEME, shuffleAnswers: false }): string {
+  create(quiz: QuizContent, hostUserId: number, settings: Readonly<GameSettings> = DEFAULT_GAME_SETTINGS): string {
     let pin: string;
     do {
       pin = String(crypto.getRandomValues(new Uint32Array(1))[0]! % 10 ** PIN_LENGTH).padStart(PIN_LENGTH, "0");
     } while (this.sessions.has(pin));
-    const { theme, shuffleAnswers } = settings;
-    const shuffleWith = shuffleAnswers ? (this.options.randomInt ?? ((bound: number) => cryptoRandomInt(bound))) : undefined;
-    const game = new Game(quiz, { now: this.options.now(), createId, introMs: this.options.introMs, shuffleWith });
+    const { theme, shuffleAnswers, shuffleQuestions, questionCount, answerSeconds, readingSeconds } = settings;
+    const randomInt = this.options.randomInt ?? ((bound: number) => cryptoRandomInt(bound));
+    const game = new Game(quiz, {
+      now: this.options.now(),
+      createId,
+      introMs: this.options.introMs ?? readingSeconds * 1000,
+      shuffleWith: shuffleAnswers ? randomInt : undefined,
+      shuffleQuestionsWith: shuffleQuestions ? randomInt : undefined,
+      pick: questionCount === null ? undefined : { count: questionCount, randomInt },
+      answerSeconds: answerSeconds ?? undefined,
+    });
     this.sessions.set(pin, { pin, quizTitle: quiz.title, theme, game, hostUserId, hosts: new Set(), spectators: new Set(), players: new Map() });
     return pin;
   }
