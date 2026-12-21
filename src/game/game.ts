@@ -1,8 +1,9 @@
+import { DEFAULT_GAME_SETTINGS } from "../shared/protocol";
 import type { Question, QuizContent } from "../shared/quiz";
 import type { HostView, PlayerView, QuestionView, Standing } from "../shared/views";
 
 /** How long a question's text is shown alone before the answers appear. */
-export const INTRO_MS = 4000;
+export const INTRO_MS = DEFAULT_GAME_SETTINGS.readingSeconds * 1000;
 /** A game is discarded this long after the last command from host or players. */
 export const EXPIRY_MS = 2 * 60 * 60 * 1000;
 export const MAX_NICKNAME_LENGTH = 15;

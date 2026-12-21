@@ -22,6 +22,18 @@ export function questionChoice({ someQuestions, questionNumber }: StartChoices, 
   };
 }
 
+/** The choices after pressing Alla or Några. Några takes the number that is shown. */
+export function chooseSome(choices: StartChoices, quizLength: number, some: boolean): StartChoices {
+  const questionNumber = some ? questionChoice(choices, quizLength).number : choices.questionNumber;
+  return { ...choices, someQuestions: some, questionNumber };
+}
+
+/** The choices after pressing − or +; undefined when the number is at that end. */
+export function stepNumber(choices: StartChoices, quizLength: number, by: -1 | 1): StartChoices | undefined {
+  const next = questionChoice(choices, quizLength).number + by;
+  return next >= 1 && next < quizLength ? { ...choices, someQuestions: true, questionNumber: next } : undefined;
+}
+
 /** The settings to open a game with. */
 export function gameSettings(choices: StartChoices, quizLength: number): GameSettings {
   const { someQuestions, questionNumber, ...settings } = choices;

@@ -1,15 +1,19 @@
-import type { FocusEvent, ReactNode } from "react";
+import { type FocusEvent, type ReactNode, useEffect, useRef } from "react";
 import { READING_SECONDS } from "../../shared/protocol";
 import { TIME_LIMITS_SECONDS } from "../../shared/quiz";
-import { type StartChoices, questionChoice } from "../gameSettings";
+import { type StartChoices, chooseSome, questionChoice, stepNumber } from "../gameSettings";
 import { texts } from "../texts";
 
 /**
  * Keyboard focus moves the whole row above the strip at the bottom of the window.
  * A click leaves the page where it is, so nothing moves under the pointer.
  */
+function reveal(row: Element, focused: Element) {
+  if (focused.matches(":focus-visible")) row.scrollIntoView({ block: "nearest" });
+}
+
 export function showFocused({ currentTarget, target }: FocusEvent<HTMLElement>) {
-  if (target.matches(":focus-visible")) currentTarget.scrollIntoView({ block: "nearest" });
+  reveal(currentTarget, target);
 }
 
 interface Option<Value> {
@@ -36,8 +40,17 @@ interface SettingRowProps<Value> {
 /** One setting: its name and explanation, and one button per choice. */
 function SettingRow<Value extends string | number | boolean | null>(props: SettingRowProps<Value>) {
   const { name, title, hint, options, chosen, onChoose, beneath, children } = props;
+  const row = useRef<HTMLDivElement>(null);
+  const extended = Boolean(children);
+
+  // Choosing with the keyboard can make the focused row taller, after it was scrolled to.
+  useEffect(() => {
+    const focused = document.activeElement;
+    if (focused && row.current?.contains(focused)) reveal(row.current, focused);
+  }, [extended]);
+
   return (
-    <div className={`setting-row${beneath ? " beneath" : ""}`} onFocus={showFocused}>
+    <div ref={row} className={`setting-row${beneath ? " beneath" : ""}`} onFocus={showFocused}>
       <div className="setting-text">
         <strong id={`${name}-title`}>{title}</strong>
         <span id={`${name}-hint`}>{hint}</span>
@@ -76,22 +89,12 @@ interface QuestionSettingsProps {
 /** The box of settings about which questions are asked and how. */
 export function QuestionSettings({ choices, quizLength, onChange }: QuestionSettingsProps) {
   const { some, number } = questionChoice(choices, quizLength);
-  const most = quizLength - 1;
 
   // A button at its end stays focusable, or the keyboard would lose its place.
-  const step = (label: string, sign: string, by: number) => {
-    const next = number + by;
-    const unavailable = next < 1 || next > most;
+  const step = (label: string, sign: string, by: -1 | 1) => {
+    const next = stepNumber(choices, quizLength, by);
     return (
-      <button
-        type="button"
-        className="step"
-        aria-label={label}
-        aria-disabled={unavailable}
-        onClick={() => {
-          if (!unavailable) onChange({ ...choices, someQuestions: true, questionNumber: next });
-        }}
-      >
+      <button type="button" className="step" aria-label={label} aria-disabled={!next} onClick={() => next && onChange(next)}>
         {sign}
       </button>
     );
@@ -125,9 +128,7 @@ export function QuestionSettings({ choices, quizLength, onChange }: QuestionSett
           { value: true, id: "some", label: texts.start.some, disabled: quizLength < 2 },
         ]}
         chosen={some}
-        onChoose={(someQuestions) =>
-          onChange({ ...choices, someQuestions, questionNumber: someQuestions ? number : choices.questionNumber })
-        }
+        onChoose={(someQuestions) => onChange(chooseSome(choices, quizLength, someQuestions))}
       >
         {some && (
           <div className="stepper">

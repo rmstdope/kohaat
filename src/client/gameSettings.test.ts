@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { type StartChoices, gameSettings, lastGameSettings, questionChoice } from "./gameSettings";
+import { type StartChoices, chooseSome, gameSettings, lastGameSettings, questionChoice, stepNumber } from "./gameSettings";
 
 const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
 const stored = new Map<string, string>();
@@ -106,6 +106,23 @@ test("a quiz too short for the remembered number is played whole, and the number
 test("a quiz with one question is always played whole", () => {
   expect(questionChoice(some(1), 1).some).toBe(false);
   expect(questionChoice(some(), 1).some).toBe(false);
+});
+
+test("choosing some takes the number shown, also when a longer one was remembered", () => {
+  const chosen = chooseSome(some(10), 8, true);
+  expect(questionChoice(chosen, 8)).toEqual({ some: true, number: 4 });
+  expect(chosen.questionNumber).toBe(4);
+});
+
+test("choosing all leaves the remembered number alone", () => {
+  expect(chooseSome(some(10), 8, false)).toEqual({ ...some(10), someQuestions: false });
+});
+
+test("the number steps by one and stops at one and one fewer than the quiz has", () => {
+  expect(stepNumber(some(5), 12, 1)).toEqual(some(6));
+  expect(stepNumber(some(5), 12, -1)).toEqual(some(4));
+  expect(stepNumber(some(1), 12, -1)).toBeUndefined();
+  expect(stepNumber(some(11), 12, 1)).toBeUndefined();
 });
 
 test("a game gets the settings the page shows", () => {
