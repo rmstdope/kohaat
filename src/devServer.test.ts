@@ -1,5 +1,8 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { Glob } from "bun";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer, type ProxyOptions, type ViteDevServer } from "vite";
 import config from "../vite.config";
@@ -7,6 +10,8 @@ import config from "../vite.config";
 // Stands in for the server on 8080: whatever reaches it was proxied.
 const backend = Bun.serve({ port: 0, fetch: () => new Response("from the server") });
 const clientRoot = fileURLToPath(new URL("client/", import.meta.url));
+// Its own cache, so the test does not delete the one a running dev server uses.
+const cacheDir = mkdtempSync(join(tmpdir(), "kohaat-vite-"));
 let vite: ViteDevServer;
 let origin: string;
 
@@ -19,6 +24,7 @@ beforeAll(async () => {
   vite = await createServer({
     ...config,
     configFile: false,
+    cacheDir,
     root: clientRoot,
     logLevel: "silent",
     server: { ...config.server, proxy, port: 0 },
@@ -32,11 +38,12 @@ beforeAll(async () => {
 afterAll(async () => {
   await vite.close();
   await backend.stop(true);
+  rmSync(cacheDir, { recursive: true, force: true });
 });
 
 test("every client file is served by Vite, not proxied to the server", async () => {
   const files = [...new Glob("**/*.{ts,tsx,css,html}").scanSync(clientRoot)].filter(
-    (file) => !file.endsWith(".test.ts"),
+    (file) => !/\.test\.tsx?$/.test(file),
   );
   expect(files).toContain("api.ts");
   const failed: string[] = [];
