@@ -2,13 +2,13 @@ import QRCode from "qrcode";
 import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useParams } from "react-router";
 import type { GameInfo, HostMessage } from "../../shared/protocol";
-import { DEFAULT_THEME, THEMES, type ThemeId } from "../../shared/themes";
+import { DEFAULT_THEME, type ThemeId } from "../../shared/themes";
 import type { HostView, QuestionView, Standing } from "../../shared/views";
 import { ApiError, api } from "../api";
 import { useAuth } from "../auth";
 import { CountdownBar, CountdownNumber, deadlineFrom } from "../game/Countdown";
 import { ANSWER_LETTERS, answerClass } from "../game/answers";
-import { GameRoot, preferredTheme, stagger } from "../game/theme";
+import { GameRoot, stagger } from "../game/theme";
 import { imageUrl } from "../image";
 import { texts } from "../texts";
 import { type Send, useGameSocket } from "../useGameSocket";
@@ -57,11 +57,6 @@ export function HostPage() {
 
   if (!view) return <main className="centered">{texts.loading}</main>;
 
-  const chooseTheme = (next: ThemeId) => {
-    preferredTheme.set(next);
-    send({ type: "theme", theme: next });
-  };
-
   return (
     <GameRoot theme={theme} kind="host">
       {!connected && (
@@ -69,7 +64,7 @@ export function HostPage() {
           {texts.play.reconnecting}
         </p>
       )}
-      <HostPhase key={sceneKey(view)} pin={pin} view={view} send={send} theme={theme} onTheme={chooseTheme} />
+      <HostPhase key={sceneKey(view)} pin={pin} view={view} send={send} />
     </GameRoot>
   );
 }
@@ -78,11 +73,9 @@ interface HostPhaseProps {
   pin: string;
   view: HostView;
   send: Send;
-  theme: ThemeId;
-  onTheme(theme: ThemeId): void;
 }
 
-function HostPhase({ pin, view, send, theme, onTheme }: HostPhaseProps) {
+function HostPhase({ pin, view, send }: HostPhaseProps) {
   const deadline = useMemo(
     () =>
       view.phase === "intro" || view.phase === "answering"
@@ -93,7 +86,7 @@ function HostPhase({ pin, view, send, theme, onTheme }: HostPhaseProps) {
 
   switch (view.phase) {
     case "lobby":
-      return <Lobby pin={pin} view={view} send={send} theme={theme} onTheme={onTheme} />;
+      return <Lobby pin={pin} view={view} send={send} />;
 
     case "intro":
       return (
@@ -216,7 +209,7 @@ function HostPhase({ pin, view, send, theme, onTheme }: HostPhaseProps) {
 
 type LobbyProps = Omit<HostPhaseProps, "view"> & { view: Extract<HostView, { phase: "lobby" }> };
 
-function Lobby({ pin, view, send, theme, onTheme }: LobbyProps) {
+function Lobby({ pin, view, send }: LobbyProps) {
   const [qr, setQr] = useState<string>();
   const joinUrl = `${location.origin}/play/${pin}`;
 
@@ -226,19 +219,9 @@ function Lobby({ pin, view, send, theme, onTheme }: LobbyProps) {
 
   return (
     <main className="host-main scene-lobby">
-      <div className="lobby-top">
-        <p className="host-meta">
-          {view.quizTitle} · {texts.quizzes.questionCount(view.questionCount)}
-        </p>
-        <div className="theme-picker" role="group" aria-label={texts.host.theme}>
-          <span>{texts.host.theme}</span>
-          {THEMES.map((id) => (
-            <button key={id} type="button" className="quiet small" aria-pressed={theme === id} onClick={() => onTheme(id)}>
-              {texts.themes[id]}
-            </button>
-          ))}
-        </div>
-      </div>
+      <p className="host-meta">
+        {view.quizTitle} · {texts.quizzes.questionCount(view.questionCount)}
+      </p>
       <div className="lobby-join">
         <div>
           <p>

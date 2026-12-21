@@ -1,5 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
-import { DEFAULT_THEME, type ThemeId, isThemeId } from "../../shared/themes";
+import type { ThemeId } from "../../shared/themes";
+import { texts } from "../texts";
+import { ANSWER_LETTERS } from "./answers";
 
 /**
  * How theming works: the root of a game screen carries `data-theme`, and each
@@ -35,23 +37,19 @@ export function Waiting() {
   );
 }
 
-const STORAGE_KEY = "kohaat:theme";
-
-/** The theme this host chose last, used for the next game they start. */
-export const preferredTheme = {
-  get(): ThemeId {
-    try {
-      const stored = localStorage.getItem(STORAGE_KEY);
-      return isThemeId(stored) ? stored : DEFAULT_THEME;
-    } catch {
-      return DEFAULT_THEME;
-    }
-  },
-  set(theme: ThemeId) {
-    try {
-      localStorage.setItem(STORAGE_KEY, theme);
-    } catch {
-      // Storage is unavailable; the choice still applies to this game.
-    }
-  },
-};
+/** A small picture of a question in a theme; each theme stylesheet colours its own. */
+export function ThemePicture({ theme }: { theme: ThemeId }) {
+  return (
+    <span className="theme-picture" data-theme={theme} aria-hidden="true">
+      <span className="picture-question">{texts.start.pictureQuestion}</span>
+      <span className="picture-answers">
+        {texts.start.pictureAnswers.map((answer, index) => (
+          <span key={answer} className={`picture-answer answer-${index}`}>
+            <b>{ANSWER_LETTERS[index]}</b>
+            <span className="picture-text">{answer}</span>
+          </span>
+        ))}
+      </span>
+    </span>
+  );
+}

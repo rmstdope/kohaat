@@ -44,15 +44,16 @@ Open <http://localhost:5173>.
 ## Themes
 
 The game screens (shared screen and phones) are themeable. The host picks a
-theme in the lobby and the server tells every screen, so all of them switch
-together. The markup is the same for every theme; `src/client/game.css` holds
+theme when opening a game and the server tells every screen, so all of them look
+alike. The markup is the same for every theme; `src/client/game.css` holds
 the structure and documents the hooks a theme can style.
 
 To add a theme:
 
 1. Add its id to `THEMES` in `src/shared/themes.ts`.
 2. Add `src/client/themes/<id>.css`, with every rule scoped to
-   `.game[data-theme="<id>"]`, and import it in `src/client/main.tsx`.
+   `.game[data-theme="<id>"]`, and import it in `src/client/main.tsx`. The same
+   file styles the theme's small picture, `.theme-picture[data-theme="<id>"]`.
 3. Add its name to `themes` in `src/client/texts.ts`.
 
 ## Working on it with Cerebro

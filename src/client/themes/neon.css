@@ -386,12 +386,6 @@
   }
 }
 
-.game[data-theme="neon"] .theme-picker button[aria-pressed="true"] {
-  background: var(--accent);
-  color: var(--accent-ink);
-  text-shadow: none;
-}
-
 /* Countdowns */
 
 .game[data-theme="neon"] .countdown-bar {
@@ -926,4 +920,33 @@
   text-transform: uppercase;
   letter-spacing: 0.15em;
   animation: neon-alarm 500ms ease-in-out infinite alternate;
+}
+
+/* The small picture of this theme on the page where a game is opened. */
+
+.theme-picture[data-theme="neon"] {
+  background: radial-gradient(110% 70% at 50% 100%, #1b0b3a 0%, #05060f 62%);
+  font-family: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+}
+
+.theme-picture[data-theme="neon"] .picture-answer {
+  border-radius: 10px 2px;
+  border: 1.5px solid var(--answer);
+  box-shadow: 0 0 8px var(--answer);
+}
+
+.theme-picture[data-theme="neon"] .answer-0 {
+  --answer: #00f0ff;
+}
+
+.theme-picture[data-theme="neon"] .answer-1 {
+  --answer: #ff2bd6;
+}
+
+.theme-picture[data-theme="neon"] .answer-2 {
+  --answer: #f9f871;
+}
+
+.theme-picture[data-theme="neon"] .answer-3 {
+  --answer: #39ff88;
 }

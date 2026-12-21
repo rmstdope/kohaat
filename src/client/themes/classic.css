@@ -158,8 +158,7 @@
 
 /* Buttons */
 
-.game[data-theme="classic"] button:not(.answer):not(.quiet),
-.game[data-theme="classic"] .theme-picker button[aria-pressed="true"] {
+.game[data-theme="classic"] button:not(.answer):not(.quiet) {
   border-radius: 999px;
   box-shadow: 0 0.25em 0 #b88a00;
   transition:
@@ -443,4 +442,32 @@
     scale: 1.8;
     opacity: 0;
   }
+}
+
+/* The small picture of this theme on the page where a game is opened. */
+
+.theme-picture[data-theme="classic"] {
+  background: radial-gradient(120% 90% at 50% 0%, #4263eb 0%, #1d3fa8 55%, #142c7a 100%);
+  font-family: ui-rounded, "SF Pro Rounded", "Nunito", "Trebuchet MS", system-ui, sans-serif;
+}
+
+.theme-picture[data-theme="classic"] .picture-answer {
+  border-radius: 6px;
+  background: var(--answer);
+}
+
+.theme-picture[data-theme="classic"] .answer-0 {
+  --answer: #f2622e;
+}
+
+.theme-picture[data-theme="classic"] .answer-1 {
+  --answer: #7b4ddb;
+}
+
+.theme-picture[data-theme="classic"] .answer-2 {
+  --answer: #0e9f9f;
+}
+
+.theme-picture[data-theme="classic"] .answer-3 {
+  --answer: #d6336c;
 }

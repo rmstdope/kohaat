@@ -48,6 +48,21 @@ export const texts = {
     finished: "Spelet är slut",
   },
 
+  start: {
+    title: "Starta spel",
+    theme: "Tema",
+    shuffle: "Blanda svaren",
+    shuffleHint: "Varje fråga får en ny svarsordning, samma på alla skärmar.",
+    on: "På",
+    off: "Av",
+    open: "Öppna spelet",
+    opening: "Öppnar …",
+    gone: "Quizet finns inte längre.",
+    /** Illustration inside the small theme pictures. */
+    pictureQuestion: "Vilken stad?",
+    pictureAnswers: ["Kiruna", "Lund", "Umeå", "Visby"],
+  },
+
   host: {
     notFound: "Spelet finns inte längre.",
     notHost: "Bara den som startade spelet kan visa den här skärmen.",
@@ -66,7 +81,6 @@ export const texts = {
     nextQuestion: "Nästa fråga",
     podium: "Vinnare",
     finish: "Avsluta",
-    theme: "Tema",
   },
 
   themes: {
