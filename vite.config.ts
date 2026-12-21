@@ -10,7 +10,9 @@ export default defineConfig({
   server: {
     proxy: {
       // A plain key is a prefix match, which would also take the client's own /api.ts.
-      "^/api/": server,
+      // Not the string form: it sets changeOrigin, which rewrites Host, and the
+      // server refuses a POST whose Origin and Host differ.
+      "^/api/": { target: server },
       "/healthz": server,
       "/release.json": server,
       "/ws": { target: server, ws: true },
