@@ -17,9 +17,9 @@ reaching a game state, human checks, and exploratory testing.
 says: read every "Chrome" below as `use-browser`. A step it cannot do is a blocker, never a skipped
 check.
 
-Every question below is the verifier's three-action sandwich: `asking --bead <id> --phase verify`,
-the question, then `working --bead <id> --phase verify` before anything else. In a batch, `--bead`
-is the first bead of the batch.
+Questions follow the state contract in `agents/verifier.md` unchanged: the question tool writes
+its own state, and only a "say when" wait (8080 taken, below) or a question that must show another
+phase is yours to write. In a batch, `--bead` is the first bead of the batch.
 
 ## Which beads are looked at
 
@@ -48,7 +48,10 @@ it. After the candidate lists are built, and after the epic sweeps (which batch 
 Say each batch and its reason in one line before launching, for example "batch A: kh-gyt.1,
 kh-gyt.2, both the start-game page, one run at `<short sha>`". Then, per batch:
 
-1. Prepare every bead (verify-bead's *Prepare*): one checklist per bead, criterion by criterion.
+1. Run `prepare-worktree` **once per batch**, before its launch and never while its servers run:
+   it resets the tree, which would restart the server, end the game and move the sha under half
+   the batch. The sha it prints is the batch's sha. Then prepare every bead (verify-bead's
+   *Prepare*): one checklist per bead, criterion by criterion.
 2. Launch once (*Launch*, below).
 3. Walk the beads in the order that reaches the game states most cheaply, keeping a separate
    evidence log per bead. A screenshot can serve two beads, but name it in both logs.
@@ -99,9 +102,10 @@ and say so in the report.
   5174 to 5199 and start the two halves of the declared command yourself: `bun run dev:server`,
   and `bun run dev:client --port <port> --strictPort`. Name the port in the report. If none of
   5174-5199 is free, that is a blocker to report.
-- **A local file Chrome cannot open as `file://`** (a mockup under `docs/ui/`, evidence, anything
-  else on disk): serve its directory and open that URL instead:
-  `python3 -m http.server <free port from 5174-5199> --bind 127.0.0.1 --directory <dir>`.
+- **A local file Chrome cannot open as `file://`** (a mockup under `docs/ui/`, or evidence in your
+  scratch directory): serve that directory and open the URL instead:
+  `python3 -m http.server <free port from 5174-5199> --bind 127.0.0.1 --directory <dir>`. Serve
+  `docs/ui` or a scratch directory only, never the tree's root: it holds `.env` and `data/`.
 
 **8080 taken stays a refusal**, as verify-bead says: the client's proxy is written to 8080, so the
 server cannot move. Ask the navigator to stop what holds it, and wait.
@@ -128,7 +132,35 @@ its own tab.
   verify-bead's *The navigator's window*. Creator pages (the quiz list, the editor, the start-game
   page, the admin page) are looked at at about 1440×900.
 
-Two players are enough unless the acceptance turns on more (a tie, a podium of three, a kick).
+Two players are enough unless the acceptance turns on more (a tie, a podium of three, a removed player).
+
+## The navigator's browser state
+
+The browser is the navigator's own Chrome, and they may run Kohaat locally themselves. The
+application keeps three things there: `kohaat:theme` and `kohaat:shuffle` (the last game's
+choices, which prefill the start-game page), `kohaat:player:<pin>` per game, all in
+`localStorage` per origin, and the login cookie `kohaat_session` on `localhost`.
+
+Before the first action on each origin you use, snapshot its keys through the Chrome integration's
+JavaScript tool, keep the snapshot in your scratchpad, then remove them so the look starts as a
+first visit:
+
+```js
+JSON.stringify(Object.fromEntries(Object.keys(localStorage)
+  .filter(k => k.startsWith('kohaat:')).map(k => [k, localStorage.getItem(k)])))
+```
+
+Restore each origin before you end the look, including after a blocker:
+
+```js
+const snap = /* the snapshot */; Object.keys(localStorage)
+  .filter(k => k.startsWith('kohaat:')).forEach(k => localStorage.removeItem(k));
+Object.entries(snap).forEach(([k, v]) => localStorage.setItem(k, v));
+```
+
+The cookie cannot be snapshotted (it is `HttpOnly`): logging in replaces a local login the
+navigator had, and they log in again with the same local account. Say in the report that storage
+was snapshotted and restored.
 
 ## Reaching a game state
 
@@ -144,12 +176,21 @@ There are no debug commands and no fixtures: a state is reached by playing to it
   players, then move through the phases from the host tab: lobby, then for each question the
   intro (four seconds, by itself), answering, the reveal and the scoreboard, and the podium after
   the last question.
-- **A later question or the podium** is reached by answering quickly on every tab, or by letting
-  the host move on. Decide beforehand which player answers right, wrong, late or not at all, so
+- **What moves a game on.** The host presses only Starta in the lobby, Visa ställningen or Visa
+  vinnarna at a reveal, and Nästa fråga at a scoreboard. The intro ends by itself, and answering
+  ends only when every connected player has answered or the clock runs out; the host cannot cut
+  it short. So a later question or the podium is reached by answering quickly on every tab. A
+  player who "does not answer" costs the whole answer time, unless their tab is closed:
+  a disconnected player is not waited for.
+- **Expected scores.** Decide beforehand which player answers right, wrong, late or not at all, so
   the scores you expect are written down before you read them off the screen.
-- **A wrong PIN** is counted per address and rate-limited. A "too many attempts" answer after
-  several deliberate wrong PINs is that limit working, not a finding; wait it out or restart the
-  server between batches.
+- **Wrong PINs lock the whole machine out.** After 20 PINs of games that do not exist within five
+  minutes from one address, the server refuses every PIN from that address, right ones included,
+  and every tab here shares one address. On `/` that shows as "För många försök …"; on
+  `/play/<pin>` it shows only as a phone stuck on "Ansluter …" or "Återansluter …", which looks
+  exactly like a broken reconnect. So keep wrong-PIN and unknown-game checks few, do them **last**
+  in a batch, and restart the server afterwards (which clears the count). A stuck phone after such
+  checks is the limit working, not a finding.
 
 ## The look, for Kohaat
 
@@ -198,7 +239,7 @@ The hand-off, once per batch, after your own checks and before the verdict:
 1. Leave the servers running and a game **in the exact state** to judge, in tabs you name (and
    say which window they are in). A phase with a clock will not wait: hand over in the lobby, at
    a reveal or at a scoreboard, with the next step being theirs to press.
-2. Write `asking`, then ask in **one** call of the question tool, one question per human check
+2. Ask in **one** call of the question tool, one question per human check
    (at most four, so split a long list into more calls). Each question says:
    - the URL and tab, the PIN, and what is on screen right now;
    - what to judge, in a player's or a creator's terms, and what good looks like, quoting the
@@ -208,7 +249,7 @@ The hand-off, once per batch, after your own checks and before the verdict:
 
    Options: **Good**, **Concern** (works, but worth a follow-up), **Fail** (does not meet what was
    agreed), each with room for a note.
-3. Write `working` the instant they answer. Copy each answer and note into the bead's log verbatim,
+3. Copy each answer and note into the bead's log verbatim,
    attributed to the navigator. A human check left unanswered is a gap, not a pass.
 
 If they are away, the beads stay pending with the report attached, as verify-bead says. The next
@@ -223,10 +264,11 @@ application near what changed, as a curious family would. No script; aim at the 
   only spaces; the same phone joining twice;
 - answering at the last second, after time is up, twice, or not at all; everyone answering before
   the clock ends; a tie;
-- a player reloading in every phase, closing the tab and coming back, and being kicked from the
-  lobby and mid-game;
+- a player reloading in every phase, closing the tab and coming back, and being removed in the
+  lobby (the only place the shared screen offers it);
 - the host reloading, pressing the button twice quickly, opening `/host/<pin>` in a second tab,
-  and a `/play/<pin>` or `/host/<pin>` for a game that does not exist or has ended;
+  and a `/play/<pin>` or `/host/<pin>` for a game that does not exist or has ended (last: see
+  *Wrong PINs lock the whole machine out*);
 - the limits of a quiz near the change: one question, a 300 character question, 100 character
   answers, two answers instead of four, an image, long words wrapping on the phone and on the
   shared screen;
@@ -255,8 +297,8 @@ The report on each bead follows verify-bead's *Recommend*, with these sections:
   or two facts it turns on;
 - the **proposed follow-ups**: for each, a title in *Writing a good bead* form, the outcome for the
   player or the creator (or the developer), one acceptance line, and why it is not a defect in
-  this bead. A defect in shipped behaviour is proposed as a bug (`--type bug --labels bugfix`),
-  anything else as a task. Both are filed at P4, unranked, and only when the navigator approves
+  this bead. A defect in shipped behaviour is proposed as a bug (`--type bug --labels bugfix`, an
+  addition to the task recipe in `agents/verifier.md`), anything else as a task. Both are filed at P4, unranked, and only when the navigator approves
   them.
 
 Then in chat, before the verdict question, give the navigator a short summary per batch: one line
@@ -266,7 +308,8 @@ calls where they do not. Record only what they answered, by the recipes in `agen
 
 ## When the look is over
 
-Log the creator out, remove the `kohaat:` keys from `localStorage` on every origin you used, close
+This applies per batch. Log the creator out, restore the `localStorage` snapshot on every origin
+you used, close
 the tabs and any window you opened, switch off device emulation, and stop every server you started
 (both halves of the development command, any extra client, the production build, any
 `http.server`), and only those. Leave `.env` and `data/` in the verification tree for the next
