@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import type { CreatedGame, GameSettings } from "../../shared/protocol";
 import type { Quiz } from "../../shared/quiz";
@@ -36,6 +36,11 @@ export function StartGamePage() {
     };
   }, []);
 
+  // An expired session: logging out leads to the login page.
+  const leave = useCallback(() => {
+    logout().catch(() => setQuiz({ name: "unavailable", message: texts.unknownError }));
+  }, [logout]);
+
   useEffect(() => {
     let current = true;
     api<{ quiz: Quiz }>("GET", `/api/quizzes/${quizId}`)
@@ -44,14 +49,13 @@ export function StartGamePage() {
       })
       .catch((caught) => {
         if (!current) return;
-        // The session has ended: logging out leads to the login page.
-        if (errorCode(caught) === "unauthorized") void logout();
+        if (errorCode(caught) === "unauthorized") leave();
         else setQuiz({ name: "unavailable", message: errorCode(caught) === "not-found" ? texts.start.gone : texts.unknownError });
       });
     return () => {
       current = false;
     };
-  }, [quizId, logout]);
+  }, [quizId, leave]);
 
   const open = () => {
     setOpening(true);
@@ -66,7 +70,7 @@ export function StartGamePage() {
       .catch((caught) => {
         if (!present.current) return;
         const code = errorCode(caught);
-        if (code === "unauthorized") void logout();
+        if (code === "unauthorized") leave();
         else if (code === "not-found") setQuiz({ name: "unavailable", message: texts.start.gone });
         else if (code === "quiz-empty") setQuiz((previous) => (previous.name === "ready" ? { ...previous, questionCount: 0 } : previous));
         else setError(texts.unknownError);
@@ -161,7 +165,17 @@ export function StartGameView({ quiz, settings, opening, error, onChange, onOpen
             </p>
           )}
           <div>
-            <button ref={button} type="button" className="open-game" disabled={opening || empty} onClick={onOpen}>
+            <button
+              ref={button}
+              type="button"
+              className="open-game"
+              disabled={opening || empty}
+              onClick={onOpen}
+              // A key still held from the press that led here must not open the game.
+              onKeyDown={(event) => {
+                if (event.repeat) event.preventDefault();
+              }}
+            >
               {opening ? texts.start.opening : texts.start.open}
             </button>
           </div>
