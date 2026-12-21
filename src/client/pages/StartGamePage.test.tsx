@@ -1,16 +1,24 @@
 import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
-import type { GameSettings } from "../../shared/protocol";
+import type { StartChoices } from "../gameSettings";
 import { StartGameView, type StartGameViewProps } from "./StartGamePage";
 
-const settings: GameSettings = { theme: "classic", shuffleAnswers: false };
+const choices: StartChoices = {
+  theme: "classic",
+  shuffleAnswers: false,
+  shuffleQuestions: false,
+  someQuestions: false,
+  questionNumber: undefined,
+  answerSeconds: null,
+  readingSeconds: 4,
+};
 const ready = (title: string, questionCount: number) => ({ name: "ready" as const, title, questionCount });
 
 function render(props: Partial<StartGameViewProps>) {
   return renderToStaticMarkup(
     <MemoryRouter>
-      <StartGameView quiz={ready("Midsommarquiz", 12)} settings={settings} opening={false} onChange={() => {}} onOpen={() => {}} {...props} />
+      <StartGameView quiz={ready("Midsommarquiz", 12)} choices={choices} opening={false} onChange={() => {}} onOpen={() => {}} {...props} />
     </MemoryRouter>,
   );
 }
@@ -19,28 +27,78 @@ function render(props: Partial<StartGameViewProps>) {
 const chosen = (html: string) =>
   [...html.matchAll(/<input[^>]*>/g)].filter(([input]) => input.includes("checked")).map(([input]) => /value="([^"]*)"/.exec(input)![1]);
 
-const button = (html: string) => /<button[^>]*>[^<]*<\/button>/.exec(html)?.[0];
+const openButton = (html: string) => /<button[^>]*class="open-game"[^>]*>[^<]*<\/button>/.exec(html)?.[0];
+const stepButton = (html: string, label: string) => new RegExp(`<button[^>]*aria-label="${label}"[^>]*>`).exec(html)?.[0];
+const some = (questionNumber: number): StartChoices => ({ ...choices, someQuestions: true, questionNumber });
 
-test("shows the quiz, both settings and the button", () => {
+test("shows the quiz, the theme, the questions box in its order and the button", () => {
   const html = render({});
   expect(html).toContain("← Tillbaka till alla quiz");
-  expect(html).toContain("Starta spel");
   expect(html).toContain("Midsommarquiz · 12 frågor");
-  for (const text of ["Tema", "Klassiskt", "Neon", "Blanda svaren", "På", "Av", "Vilken stad?", "Kiruna", "Visby"]) {
+  for (const text of ["Starta spel", "Tema", "Klassiskt", "Neon", "Vilken stad?", "Kiruna", "Visby", "På", "Av", "Alla", "Några"]) {
     expect(html).toContain(text);
   }
-  expect(html).toContain("Varje fråga får en ny svarsordning, samma på alla skärmar.");
-  expect(chosen(html)).toEqual(["classic", "off"]);
-  expect(button(html)).toContain("Öppna spelet");
-  expect(button(html)).not.toContain("disabled");
+  const inOrder = [
+    "Frågorna",
+    "Blanda frågorna",
+    "Frågorna kommer i slumpad ordning.",
+    "Blanda svaren",
+    "Varje fråga får en ny svarsordning, samma på alla skärmar.",
+    "Antal frågor",
+    "Några blir ett slumpat urval, nytt för varje spel.",
+    "Svarstid",
+    "Så länge man kan svara på varje fråga.",
+    "Som i quizet",
+    ">10 s<",
+    ">20 s<",
+    ">30 s<",
+    ">60 s<",
+    "Lästid",
+    "Så länge frågan visas ensam innan svaren kommer.",
+    ">2 s<",
+    ">4 s<",
+    ">6 s<",
+    "Öppna spelet",
+  ];
+  const positions = inOrder.map((text) => html.indexOf(text));
+  expect(positions).not.toContain(-1);
+  expect(positions).toEqual([...positions].sort((a, b) => a - b));
+  expect(openButton(html)).not.toContain("disabled");
 });
 
-test("fills in the given settings", () => {
-  expect(chosen(render({ settings: { theme: "neon", shuffleAnswers: true } }))).toEqual(["neon", "on"]);
+test("a creator who has never chosen sees today's way of playing", () => {
+  const html = render({});
+  expect(chosen(html)).toEqual(["classic", "off", "off", "all", "quiz", "4"]);
+  expect(html).not.toContain("av 12 frågor");
 });
 
-test("one question is singular", () => {
-  expect(render({ quiz: ready("Kort", 1) })).toContain("Kort · 1 fråga<");
+test("fills in the given choices", () => {
+  const html = render({
+    choices: { theme: "neon", shuffleAnswers: true, shuffleQuestions: true, someQuestions: true, questionNumber: 8, answerSeconds: 60, readingSeconds: 10 },
+  });
+  expect(chosen(html)).toEqual(["neon", "on", "on", "some", "60", "10"]);
+  expect(html).toContain(">8</output>");
+  expect(html).toContain("av 12 frågor");
+});
+
+test("the number can be changed within one and one fewer than the quiz has", () => {
+  const between = render({ choices: some(5) });
+  expect(stepButton(between, "Färre")).toContain('aria-disabled="false"');
+  expect(stepButton(between, "Fler")).toContain('aria-disabled="false"');
+  expect(stepButton(render({ choices: some(1) }), "Färre")).toContain('aria-disabled="true"');
+  expect(stepButton(render({ choices: some(11) }), "Fler")).toContain('aria-disabled="true"');
+});
+
+test("a quiz too short for the remembered number has all of them chosen", () => {
+  const html = render({ choices: some(10), quiz: ready("Kort", 8) });
+  expect(chosen(html)).toContain("all");
+  expect(html).not.toContain("av 8 frågor");
+});
+
+test("one question is singular and some cannot be chosen", () => {
+  const html = render({ quiz: ready("Kort", 1) });
+  expect(html).toContain("Kort · 1 fråga<");
+  expect(/<input[^>]*value="some"[^>]*>/.exec(html)![0]).toContain("disabled");
 });
 
 test("while loading there is only the way back", () => {
@@ -48,20 +106,22 @@ test("while loading there is only the way back", () => {
   expect(html).toContain("← Tillbaka till alla quiz");
   expect(html).toContain("Laddar …");
   expect(html).not.toContain("<input");
-  expect(button(html)).toBeUndefined();
+  expect(openButton(html)).toBeUndefined();
 });
 
 test("while opening the button cannot be pressed again", () => {
   const html = render({ opening: true });
-  expect(button(html)).toContain("Öppnar …");
-  expect(button(html)).toContain("disabled");
+  expect(openButton(html)).toContain("Öppnar …");
+  expect(openButton(html)).toContain("disabled");
 });
 
-test("a failed open keeps the choices and the button", () => {
-  const html = render({ error: "Något gick fel. Försök igen.", settings: { theme: "neon", shuffleAnswers: false } });
-  expect(html.indexOf("Något gick fel. Försök igen.")).toBeLessThan(html.indexOf("Öppna spelet"));
-  expect(chosen(html)).toEqual(["neon", "off"]);
-  expect(button(html)).not.toContain("disabled");
+test("a failed open keeps the choices and says so in the strip with the button", () => {
+  const html = render({ error: "Något gick fel. Försök igen.", choices: { ...choices, theme: "neon" } });
+  const strip = html.slice(html.indexOf('class="open-strip"'));
+  expect(strip).toContain("Något gick fel. Försök igen.");
+  expect(strip.indexOf("Något gick fel.")).toBeLessThan(strip.indexOf("Öppna spelet"));
+  expect(chosen(html)).toContain("neon");
+  expect(openButton(html)).not.toContain("disabled");
 });
 
 test("a quiz that is gone or cannot be loaded shows a message and no settings", () => {
@@ -70,12 +130,12 @@ test("a quiz that is gone or cannot be loaded shows a message and no settings", 
     expect(html).toContain("← Tillbaka till alla quiz");
     expect(html).toContain(message);
     expect(html).not.toContain("<input");
-    expect(button(html)).toBeUndefined();
+    expect(openButton(html)).toBeUndefined();
   }
 });
 
 test("a quiz with no questions cannot be opened", () => {
   const html = render({ quiz: ready("Tomt", 0) });
   expect(html).toContain("Quizet har inga frågor än.");
-  expect(button(html)).toContain("disabled");
+  expect(openButton(html)).toContain("disabled");
 });

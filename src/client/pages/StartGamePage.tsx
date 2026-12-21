@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import type { CreatedGame, GameSettings } from "../../shared/protocol";
+import type { CreatedGame } from "../../shared/protocol";
 import type { Quiz } from "../../shared/quiz";
 import { THEMES } from "../../shared/themes";
 import { ApiError, api } from "../api";
 import { useAuth } from "../auth";
 import { ThemePicture } from "../game/theme";
-import { lastGameSettings } from "../gameSettings";
+import { type StartChoices, gameSettings, lastGameSettings } from "../gameSettings";
 import { texts } from "../texts";
+import { QuestionSettings, showFocused } from "./QuestionSettings";
 
 type QuizState =
   | { name: "loading" }
@@ -23,7 +24,7 @@ export function StartGamePage() {
   const { logout } = useAuth();
   const navigate = useNavigate();
   const [quiz, setQuiz] = useState<QuizState>({ name: "loading" });
-  const [settings, setSettings] = useState(lastGameSettings.get);
+  const [choices, setChoices] = useState(lastGameSettings.get);
   const [opening, setOpening] = useState(false);
   const [error, setError] = useState<string>();
   /** Someone who has left the page must not be pulled into the lobby. */
@@ -58,12 +59,13 @@ export function StartGamePage() {
   }, [quizId, leave]);
 
   const open = () => {
+    if (quiz.name !== "ready") return;
     setOpening(true);
     setError(undefined);
-    api<CreatedGame>("POST", "/api/games", { quizId: Number(quizId), ...settings })
+    api<CreatedGame>("POST", "/api/games", { quizId: Number(quizId), ...gameSettings(choices, quiz.questionCount) })
       .then(({ pin }) => {
         if (!present.current) return;
-        lastGameSettings.set(settings);
+        lastGameSettings.set(choices);
         // Back from the lobby goes to the list, not here.
         navigate(`/host/${pin}`, { replace: true });
       })
@@ -78,26 +80,27 @@ export function StartGamePage() {
       });
   };
 
-  return <StartGameView quiz={quiz} settings={settings} opening={opening} error={error} onChange={setSettings} onOpen={open} />;
+  return <StartGameView quiz={quiz} choices={choices} opening={opening} error={error} onChange={setChoices} onOpen={open} />;
 }
 
 export interface StartGameViewProps {
   quiz: QuizState;
-  settings: GameSettings;
+  choices: StartChoices;
   opening: boolean;
   error?: string;
-  onChange(settings: GameSettings): void;
+  onChange(choices: StartChoices): void;
   onOpen(): void;
 }
 
-export function StartGameView({ quiz, settings, opening, error, onChange, onOpen }: StartGameViewProps) {
+export function StartGameView({ quiz, choices, opening, error, onChange, onOpen }: StartGameViewProps) {
   const button = useRef<HTMLButtonElement>(null);
   const empty = quiz.name === "ready" && quiz.questionCount === 0;
   const message = empty ? texts.errors["quiz-empty"] : error;
 
   // Enter opens the game at once, also when trying again after a failure.
   useEffect(() => {
-    if (quiz.name === "ready" && !opening) button.current?.focus();
+    // The button is always in sight, so the page stays where it is.
+    if (quiz.name === "ready" && !opening) button.current?.focus({ preventScroll: true });
   }, [quiz.name, opening]);
 
   return (
@@ -120,12 +123,12 @@ export function StartGameView({ quiz, settings, opening, error, onChange, onOpen
             </div>
           </div>
 
-          <div className="card stack" role="radiogroup" aria-labelledby="start-theme">
+          <div className="card stack theme-box" role="radiogroup" aria-labelledby="start-theme" onFocus={showFocused}>
             <strong id="start-theme">{texts.start.theme}</strong>
             <div className="theme-choices">
               {THEMES.map((id) => (
                 <label key={id} className="theme-choice">
-                  <input type="radio" name="theme" value={id} checked={settings.theme === id} onChange={() => onChange({ ...settings, theme: id })} />
+                  <input type="radio" name="theme" value={id} checked={choices.theme === id} onChange={() => onChange({ ...choices, theme: id })} />
                   <ThemePicture theme={id} />
                   <span className="theme-name">
                     {texts.themes[id]}
@@ -138,33 +141,14 @@ export function StartGameView({ quiz, settings, opening, error, onChange, onOpen
             </div>
           </div>
 
-          <div className="card row" role="radiogroup" aria-labelledby="start-shuffle" aria-describedby="start-shuffle-hint">
-            <div className="setting-text">
-              <strong id="start-shuffle">{texts.start.shuffle}</strong>
-              <span id="start-shuffle-hint">{texts.start.shuffleHint}</span>
-            </div>
-            <div className="row">
-              {[true, false].map((on) => (
-                <label key={String(on)} className="segment">
-                  <input
-                    type="radio"
-                    name="shuffle"
-                    value={on ? "on" : "off"}
-                    checked={settings.shuffleAnswers === on}
-                    onChange={() => onChange({ ...settings, shuffleAnswers: on })}
-                  />
-                  {on ? texts.start.on : texts.start.off}
-                </label>
-              ))}
-            </div>
-          </div>
+          <QuestionSettings choices={choices} quizLength={quiz.questionCount} onChange={onChange} />
 
-          {message && (
-            <p className="error" role="alert">
-              {message}
-            </p>
-          )}
-          <div>
+          <div className="open-strip">
+            {message && (
+              <p className="error" role="alert">
+                {message}
+              </p>
+            )}
             <button
               ref={button}
               type="button"
