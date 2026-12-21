@@ -38,6 +38,16 @@ export interface GameOptions {
    * for the whole game. Returns an integer from 0 up to, not including, `bound`.
    */
   shuffleWith?: (bound: number) => number;
+  /**
+   * When given, only this many of the quiz's questions are played, drawn at
+   * random and kept in the quiz's order. A count of at least the quiz's length
+   * plays them all.
+   */
+  pick?: { count: number; randomInt: (bound: number) => number };
+  /** When given, the questions are put in a random order; draws as `shuffleWith`. */
+  shuffleQuestionsWith?: (bound: number) => number;
+  /** When given, every question gets this answer time instead of its own. */
+  answerSeconds?: number;
 }
 
 interface Player {
@@ -90,8 +100,7 @@ export class Game {
   constructor(quiz: QuizContent, options: GameOptions) {
     // Copied so later edits to the quiz cannot affect a game in progress.
     this.quiz = structuredClone(quiz);
-    const { shuffleWith } = options;
-    if (shuffleWith) this.quiz.questions = this.quiz.questions.map((question) => shuffleAnswers(question, shuffleWith));
+    this.quiz.questions = questionsToPlay(this.quiz.questions, options);
     this.createId = options.createId;
     this.introMs = options.introMs ?? INTRO_MS;
     this.lastActivityAt = options.now;
@@ -396,13 +405,35 @@ export class Game {
   }
 }
 
-/** The same question with its answers reordered (Fisher–Yates). */
-function shuffleAnswers(question: Question, randomInt: (bound: number) => number): Question {
-  const order = question.answers.map((answer, index) => ({ answer, correct: index === question.correctIndex }));
+/** The questions of one game, as its options ask for them. */
+function questionsToPlay(written: Question[], { pick, shuffleQuestionsWith, shuffleWith, answerSeconds }: GameOptions): Question[] {
+  let questions = written;
+  if (pick && pick.count < questions.length) {
+    const drawn = new Set(shuffled(questions, pick.randomInt).slice(0, pick.count));
+    questions = questions.filter((question) => drawn.has(question));
+  }
+  if (shuffleQuestionsWith) questions = shuffled(questions, shuffleQuestionsWith);
+  if (shuffleWith) questions = questions.map((question) => shuffleAnswers(question, shuffleWith));
+  if (answerSeconds !== undefined) questions = questions.map((question) => ({ ...question, timeLimitSeconds: answerSeconds }));
+  return questions;
+}
+
+/** A copy in random order (Fisher–Yates). */
+function shuffled<Item>(items: readonly Item[], randomInt: (bound: number) => number): Item[] {
+  const order = [...items];
   for (let last = order.length - 1; last > 0; last--) {
     const other = randomInt(last + 1);
     [order[last], order[other]] = [order[other]!, order[last]!];
   }
+  return order;
+}
+
+/** The same question with its answers reordered. */
+function shuffleAnswers(question: Question, randomInt: (bound: number) => number): Question {
+  const order = shuffled(
+    question.answers.map((answer, index) => ({ answer, correct: index === question.correctIndex })),
+    randomInt,
+  );
   return {
     ...question,
     answers: order.map((entry) => entry.answer),
