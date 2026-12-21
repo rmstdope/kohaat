@@ -318,32 +318,6 @@ img.host-image {
 
 /* Lobby */
 
-.lobby-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0.5em 1em;
-}
-
-.theme-picker {
-  display: flex;
-  align-items: center;
-  gap: 0.5em;
-  font-size: 0.6em;
-}
-
-.theme-picker span {
-  opacity: 0.75;
-}
-
-.theme-picker button[aria-pressed="true"] {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-ink);
-  font-weight: 700;
-}
-
 .lobby-join {
   display: flex;
   align-items: center;

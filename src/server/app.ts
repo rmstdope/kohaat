@@ -23,6 +23,8 @@ export interface AppOptions {
   now?: () => number;
   /** Overrides how long a question is shown before its answers; for tests. */
   introMs?: number;
+  /** Overrides the draws behind shuffled answers; for tests. */
+  randomInt?: (bound: number) => number;
 }
 
 export interface App {
@@ -40,7 +42,7 @@ export async function startApp(options: AppOptions): Promise<App> {
   const now = options.now ?? Date.now;
   const quizzes = new Quizzes(db, options.dataDir);
   quizzes.collectImages(now());
-  const games = new Games({ now, introMs: options.introMs });
+  const games = new Games({ now, introMs: options.introMs, randomInt: options.randomInt });
   const api = createApi({ accounts, quizzes, games, status, now });
   const pinPattern = new RegExp(`^\\d{${PIN_LENGTH}}$`);
 

@@ -28,6 +28,50 @@ function startAnswering(game: Game, now: number) {
   return now + INTRO_MS;
 }
 
+describe("shuffled answers", () => {
+  // Always picking 0 turns [a, b, c] into [b, c, a] and [a, b] into [b, a].
+  const first = () => 0;
+  function shuffled() {
+    let next = 0;
+    return new Game(quiz, { now: 0, createId: () => `id${++next}`, shuffleWith: first });
+  }
+
+  test("answers come as written unless a game is shuffled", () => {
+    const game = newGame();
+    join(game, "Anna");
+    startAnswering(game, 0);
+    expect(game.hostView(INTRO_MS)).toMatchObject({ answers: ["Oslo", "Stockholm", "Köpenhamn"] });
+  });
+
+  test("host and player see the same order, and the right answer moves with its text", () => {
+    const game = shuffled();
+    const anna = join(game, "Anna");
+    join(game, "Bo");
+    const now = startAnswering(game, 0);
+    const answers = ["Stockholm", "Köpenhamn", "Oslo"];
+    expect(game.hostView(now)).toMatchObject({ answers });
+    expect(game.playerView(anna.playerId, now)).toMatchObject({ answers });
+    game.answer(anna.playerId, 0, now);
+    game.tick(now + 20_000);
+    expect(game.hostView(now)).toMatchObject({ correctIndex: 0, distribution: [1, 0, 0] });
+    expect(game.playerView(anna.playerId, now)).toMatchObject({ correct: true, pointsEarned: 1000 });
+  });
+
+  test("every question is shuffled, and the quiz itself is left as written", () => {
+    const game = shuffled();
+    const anna = join(game, "Anna");
+    let now = startAnswering(game, 0);
+    game.answer(anna.playerId, 0, now);
+    game.next(now);
+    game.next(now);
+    now += INTRO_MS;
+    game.tick(now);
+    expect(game.hostView(now)).toMatchObject({ answers: ["Nej", "Ja"] });
+    expect(quiz.questions[0]!.answers).toEqual(["Oslo", "Stockholm", "Köpenhamn"]);
+    expect(quiz.questions[1]).toMatchObject({ answers: ["Ja", "Nej"], correctIndex: 0 });
+  });
+});
+
 describe("lobby", () => {
   test("players join and appear in the host's lobby", () => {
     const game = newGame();

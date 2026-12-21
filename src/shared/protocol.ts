@@ -10,6 +10,13 @@ import type { HostView, PlayerView } from "./views";
 
 export const PIN_LENGTH = 6;
 
+/** What the creator chooses when opening a game. It holds for that game only. */
+export interface GameSettings {
+  theme: ThemeId;
+  /** Whether each question's answers get a new random order for the game. */
+  shuffleAnswers: boolean;
+}
+
 export type GameErrorCode =
   | "wrong-phase"
   | "no-players"
@@ -32,10 +39,9 @@ export type PlayerCommand =
 export type HostCommand =
   | { type: "start" }
   | { type: "next" }
-  | { type: "kick"; playerId: string }
-  | { type: "theme"; theme: ThemeId };
+  | { type: "kick"; playerId: string };
 
-/** Sent to every connection when it opens and whenever the host changes the theme. */
+/** Sent to every connection when it opens. */
 export type ThemeMessage = { type: "theme"; theme: ThemeId };
 
 export type PlayerMessage =

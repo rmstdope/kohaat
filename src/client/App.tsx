@@ -8,6 +8,7 @@ import { LoginPage } from "./pages/LoginPage";
 import { PlayPage } from "./pages/PlayPage";
 import { QuizEditorPage } from "./pages/QuizEditorPage";
 import { QuizzesPage } from "./pages/QuizzesPage";
+import { StartGamePage } from "./pages/StartGamePage";
 
 export function App() {
   return (
@@ -22,6 +23,7 @@ export function App() {
             <Route path="/quizzes" element={<QuizzesPage />} />
             <Route path="/quizzes/new" element={<QuizEditorPage />} />
             <Route path="/quizzes/:quizId" element={<QuizEditorPage />} />
+            <Route path="/quizzes/:quizId/start" element={<StartGamePage />} />
             <Route path="/admin" element={<AdminPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

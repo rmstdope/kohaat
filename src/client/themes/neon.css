@@ -16,24 +16,32 @@
   --answer-ink: #fff;
   --glow: 0 0 0.5em rgb(0 240 255 / 0.65);
   --snap: cubic-bezier(0.2, 0.9, 0.2, 1);
-  background: radial-gradient(110% 70% at 50% 100%, #1b0b3a 0%, #05060f 62%);
-  font-family: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
   letter-spacing: 0.02em;
 }
 
-.game[data-theme="neon"] .answer-0 {
+.game[data-theme="neon"],
+.theme-picture[data-theme="neon"] {
+  background: radial-gradient(110% 70% at 50% 100%, #1b0b3a 0%, #05060f 62%);
+  font-family: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+}
+
+.game[data-theme="neon"] .answer-0,
+.theme-picture[data-theme="neon"] .answer-0 {
   --answer: #00f0ff;
 }
 
-.game[data-theme="neon"] .answer-1 {
+.game[data-theme="neon"] .answer-1,
+.theme-picture[data-theme="neon"] .answer-1 {
   --answer: #ff2bd6;
 }
 
-.game[data-theme="neon"] .answer-2 {
+.game[data-theme="neon"] .answer-2,
+.theme-picture[data-theme="neon"] .answer-2 {
   --answer: #f9f871;
 }
 
-.game[data-theme="neon"] .answer-3 {
+.game[data-theme="neon"] .answer-3,
+.theme-picture[data-theme="neon"] .answer-3 {
   --answer: #39ff88;
 }
 
@@ -384,12 +392,6 @@
       0 0 2.2em rgb(0 240 255 / 0.85),
       inset 0 0 1.4em rgb(0 240 255 / 0.35);
   }
-}
-
-.game[data-theme="neon"] .theme-picker button[aria-pressed="true"] {
-  background: var(--accent);
-  color: var(--accent-ink);
-  text-shadow: none;
 }
 
 /* Countdowns */
@@ -926,4 +928,12 @@
   text-transform: uppercase;
   letter-spacing: 0.15em;
   animation: neon-alarm 500ms ease-in-out infinite alternate;
+}
+
+/* The small picture of this theme on the page where a game is opened. */
+
+.theme-picture[data-theme="neon"] .picture-answer {
+  border-radius: 10px 2px;
+  border: 1.5px solid var(--answer);
+  box-shadow: 0 0 8px var(--answer);
 }
