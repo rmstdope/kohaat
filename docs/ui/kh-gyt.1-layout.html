@@ -1,0 +1,160 @@
+<!doctype html>
+<!--
+  The house frame of a detailed drawing (cb-buko; the agreed look is docs/ui/cb-buko-tabs.html and
+  cb-buko-states.html). scripts/ux-sheet fills the two marker lines below; nothing else writes here.
+  Every class starts with `ux-' and only `body' is styled by element, so what is drawn inside a tab
+  keeps the product's own look.
+-->
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How do the settings look? · Choosing how a game is played</title>
+<style>
+  body{margin:0;padding:1px 8px;background:#f4f4f5}
+  .ux-page{max-width:980px;margin:14px auto 30px;background:#fff;border:1px solid #e4e4e7;border-radius:10px}
+  .ux-head,.ux-tabs,.ux-intro{font-family:system-ui,-apple-system,sans-serif;line-height:normal;text-align:left;color:#18181b}
+  .ux-head{padding:14px 16px 0}
+  .ux-work{font-size:12px;color:#71717a;text-transform:uppercase;letter-spacing:.04em}
+  .ux-heading{margin:2px 0 10px;font-size:19px}
+  .ux-tabrow{position:relative}
+  .ux-tabrow::before,.ux-tabrow::after{content:"";position:absolute;top:0;bottom:1px;width:44px;pointer-events:none;opacity:0}
+  .ux-tabrow::before{left:0;background:linear-gradient(to left,rgba(255,255,255,0),#fff)}
+  .ux-tabrow::after{right:0;background:linear-gradient(to right,rgba(255,255,255,0),#fff)}
+  .ux-tabrow.ux-more-left::before,.ux-tabrow.ux-more-right::after{opacity:1}
+  .ux-tabs{display:flex;gap:4px;border-bottom:1px solid #e4e4e7;padding:0 16px;overflow-x:auto}
+  .ux-tab{flex:none;border:0;border-radius:0;background:none;margin:0;font:inherit;font-size:14px;padding:8px 12px;color:#52525b;border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap}
+  .ux-tab[aria-selected="true"]{color:#18181b;border-bottom-color:#7c3aed;font-weight:600}
+  .ux-tag{display:inline-block;font-size:11px;border-radius:999px;padding:1px 7px;margin-left:6px;font-weight:600}
+  .ux-rec{background:#ede9fe;color:#5b21b6}
+  .ux-agreed{background:#dcfce7;color:#166534}
+  .ux-panel[hidden]{display:none!important}
+  .ux-intro{padding:12px 16px 4px}
+  .ux-name{margin:0;font-size:16px}
+  .ux-cost{margin:3px 0 0;font-size:13px;color:#52525b}
+  .ux-why{margin:3px 0 0;font-size:13px;color:#5b21b6}
+  .ux-draw{padding:12px 16px 16px}
+</style></head><body>
+
+<style>
+.kh{color-scheme:dark;background:#10243e;color:#fff;font-family:system-ui,sans-serif;line-height:1.4;font-size:16px;min-height:560px;text-align:left}
+.kh *{box-sizing:border-box}
+.kh .bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:12px 16px;background:rgb(0 0 0/.25)}
+.kh .bar b{font-size:20px}.kh .bar nav{flex:1;display:flex;gap:16px}.kh .bar nav span{border-bottom:2px solid #ffb703}.kh .bar .who{opacity:.75}
+.kh .pg{width:min(704px,100% - 32px);margin:0 auto;padding:24px 0 48px;display:flex;flex-direction:column;gap:16px}
+.kh .pg>*{margin:0}
+.kh a{color:#ffb703}.kh h1{font-size:32px;line-height:1.2;margin:0;color:#fff;overflow-wrap:anywhere}.kh .mut{opacity:.75;overflow-wrap:anywhere}
+.kh .card{background:rgb(255 255 255/.1);border-radius:12px;padding:16px 20px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.kh .line{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}.kh .line>.t{flex:1 1 240px}
+.kh .t strong{display:block}.kh .t span{opacity:.75;font-size:14.4px}
+.kh .btn{font:inherit;font-weight:600;padding:9.6px 16px;border-radius:8px;border:1px solid transparent;background:#ffb703;color:#10243e;display:inline-block;cursor:pointer}
+.kh .btn.q{background:transparent;border-color:rgb(255 255 255/.25);color:#fff;font-weight:400}
+.kh .btn.off{opacity:.5}
+.kh .seg{display:flex;gap:8px}
+.kh .seg label,.kh .tc{cursor:pointer}
+.kh .seg label{display:block;font-size:16px;padding:9.6px 16px;min-width:64px;text-align:center;border-radius:8px;border:1px solid rgb(255 255 255/.25)}
+.kh .seg label:has(:checked){background:#ffb703;border-color:#ffb703;color:#10243e;font-weight:700}
+.kh input{position:absolute;opacity:0;width:1px;height:1px}
+.kh label:has(:focus-visible){outline:3px solid #ffb703;outline-offset:2px}
+.kh .tcs{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.kh .tc{display:block;font-size:16px;border:2px solid rgb(255 255 255/.25);border-radius:12px;padding:8px;min-width:0}
+.kh .tc:has(:checked){border-color:#ffb703}
+.kh .tc .nm{display:flex;justify-content:space-between;padding:8px 4px 2px}.kh .tc .ok{visibility:hidden;color:#ffb703;font-weight:700}
+.kh .tc:has(:checked) .ok{visibility:visible}.kh .tc:has(:checked) .nm{font-weight:700}
+.kh .mini{border-radius:8px;aspect-ratio:16/9;padding:6%;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}
+.kh .mini .qq{text-align:center;font-weight:700;font-size:15px}
+.kh .mini .as{display:grid;grid-template-columns:1fr 1fr;gap:6px}.kh .mini .as i{font-style:normal;font-size:12px;font-weight:600;padding:5px 8px;color:#fff;display:flex;gap:6px;min-width:0}
+.kh .cl{background:radial-gradient(120% 90% at 50% 0%,#4263eb 0%,#1d3fa8 55%,#142c7a 100%);font-family:ui-rounded,"Nunito","Trebuchet MS",system-ui,sans-serif}
+.kh .cl .as i{border-radius:6px}.kh .cl .a0{background:#f2622e}.kh .cl .a1{background:#7b4ddb}.kh .cl .a2{background:#0e9f9f}.kh .cl .a3{background:#d6336c}
+.kh .ne{background:radial-gradient(110% 70% at 50% 100%,#1b0b3a 0%,#05060f 62%);font-family:ui-monospace,Menlo,Consolas,monospace}
+.kh .ne .as i{border-radius:10px 2px;border:1.5px solid var(--a);box-shadow:0 0 8px var(--a)}
+.kh .ne .a0{--a:#00f0ff}.kh .ne .a1{--a:#ff2bd6}.kh .ne .a2{--a:#f9f871}.kh .ne .a3{--a:#39ff88}
+.kh u{text-decoration:none}
+.kh .err{padding:8px 12px;border-radius:8px;background:rgb(0 0 0/.25);color:#ff8a80}
+.kh .two{display:grid;grid-template-columns:1fr 1.1fr;gap:16px;align-items:start}
+.kh .big .mini{padding:7%}.kh .big .qq{font-size:20px}.kh .big .as i{font-size:15px;padding:9px 10px}
+.kh .big .ne{display:none}.kh:has(.neon:checked) .big .ne{display:flex}.kh:has(.neon:checked) .big .cl{display:none}
+.kh .mix{display:none!important}.kh:has(.on:checked) .big .as:not(.mix){display:none}.kh:has(.on:checked) .big .as.mix{display:grid!important}
+@media(max-width:600px){.kh .tc .mini{aspect-ratio:4/3}.kh .tc u{display:none}.kh .tc .as i{justify-content:center}.kh .two{grid-template-columns:1fr}.kh .tc{padding:6px}.kh .mini .qq{font-size:12px}.kh .mini .as i{font-size:10px;padding:3px 5px}.kh .big .qq{font-size:18px}.kh .big .as i{font-size:14px;padding:7px 8px}}
+</style>
+<div class="ux-page">
+<header class="ux-head">
+<div class="ux-work">Choosing how a game is played</div>
+<h1 class="ux-heading">How do the settings look?</h1>
+</header>
+<div class="ux-tabrow"><div class="ux-tabs" role="tablist">
+<button type="button" class="ux-tab" role="tab" data-ux-tab="A" id="ux-tab-A" aria-controls="ux-panel-A" aria-selected="true" tabindex="0">A — Theme as pictures<span class="ux-tag ux-rec">Recommended</span><span class="ux-tag ux-agreed">Agreed</span></button>
+<button type="button" class="ux-tab" role="tab" data-ux-tab="B" id="ux-tab-B" aria-controls="ux-panel-B" aria-selected="false" tabindex="-1">B — Plain rows</button>
+<button type="button" class="ux-tab" role="tab" data-ux-tab="C" id="ux-tab-C" aria-controls="ux-panel-C" aria-selected="false" tabindex="-1">C — Live preview beside</button>
+</div></div>
+<section class="ux-panel" role="tabpanel" id="ux-panel-A" aria-labelledby="ux-tab-A">
+<div class="ux-intro">
+<h2 class="ux-name">A — Theme as pictures<span class="ux-tag ux-rec">Recommended</span><span class="ux-tag ux-agreed">Agreed</span></h2>
+<p class="ux-cost">takes more height than plain buttons, and every new theme needs a small picture</p>
+<p class="ux-why">Recommended: the theme can no longer be tried in the lobby, so you should see it before you choose</p>
+</div>
+<div class="ux-draw">
+<div class="kh"><div class="bar"><b>Kohaat</b><nav><span>Quiz</span></nav><span class="who">Anna</span><span class="btn q">Logga ut</span></div><div class="pg"><p><a>← Tillbaka till alla quiz</a></p><div><h1>Starta spel</h1><div class="mut">Midsommarquiz · 12 frågor</div></div><div class="card"><strong>Tema</strong><div class="tcs"><label class="tc"><input type="radio" name="at" checked><div class="mini cl"><div class="qq">Vilken stad?</div><div class="as "><i class="a0"><b>A</b><u>Kiruna</u></i><i class="a1"><b>B</b><u>Lund</u></i><i class="a2"><b>C</b><u>Umeå</u></i><i class="a3"><b>D</b><u>Visby</u></i></div></div><span class="nm">Klassiskt<span class="ok">✓</span></span></label><label class="tc"><input type="radio" name="at" ><div class="mini ne"><div class="qq">Vilken stad?</div><div class="as "><i class="a0"><b>A</b><u>Kiruna</u></i><i class="a1"><b>B</b><u>Lund</u></i><i class="a2"><b>C</b><u>Umeå</u></i><i class="a3"><b>D</b><u>Visby</u></i></div></div><span class="nm">Neon<span class="ok">✓</span></span></label></div></div><div class="card"><div class="line"><div class="t"><strong>Blanda svaren</strong><span>Varje fråga får en ny svarsordning, samma på alla skärmar.</span></div><div class="seg"><label><input type="radio" name="as" class="on" >På</label><label><input type="radio" name="as" class="offx" checked>Av</label></div></div></div><div><span class="btn">Öppna spelet</span></div></div></div>
+</div>
+</section>
+<section class="ux-panel" role="tabpanel" id="ux-panel-B" aria-labelledby="ux-tab-B" hidden>
+<div class="ux-intro">
+<h2 class="ux-name">B — Plain rows</h2>
+<p class="ux-cost">you choose the theme by name only and see it first when the game is open</p>
+</div>
+<div class="ux-draw">
+<div class="kh"><div class="bar"><b>Kohaat</b><nav><span>Quiz</span></nav><span class="who">Anna</span><span class="btn q">Logga ut</span></div><div class="pg"><p><a>← Tillbaka till alla quiz</a></p><div><h1>Starta spel</h1><div class="mut">Midsommarquiz · 12 frågor</div></div><div class="card"><div class="line"><div class="t"><strong>Tema</strong></div><div class="seg"><label><input type="radio" name="bt" class="" checked>Klassiskt</label><label><input type="radio" name="bt" class="neon" >Neon</label></div></div></div><div class="card"><div class="line"><div class="t"><strong>Blanda svaren</strong><span>Varje fråga får en ny svarsordning, samma på alla skärmar.</span></div><div class="seg"><label><input type="radio" name="bs" class="on" >På</label><label><input type="radio" name="bs" class="offx" checked>Av</label></div></div></div><div><span class="btn">Öppna spelet</span></div></div></div>
+</div>
+</section>
+<section class="ux-panel" role="tabpanel" id="ux-panel-C" aria-labelledby="ux-tab-C" hidden>
+<div class="ux-intro">
+<h2 class="ux-name">C — Live preview beside</h2>
+<p class="ux-cost">the most to build, and most of the later settings would have nothing to show in it</p>
+</div>
+<div class="ux-draw">
+<div class="kh"><div class="bar"><b>Kohaat</b><nav><span>Quiz</span></nav><span class="who">Anna</span><span class="btn q">Logga ut</span></div><div class="pg"><p><a>← Tillbaka till alla quiz</a></p><div><h1>Starta spel</h1><div class="mut">Midsommarquiz · 12 frågor</div></div><div class="two"><div style="display:grid;gap:16px"><div class="card"><div class="line"><div class="t"><strong>Tema</strong></div><div class="seg"><label><input type="radio" name="ct" class="" checked>Klassiskt</label><label><input type="radio" name="ct" class="neon" >Neon</label></div></div></div><div class="card"><div class="line"><div class="t"><strong>Blanda svaren</strong><span>Varje fråga får en ny svarsordning, samma på alla skärmar.</span></div><div class="seg"><label><input type="radio" name="cs" class="on" >På</label><label><input type="radio" name="cs" class="offx" checked>Av</label></div></div></div></div><div class="big"><div class="mini cl"><div class="qq">Vilken stad ligger längst norrut?</div><div class="as "><i class="a0"><b>A</b><u>Kiruna</u></i><i class="a1"><b>B</b><u>Lund</u></i><i class="a2"><b>C</b><u>Umeå</u></i><i class="a3"><b>D</b><u>Visby</u></i></div><div class="as mix"><i class="a0"><b>A</b><u>Umeå</u></i><i class="a1"><b>B</b><u>Kiruna</u></i><i class="a2"><b>C</b><u>Visby</u></i><i class="a3"><b>D</b><u>Lund</u></i></div></div><div class="mini ne"><div class="qq">Vilken stad ligger längst norrut?</div><div class="as "><i class="a0"><b>A</b><u>Kiruna</u></i><i class="a1"><b>B</b><u>Lund</u></i><i class="a2"><b>C</b><u>Umeå</u></i><i class="a3"><b>D</b><u>Visby</u></i></div><div class="as mix"><i class="a0"><b>A</b><u>Umeå</u></i><i class="a1"><b>B</b><u>Kiruna</u></i><i class="a2"><b>C</b><u>Visby</u></i><i class="a3"><b>D</b><u>Lund</u></i></div></div></div></div><div><span class="btn">Öppna spelet</span></div></div></div>
+</div>
+</section>
+</div>
+<script>
+// Tabs: one panel on screen, the left and right arrow keys move between them, nothing persists.
+(function(){
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('.ux-tabs > .ux-tab'));
+  if (!tabs.length) return;
+  var row = tabs[0].parentNode, wrap = row.parentNode;
+  function selected(){ return tabs.findIndex(function(t){ return t.getAttribute('aria-selected') === 'true'; }); }
+  // A faded edge on whichever side has tabs out of view.
+  function fade(){
+    wrap.classList.toggle('ux-more-left', row.scrollLeft > 1);
+    wrap.classList.toggle('ux-more-right', row.scrollLeft + row.clientWidth < row.scrollWidth - 1);
+  }
+  // Scrolls the row alone: scrollIntoView would move the page too.
+  function reveal(tab){
+    var t = tab.getBoundingClientRect(), r = row.getBoundingClientRect();
+    if (t.left < r.left) row.scrollLeft -= r.left - t.left + 16;
+    else if (t.right > r.right) row.scrollLeft += t.right - r.right + 16;
+    fade();
+  }
+  function select(i){
+    tabs.forEach(function(t, n){
+      t.setAttribute('aria-selected', n === i ? 'true' : 'false');
+      t.tabIndex = n === i ? 0 : -1;
+      document.getElementById(t.getAttribute('aria-controls')).hidden = n !== i;
+    });
+    reveal(tabs[i]);
+  }
+  tabs.forEach(function(t, i){ t.addEventListener('click', function(){ select(i); }); });
+  document.addEventListener('keydown', function(e){
+    var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (!step || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    // A control a drawing carries (a field, a button, a slider) keeps its own arrows.
+    if (e.target.closest && e.target.closest('.ux-draw')) return;
+    e.preventDefault();
+    var focused = tabs.indexOf(document.activeElement) >= 0;
+    var i = (selected() + step + tabs.length) % tabs.length;
+    select(i);
+    if (focused) tabs[i].focus({preventScroll: true});
+  });
+  row.addEventListener('scroll', fade);
+  window.addEventListener('resize', fade);
+  window.addEventListener('load', function(){ reveal(tabs[selected()]); });
+  reveal(tabs[selected()]);
+})();
+</script></body></html>
