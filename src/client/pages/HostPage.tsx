@@ -328,7 +328,7 @@ function GoOn({ phase, index, label, waitSeconds, connected, send }: GoOnProps) 
           onClick={() => send({ type: "next", from: { phase, index } })}
           // A key still held from the press on Pausa must not go on.
           onKeyDown={(event) => {
-            if (event.repeat) event.preventDefault();
+            if (event.repeat && (event.key === "Enter" || event.key === " ")) event.preventDefault();
           }}
         >
           {label}

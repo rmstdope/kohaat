@@ -501,21 +501,22 @@ describe("speed does not count", () => {
 
   test("the scoreboard shows the five best lines, with everyone on them named", () => {
     const content = { ...quiz, questions: Array.from({ length: 8 }, () => quiz.questions[1]!) };
-    const names = ["A", "B", "C", "D", "E", "F", "G"];
+    const names = ["A", "B", "C", "D", "E", "F", "G", "H"];
+    /** How many of the five questions each player answers right. */
+    const right = [5, 5, 4, 3, 3, 2, 1, 0];
     const { game, players, t } = playing(names, { speedCounts: false, introMs: 0 }, content);
-    // Player i answers the first 6 - i questions right, so G and F end on nothing and one point.
-    for (let question = 0; question < 6; question++) {
+    for (let question = 0; question < 5; question++) {
       game.tick(t);
-      players.forEach((player, i) => game.answer(player, question < Math.max(5 - i, 0) ? 0 : 1, t));
+      players.forEach((player, i) => game.answer(player, question < right[i]! ? 0 : 1, t));
       game.next(t);
-      if (question < 5) game.next(t);
+      if (question < 4) game.next(t);
     }
     expect(lines(game, t)).toEqual([
-      [1, "A", 5000],
-      [2, "B", 4000],
-      [3, "C", 3000],
-      [4, "D", 2000],
-      [5, "E", 1000],
+      [1, "A, B", 5000],
+      [3, "C", 4000],
+      [4, "D, E", 3000],
+      [6, "F", 2000],
+      [7, "G", 1000],
     ]);
   });
 });
