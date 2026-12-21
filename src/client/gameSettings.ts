@@ -1,4 +1,4 @@
-import { DEFAULT_GAME_SETTINGS, type GameSettings, READING_SECONDS } from "../shared/protocol";
+import { ADVANCE_SECONDS, DEFAULT_GAME_SETTINGS, type GameSettings, READING_SECONDS } from "../shared/protocol";
 import { TIME_LIMITS_SECONDS } from "../shared/quiz";
 import { isThemeId } from "../shared/themes";
 
@@ -49,6 +49,9 @@ const KEYS = {
   questionNumber: "kohaat:question-number",
   answerSeconds: "kohaat:answer-seconds",
   readingSeconds: "kohaat:reading-seconds",
+  speedCounts: "kohaat:speed-counts",
+  showScoreboard: "kohaat:scoreboard",
+  advanceSeconds: "kohaat:advance-seconds",
 } as const;
 
 const defaults = (): StartChoices => {
@@ -74,6 +77,10 @@ export const lastGameSettings = {
         questionNumber: Number.isInteger(number) && number >= 1 ? number : undefined,
         answerSeconds: oneOf(TIME_LIMITS_SECONDS, localStorage.getItem(KEYS.answerSeconds)) ?? null,
         readingSeconds: oneOf(READING_SECONDS, localStorage.getItem(KEYS.readingSeconds)) ?? fallback.readingSeconds,
+        // On unless turned off, also for someone who chose before these existed.
+        speedCounts: localStorage.getItem(KEYS.speedCounts) !== "off",
+        showScoreboard: localStorage.getItem(KEYS.showScoreboard) !== "off",
+        advanceSeconds: oneOf(ADVANCE_SECONDS, localStorage.getItem(KEYS.advanceSeconds)) ?? null,
       };
     } catch {
       return fallback;
@@ -82,6 +89,7 @@ export const lastGameSettings = {
   set(choices: StartChoices) {
     try {
       const { theme, shuffleAnswers, shuffleQuestions, someQuestions, questionNumber, answerSeconds, readingSeconds } = choices;
+      const { speedCounts, showScoreboard, advanceSeconds } = choices;
       const onOff = (on: boolean) => (on ? "on" : "off");
       localStorage.setItem(KEYS.theme, theme);
       localStorage.setItem(KEYS.shuffleAnswers, onOff(shuffleAnswers));
@@ -91,6 +99,9 @@ export const lastGameSettings = {
       if (someQuestions && questionNumber !== undefined) localStorage.setItem(KEYS.questionNumber, String(questionNumber));
       localStorage.setItem(KEYS.answerSeconds, answerSeconds === null ? "quiz" : String(answerSeconds));
       localStorage.setItem(KEYS.readingSeconds, String(readingSeconds));
+      localStorage.setItem(KEYS.speedCounts, onOff(speedCounts));
+      localStorage.setItem(KEYS.showScoreboard, onOff(showScoreboard));
+      localStorage.setItem(KEYS.advanceSeconds, advanceSeconds === null ? "off" : String(advanceSeconds));
     } catch {
       // Storage is unavailable; the choices still apply to this game.
     }

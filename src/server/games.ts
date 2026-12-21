@@ -11,6 +11,7 @@ import {
   PIN_LENGTH,
   type PlayerCommand,
   type PlayerMessage,
+  type ScreenRef,
 } from "../shared/protocol";
 import type { QuizContent } from "../shared/quiz";
 import type { ThemeId } from "../shared/themes";
@@ -66,6 +67,7 @@ export class Games {
       pin = String(crypto.getRandomValues(new Uint32Array(1))[0]! % 10 ** PIN_LENGTH).padStart(PIN_LENGTH, "0");
     } while (this.sessions.has(pin));
     const { theme, shuffleAnswers, shuffleQuestions, questionCount, answerSeconds, readingSeconds } = settings;
+    const { speedCounts, showScoreboard, advanceSeconds } = settings;
     const randomInt = this.options.randomInt ?? ((bound: number) => cryptoRandomInt(bound));
     const game = new Game(quiz, {
       now: this.options.now(),
@@ -75,6 +77,9 @@ export class Games {
       shuffleQuestionsWith: shuffleQuestions ? randomInt : undefined,
       pick: questionCount === null ? undefined : { count: questionCount, randomInt },
       answerSeconds: answerSeconds ?? undefined,
+      speedCounts,
+      showScoreboard,
+      advanceSeconds: advanceSeconds ?? undefined,
     });
     this.sessions.set(pin, { pin, quizTitle: quiz.title, theme, game, hostUserId, hosts: new Set(), spectators: new Set(), players: new Map() });
     return pin;
@@ -156,8 +161,12 @@ export class Games {
         result = session.game.start(now);
         break;
       case "next":
-        result = session.game.next(now);
+      case "pause": {
+        const from = screenRef(command.from);
+        if (!from) return sendError(socket, "bad-message");
+        result = command.type === "next" ? session.game.next(now, from) : session.game.pause(from, now);
         break;
+      }
       case "kick": {
         if (typeof command.playerId !== "string") return sendError(socket, "bad-message");
         result = session.game.kick(command.playerId, now);
@@ -256,6 +265,13 @@ export class Games {
       }
     }
   }
+}
+
+/** The screen a command names, or undefined when it names none properly. */
+function screenRef(value: unknown): ScreenRef | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
+  const { phase, index } = value as Partial<Record<keyof ScreenRef, unknown>>;
+  return (phase === "reveal" || phase === "scoreboard") && typeof index === "number" ? { phase, index } : undefined;
 }
 
 function send(socket: GameSocket, message: HostMessage | PlayerMessage): void {

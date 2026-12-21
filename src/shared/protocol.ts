@@ -13,6 +13,9 @@ export const PIN_LENGTH = 6;
 /** How long, in seconds, a creator can have a question shown before its answers. */
 export const READING_SECONDS = [2, 4, 6, 10] as const;
 
+/** How long, in seconds, a creator can have the game wait before it moves on by itself. */
+export const ADVANCE_SECONDS = [5, 10, 20] as const;
+
 /** What the creator chooses when opening a game. It holds for that game only. */
 export interface GameSettings {
   theme: ThemeId;
@@ -26,6 +29,12 @@ export interface GameSettings {
   answerSeconds: number | null;
   /** How long a question's text is shown alone. */
   readingSeconds: number;
+  /** Whether a faster right answer gives more points and wins a tie. */
+  speedCounts: boolean;
+  /** Whether the standings are shown between questions. */
+  showScoreboard: boolean;
+  /** How long an answer and the scoreboard wait before moving on; null waits for the creator. */
+  advanceSeconds: number | null;
 }
 
 /** How a game is played when nothing else is chosen. */
@@ -36,6 +45,9 @@ export const DEFAULT_GAME_SETTINGS: Readonly<GameSettings> = {
   questionCount: null,
   answerSeconds: null,
   readingSeconds: 4,
+  speedCounts: true,
+  showScoreboard: true,
+  advanceSeconds: null,
 };
 
 export type GameErrorCode =
@@ -57,9 +69,21 @@ export type PlayerCommand =
   | { type: "rejoin"; token: string }
   | { type: "answer"; index: number };
 
+/**
+ * The screen a command was given on, so that a press and a wait running out at
+ * the same moment move the game one step, not two.
+ */
+export interface ScreenRef {
+  phase: "reveal" | "scoreboard";
+  /** The question's index. */
+  index: number;
+}
+
 export type HostCommand =
   | { type: "start" }
-  | { type: "next" }
+  | { type: "next"; from: ScreenRef }
+  /** Stops the wait on the screen shown. */
+  | { type: "pause"; from: ScreenRef }
   | { type: "kick"; playerId: string };
 
 /** Sent to every connection when it opens. */

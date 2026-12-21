@@ -28,6 +28,9 @@ const defaults: StartChoices = {
   questionNumber: undefined,
   answerSeconds: null,
   readingSeconds: 4,
+  speedCounts: true,
+  showScoreboard: true,
+  advanceSeconds: null,
 };
 
 const changed: StartChoices = {
@@ -38,6 +41,9 @@ const changed: StartChoices = {
   questionNumber: 7,
   answerSeconds: 60,
   readingSeconds: 10,
+  speedCounts: false,
+  showScoreboard: false,
+  advanceSeconds: 20,
 };
 
 test("a creator who has never chosen gets today's way of playing", () => {
@@ -63,6 +69,7 @@ test("stored values that are not on offer are ignored", () => {
     ["kohaat:question-number", "0"],
     ["kohaat:answer-seconds", "15"],
     ["kohaat:reading-seconds", "3"],
+    ["kohaat:advance-seconds", "7"],
   ] as const) {
     stored.set(key, value);
   }
@@ -133,6 +140,9 @@ test("a game gets the settings the page shows", () => {
     questionCount: 7,
     answerSeconds: 60,
     readingSeconds: 10,
+    speedCounts: false,
+    showScoreboard: false,
+    advanceSeconds: 20,
   });
   expect(gameSettings(defaults, 12).questionCount).toBeNull();
 });

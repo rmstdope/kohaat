@@ -8,7 +8,9 @@ import { useAuth } from "../auth";
 import { ThemePicture } from "../game/theme";
 import { type StartChoices, gameSettings, lastGameSettings } from "../gameSettings";
 import { texts } from "../texts";
-import { QuestionSettings, showFocused } from "./QuestionSettings";
+import { PaceSettings } from "./PaceSettings";
+import { QuestionSettings } from "./QuestionSettings";
+import { showFocused } from "./SettingRow";
 
 type QuizState =
   | { name: "loading" }
@@ -142,6 +144,7 @@ export function StartGameView({ quiz, choices, opening, error, onChange, onOpen 
           </div>
 
           <QuestionSettings choices={choices} quizLength={quiz.questionCount} onChange={onChange} />
+          <PaceSettings choices={choices} onChange={onChange} />
 
           <div className="open-strip">
             {message && (

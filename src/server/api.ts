@@ -3,7 +3,7 @@ import type { Status } from "../shared/status";
 import type { Accounts } from "./accounts";
 import { SESSION_LIFETIME_MS } from "./accounts";
 import { HttpError, errorResponse, isCrossSite, json, readCookie, readJson, requireString } from "./http";
-import { type CreatedGame, DEFAULT_GAME_SETTINGS, type GameInfo, type GameSettings, READING_SECONDS } from "../shared/protocol";
+import { ADVANCE_SECONDS, type CreatedGame, DEFAULT_GAME_SETTINGS, type GameInfo, type GameSettings, READING_SECONDS } from "../shared/protocol";
 import { TIME_LIMITS_SECONDS } from "../shared/quiz";
 import { isThemeId } from "../shared/themes";
 import type { Games } from "./games";
@@ -33,13 +33,18 @@ function gameSettings(body: Record<string, unknown>): GameSettings | undefined {
     questionCount = DEFAULT_GAME_SETTINGS.questionCount,
     answerSeconds = DEFAULT_GAME_SETTINGS.answerSeconds,
     readingSeconds = DEFAULT_GAME_SETTINGS.readingSeconds,
+    speedCounts = DEFAULT_GAME_SETTINGS.speedCounts,
+    showScoreboard = DEFAULT_GAME_SETTINGS.showScoreboard,
+    advanceSeconds = DEFAULT_GAME_SETTINGS.advanceSeconds,
   } = body;
   if (!isThemeId(theme) || typeof shuffleAnswers !== "boolean" || typeof shuffleQuestions !== "boolean") return undefined;
   // More than the quiz has is allowed: it may have become shorter, and then all are played.
   if (questionCount !== null && !(typeof questionCount === "number" && Number.isInteger(questionCount) && questionCount >= 1)) return undefined;
   if (answerSeconds !== null && !isOneOf(TIME_LIMITS_SECONDS, answerSeconds)) return undefined;
   if (!isOneOf(READING_SECONDS, readingSeconds)) return undefined;
-  return { theme, shuffleAnswers, shuffleQuestions, questionCount, answerSeconds, readingSeconds };
+  if (typeof speedCounts !== "boolean" || typeof showScoreboard !== "boolean") return undefined;
+  if (advanceSeconds !== null && !isOneOf(ADVANCE_SECONDS, advanceSeconds)) return undefined;
+  return { theme, shuffleAnswers, shuffleQuestions, questionCount, answerSeconds, readingSeconds, speedCounts, showScoreboard, advanceSeconds };
 }
 
 export interface ApiContext {

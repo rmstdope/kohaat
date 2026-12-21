@@ -1,7 +1,7 @@
 import QRCode from "qrcode";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useParams } from "react-router";
-import type { GameInfo, HostMessage } from "../../shared/protocol";
+import type { GameInfo, HostMessage, ScreenRef } from "../../shared/protocol";
 import { DEFAULT_THEME, type ThemeId } from "../../shared/themes";
 import type { HostView, QuestionView, Standing } from "../../shared/views";
 import { ApiError, api } from "../api";
@@ -64,7 +64,7 @@ export function HostPage() {
           {texts.play.reconnecting}
         </p>
       )}
-      <HostPhase key={sceneKey(view)} pin={pin} view={view} send={send} />
+      <HostPhase key={sceneKey(view)} pin={pin} view={view} send={send} connected={connected} />
     </GameRoot>
   );
 }
@@ -73,9 +73,10 @@ interface HostPhaseProps {
   pin: string;
   view: HostView;
   send: Send;
+  connected: boolean;
 }
 
-function HostPhase({ pin, view, send }: HostPhaseProps) {
+export function HostPhase({ pin, view, send, connected }: HostPhaseProps) {
   const deadline = useMemo(
     () =>
       view.phase === "intro" || view.phase === "answering"
@@ -159,11 +160,7 @@ function HostPhase({ pin, view, send }: HostPhaseProps) {
               </div>
             ))}
           </div>
-          <div className="host-actions">
-            <button type="button" autoFocus onClick={() => send({ type: "next" })}>
-              {view.isLastQuestion ? texts.host.showPodium : texts.host.showScoreboard}
-            </button>
-          </div>
+          <GoOn phase="reveal" index={view.question.index} label={ON_FROM_REVEAL[view.next]} waitSeconds={view.waitSeconds} connected={connected} send={send} />
         </main>
       );
     }
@@ -174,11 +171,7 @@ function HostPhase({ pin, view, send }: HostPhaseProps) {
           <QuestionHeader question={view.question} />
           <h1 className="host-question">{texts.host.scoreboard}</h1>
           <StandingsList standings={view.standings} />
-          <div className="host-actions">
-            <button type="button" autoFocus onClick={() => send({ type: "next" })}>
-              {texts.host.nextQuestion}
-            </button>
-          </div>
+          <GoOn phase="scoreboard" index={view.question.index} label={texts.host.nextQuestion} waitSeconds={view.waitSeconds} connected={connected} send={send} />
         </main>
       );
 
@@ -190,9 +183,9 @@ function HostPhase({ pin, view, send }: HostPhaseProps) {
           <ol className="podium">
             {view.standings.map((standing, index) => (
               // The winner is revealed last.
-              <li key={standing.playerId} className={`place-${standing.rank}`} style={stagger(view.standings.length - 1 - index)}>
+              <li key={standing.players[0]!.playerId} className={`place-${standing.rank}`} style={stagger(view.standings.length - 1 - index)}>
                 <span className="place">{standing.rank}</span>
-                <strong>{standing.nickname}</strong>
+                <strong>{names(standing)}</strong>
                 <span>{texts.play.points(standing.score)}</span>
               </li>
             ))}
@@ -207,7 +200,7 @@ function HostPhase({ pin, view, send }: HostPhaseProps) {
   }
 }
 
-type LobbyProps = Omit<HostPhaseProps, "view"> & { view: Extract<HostView, { phase: "lobby" }> };
+type LobbyProps = Pick<HostPhaseProps, "pin" | "send"> & { view: Extract<HostView, { phase: "lobby" }> };
 
 function Lobby({ pin, view, send }: LobbyProps) {
   const [qr, setQr] = useState<string>();
@@ -276,13 +269,82 @@ function QuestionImage({ question }: { question: QuestionView }) {
   return question.imageId ? <img className="host-image" src={imageUrl(question.imageId)} alt="" /> : <div className="host-image" />;
 }
 
+/** Everyone on one line of the standings. */
+const names = (line: Standing) => line.players.map((player) => player.nickname).join(", ");
+
+const ON_FROM_REVEAL = {
+  scoreboard: texts.host.showScoreboard,
+  question: texts.host.nextQuestion,
+  podium: texts.host.showPodium,
+};
+
+interface GoOnProps extends ScreenRef {
+  label: string;
+  /** How long this screen waits before going on by itself; absent when it does not. */
+  waitSeconds?: number;
+  connected: boolean;
+  send: Send;
+}
+
+/**
+ * The way on from an answer or the scoreboard. The wait is counted down here and
+ * not on the server, so a shared screen that is lost or reloaded cannot be left
+ * behind: it starts the wait again from the beginning when it is back.
+ */
+function GoOn({ phase, index, label, waitSeconds, connected, send }: GoOnProps) {
+  const button = useRef<HTMLButtonElement>(null);
+  // Not tied to the view, which is sent again when players come and go.
+  const wait = useMemo(
+    () => (waitSeconds !== undefined && connected ? deadlineFrom(waitSeconds * 1000, waitSeconds * 1000) : undefined),
+    [waitSeconds, connected],
+  );
+
+  useEffect(() => {
+    if (!wait) return;
+    const timer = setTimeout(() => send({ type: "next", from: { phase, index } }), wait.totalMs);
+    return () => clearTimeout(timer);
+  }, [wait, phase, index, send]);
+
+  return (
+    <>
+      {wait && <CountdownBar deadline={wait} />}
+      <div className="host-actions">
+        {waitSeconds !== undefined && (
+          <button
+            type="button"
+            className="quiet"
+            onClick={() => {
+              send({ type: "pause", from: { phase, index } });
+              button.current?.focus();
+            }}
+          >
+            {texts.host.pause}
+          </button>
+        )}
+        <button
+          ref={button}
+          type="button"
+          autoFocus
+          onClick={() => send({ type: "next", from: { phase, index } })}
+          // A key still held from the press on Pausa must not go on.
+          onKeyDown={(event) => {
+            if (event.repeat && (event.key === "Enter" || event.key === " ")) event.preventDefault();
+          }}
+        >
+          {label}
+        </button>
+      </div>
+    </>
+  );
+}
+
 function StandingsList({ standings }: { standings: Standing[] }) {
   return (
     <ol className="standings">
       {standings.map((standing, index) => (
-        <li key={standing.playerId} style={stagger(index)}>
+        <li key={standing.players[0]!.playerId} style={stagger(index)}>
           <span className="place">{standing.rank}</span>
-          <strong>{standing.nickname}</strong>
+          <strong>{names(standing)}</strong>
           <span>{standing.score}</span>
         </li>
       ))}

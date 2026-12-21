@@ -283,6 +283,8 @@ img.host-image {
 .host-actions {
   display: flex;
   justify-content: center;
+  align-items: center;
+  gap: 0.8em;
 }
 
 .host-actions button,
@@ -407,10 +409,17 @@ img.host-image {
   background: var(--surface);
 }
 
+/* Everyone on a shared place is named: the line grows as tall as the names need. */
 .standings strong,
 .podium strong {
   flex: 1;
+  min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.standings li > :last-child,
+.podium li > :last-child {
+  white-space: nowrap;
 }
 
 .place {

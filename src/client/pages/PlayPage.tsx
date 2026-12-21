@@ -172,7 +172,10 @@ export function PlayPage() {
   );
 }
 
-function PlayerPhase({ view, onAnswer }: { view: PlayerView; onAnswer(index: number): void }) {
+const placeText = (rank: number, shared: boolean | undefined, count: number) =>
+  shared ? texts.play.sharedRank(rank, count) : texts.play.rank(rank, count);
+
+export function PlayerPhase({ view, onAnswer }: { view: PlayerView; onAnswer(index: number): void }) {
   // The deadline is fixed when a view arrives, not on every render.
   const deadline = useMemo(
     () =>
@@ -245,14 +248,14 @@ function PlayerPhase({ view, onAnswer }: { view: PlayerView; onAnswer(index: num
               {texts.play.correctWas} <strong>{view.answers[view.correctIndex]}</strong>
             </p>
           )}
-          <p>{texts.play.rank(view.rank, view.playerCount)}</p>
+          {view.rank !== undefined && <p>{placeText(view.rank, view.shared, view.playerCount)}</p>}
         </main>
       );
 
     case "scoreboard":
       return (
         <main className="play-main scene-scoreboard">
-          <h1>{texts.play.rank(view.rank, view.playerCount)}</h1>
+          <h1>{placeText(view.rank, view.shared, view.playerCount)}</h1>
           <p>{texts.play.lookAtScreen}</p>
           <Waiting />
         </main>
@@ -263,7 +266,7 @@ function PlayerPhase({ view, onAnswer }: { view: PlayerView; onAnswer(index: num
         <main className={`play-main scene-podium${view.rank <= 3 ? " medal" : ""}`}>
           <div className="burst" aria-hidden="true" />
           <p className="muted">{texts.play.finished}</p>
-          <h1>{texts.play.rank(view.rank, view.playerCount)}</h1>
+          <h1>{placeText(view.rank, view.shared, view.playerCount)}</h1>
           <p className="big">{texts.play.points(view.score)}</p>
           <p>
             <Link to="/">{texts.play.toStart}</Link>

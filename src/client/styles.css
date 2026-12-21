@@ -435,9 +435,9 @@ button.quiet.danger {
   font-weight: 700;
 }
 
-/* The box of settings about the questions: rows parted by thin lines. */
+/* A box of settings: rows parted by thin lines. */
 
-.question-settings {
+.settings-box {
   padding-bottom: 0.25rem;
 }
 

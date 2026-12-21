@@ -136,23 +136,23 @@ test("a whole game: lobby, two questions, podium", async () => {
   await screen.view("answering", (view) => view.answeredCount === 1);
   await bo.send({ type: "answer", index: 1 });
 
-  expect(await screen.view("reveal")).toMatchObject({ correctIndex: 0, distribution: [1, 1], isLastQuestion: false });
+  expect(await screen.view("reveal")).toMatchObject({ correctIndex: 0, distribution: [1, 1], next: "scoreboard" });
   const annaResult = await anna.view("reveal");
   expect(annaResult).toMatchObject({ correct: true, rank: 1, playerCount: 2 });
   expect(annaResult.pointsEarned).toBeGreaterThan(900);
   expect(await bo.view("reveal")).toMatchObject({ correct: false, pointsEarned: 0, rank: 2 });
 
-  await screen.send({ type: "next" });
-  expect((await screen.view("scoreboard")).standings.map((standing) => standing.nickname)).toEqual(["Anna", "Bo"]);
-  await screen.send({ type: "next" });
+  await screen.send({ type: "next", from: { phase: "reveal", index: 0 } });
+  expect((await screen.view("scoreboard")).standings.map((standing) => standing.players[0]!.nickname)).toEqual(["Anna", "Bo"]);
+  await screen.send({ type: "next", from: { phase: "scoreboard", index: 0 } });
   await anna.view("answering");
   await anna.send({ type: "answer", index: 1 });
   await bo.send({ type: "answer", index: 1 });
-  expect(await screen.view("reveal")).toMatchObject({ isLastQuestion: true });
+  expect(await screen.view("reveal")).toMatchObject({ next: "podium" });
 
-  await screen.send({ type: "next" });
+  await screen.send({ type: "next", from: { phase: "reveal", index: 1 } });
   const podium = await screen.view("podium");
-  expect(podium.standings.map((standing) => standing.nickname)).toEqual(["Anna", "Bo"]);
+  expect(podium.standings.map((standing) => standing.players[0]!.nickname)).toEqual(["Anna", "Bo"]);
   expect(await bo.view("podium")).toMatchObject({ rank: 2, playerCount: 2 });
 });
 
@@ -194,6 +194,9 @@ test("unknown settings are refused", async () => {
   for (const questionCount of [0, 1.5, "1"]) expect((await openGame({ questionCount })).status).toBe(400);
   for (const answerSeconds of [15, "10", 0]) expect((await openGame({ answerSeconds })).status).toBe(400);
   for (const readingSeconds of [3, "4", null]) expect((await openGame({ readingSeconds })).status).toBe(400);
+  expect((await openGame({ speedCounts: "no" })).status).toBe(400);
+  expect((await openGame({ showScoreboard: 0 })).status).toBe(400);
+  for (const advanceSeconds of [0, 4, "5"]) expect((await openGame({ advanceSeconds })).status).toBe(400);
 });
 
 /** Restarts the server with its own reading times and every random draw 0. */
@@ -255,6 +258,38 @@ test("a shuffled game has one answer order on the host, the phones and after a r
   expect(await again.view("answering")).toMatchObject({ answers: ["Gris", "Ko"] });
 });
 
+test("a game is played with the chosen scoring and pace, and a pause survives a reload", async () => {
+  const pin = ((await (await openGame({ speedCounts: false, showScoreboard: false, advanceSeconds: 5 })).json()) as { pin: string }).pin;
+  const screen = host(pin);
+  const anna = player(pin);
+  await anna.send({ type: "join", nickname: "Anna" });
+  await anna.joined();
+  await screen.send({ type: "start" });
+  await anna.view("answering");
+  await anna.send({ type: "answer", index: 0 });
+  expect(await screen.view("reveal")).toMatchObject({ next: "question", waitSeconds: 5 });
+  const result = await anna.view("reveal");
+  expect(result).toMatchObject({ pointsEarned: 1000 });
+  expect("rank" in result).toBe(false);
+
+  await screen.send({ type: "pause", from: { phase: "reveal", index: 0 } });
+  await screen.view("reveal", (view) => view.waitSeconds === undefined);
+  screen.close();
+  await screen.closed;
+  const again = host(pin);
+  expect((await again.view("reveal")).waitSeconds).toBeUndefined();
+
+  const refused = () => again.next((message): message is Extract<HostMessage, { type: "error" }> => message.type === "error");
+  for (const from of [undefined, null, { phase: "lobby", index: 0 }, { phase: "reveal", index: "0" }]) {
+    await again.send({ type: "next", from });
+    expect((await refused()).error).toBe("bad-message");
+  }
+  await again.send({ type: "next", from: { phase: "reveal", index: 0 } });
+  expect(await again.view("intro")).toMatchObject({ question: { index: 1 } });
+  await again.send({ type: "next", from: { phase: "reveal", index: 0 } });
+  expect((await refused()).error).toBe("wrong-phase");
+});
+
 test("a player who loses the connection rejoins with the token and keeps the score", async () => {
   const pin = await createGame();
   const screen = host(pin);
@@ -268,7 +303,7 @@ test("a player who loses the connection rejoins with the token and keeps the sco
 
   anna.close();
   await anna.closed;
-  await screen.send({ type: "next" });
+  await screen.send({ type: "next", from: { phase: "reveal", index: 0 } });
   await screen.view("scoreboard");
 
   const again = player(pin);
