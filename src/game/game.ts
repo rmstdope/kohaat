@@ -33,6 +33,11 @@ export interface GameOptions {
   createId: () => string;
   /** How long a question's text is shown alone; defaults to INTRO_MS. */
   introMs?: number;
+  /**
+   * When given, each question's answers are put in a random order that holds
+   * for the whole game. Returns an integer from 0 up to, not including, `bound`.
+   */
+  shuffleWith?: (bound: number) => number;
 }
 
 interface Player {
@@ -85,6 +90,8 @@ export class Game {
   constructor(quiz: QuizContent, options: GameOptions) {
     // Copied so later edits to the quiz cannot affect a game in progress.
     this.quiz = structuredClone(quiz);
+    const { shuffleWith } = options;
+    if (shuffleWith) this.quiz.questions = this.quiz.questions.map((question) => shuffleAnswers(question, shuffleWith));
     this.createId = options.createId;
     this.introMs = options.introMs ?? INTRO_MS;
     this.lastActivityAt = options.now;
@@ -387,6 +394,20 @@ export class Game {
   private rankOf(playerId: string): number {
     return this.standings().find((standing) => standing.playerId === playerId)?.rank ?? this.players.length;
   }
+}
+
+/** The same question with its answers reordered (Fisher–Yates). */
+function shuffleAnswers(question: Question, randomInt: (bound: number) => number): Question {
+  const order = question.answers.map((answer, index) => ({ answer, correct: index === question.correctIndex }));
+  for (let last = order.length - 1; last > 0; last--) {
+    const other = randomInt(last + 1);
+    [order[last], order[other]] = [order[other]!, order[last]!];
+  }
+  return {
+    ...question,
+    answers: order.map((entry) => entry.answer),
+    correctIndex: order.findIndex((entry) => entry.correct),
+  };
 }
 
 function remaining(endsAt: number, now: number): number {
