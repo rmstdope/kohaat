@@ -6,9 +6,17 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer, type ProxyOptions, type ViteDevServer } from "vite";
 import config from "../vite.config";
+import { isCrossSite } from "./server/http";
 
-// Stands in for the server on 8080: whatever reaches it was proxied.
-const backend = Bun.serve({ port: 0, fetch: () => new Response("from the server") });
+// Stands in for the server on 8080: whatever reaches it was proxied. It refuses
+// what the real server refuses as another site's request.
+const backend = Bun.serve({
+  port: 0,
+  fetch: (request) =>
+    request.method !== "GET" && isCrossSite(request)
+      ? new Response("Forbidden", { status: 403 })
+      : new Response("from the server"),
+});
 const clientRoot = fileURLToPath(new URL("client/", import.meta.url));
 // Its own cache, so the test does not delete the one a running dev server uses.
 const cacheDir = mkdtempSync(join(tmpdir(), "kohaat-vite-"));
@@ -16,10 +24,11 @@ let vite: ViteDevServer;
 let origin: string;
 
 beforeAll(async () => {
-  const proxy: Record<string, ProxyOptions> = {};
+  const proxy: Record<string, string | ProxyOptions> = {};
   for (const [path, options] of Object.entries(config.server?.proxy ?? {})) {
     const target = backend.url.origin;
-    proxy[path] = typeof options === "string" ? { target } : { ...options, target };
+    // A string stays a string: Vite reads more into that form than a target.
+    proxy[path] = typeof options === "string" ? target : { ...options, target };
   }
   vite = await createServer({
     ...config,
@@ -62,3 +71,18 @@ test.each(["/api/me", "/api/quizzes?x=1", "/healthz", "/release.json"])(
     expect(await response.text()).toBe("from the server");
   },
 );
+
+function post(path: string, from: string): Promise<Response> {
+  return fetch(`${origin}${path}`, { method: "POST", headers: { Origin: from } });
+}
+
+test("the dev page's own POST is not refused as another site's", async () => {
+  const response = await post("/api/login", origin);
+  expect(response.status).toBe(200);
+  expect(await response.text()).toBe("from the server");
+});
+
+test("another site's POST is still refused", async () => {
+  const response = await post("/api/login", "https://elsewhere.example");
+  expect(response.status).toBe(403);
+});
