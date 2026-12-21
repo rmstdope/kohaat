@@ -1,6 +1,6 @@
-import { DEFAULT_GAME_SETTINGS } from "../shared/protocol";
+import { DEFAULT_GAME_SETTINGS, type ScreenRef } from "../shared/protocol";
 import type { Question, QuizContent } from "../shared/quiz";
-import type { HostView, PlayerView, QuestionView, Standing } from "../shared/views";
+import type { HostView, Place, PlayerView, QuestionView, Standing } from "../shared/views";
 
 /** How long a question's text is shown alone before the answers appear. */
 export const INTRO_MS = DEFAULT_GAME_SETTINGS.readingSeconds * 1000;
@@ -49,6 +49,18 @@ export interface GameOptions {
   shuffleQuestionsWith?: (bound: number) => number;
   /** When given, every question gets this answer time instead of its own. */
   answerSeconds?: number;
+  /**
+   * Whether a faster right answer gives more points and wins a tie; defaults to
+   * true. When false, players on the same points share the place.
+   */
+  speedCounts?: boolean;
+  /** Whether the standings are shown between questions; defaults to true. */
+  showScoreboard?: boolean;
+  /**
+   * When given, the answer and the scoreboard say that they wait this long. The
+   * shared screen counts it down, so the game never moves on without it.
+   */
+  advanceSeconds?: number;
 }
 
 interface Player {
@@ -77,8 +89,8 @@ type Phase =
       endsAt: number;
       answers: Map<string, { index: number; at: number }>;
     }
-  | { name: "reveal"; index: number; results: Map<string, QuestionResult>; distribution: number[] }
-  | { name: "scoreboard"; index: number }
+  | { name: "reveal"; index: number; results: Map<string, QuestionResult>; distribution: number[]; paused?: boolean }
+  | { name: "scoreboard"; index: number; paused?: boolean }
   | { name: "podium" };
 
 const ok: Result = { ok: true };
@@ -93,6 +105,9 @@ export class Game {
   private readonly quiz: QuizContent;
   private readonly createId: () => string;
   private readonly introMs: number;
+  private readonly speedCounts: boolean;
+  private readonly showScoreboard: boolean;
+  private readonly advanceSeconds: number | undefined;
   /** In join order, which is the final tie-break. */
   private readonly players: Player[] = [];
   private phase: Phase = { name: "lobby" };
@@ -104,6 +119,9 @@ export class Game {
     this.quiz.questions = questionsToPlay(this.quiz.questions, options);
     this.createId = options.createId;
     this.introMs = options.introMs ?? INTRO_MS;
+    this.speedCounts = options.speedCounts ?? true;
+    this.showScoreboard = options.showScoreboard ?? true;
+    this.advanceSeconds = options.advanceSeconds;
     this.lastActivityAt = options.now;
   }
 
@@ -168,20 +186,29 @@ export class Game {
     return ok;
   }
 
-  /** Reveal → scoreboard → next question; after the last reveal, the podium. */
-  next(now: number): Result {
+  /**
+   * Reveal → scoreboard, unless it is not shown → next question; after the last
+   * reveal, the podium. A command given on a screen since left is refused.
+   */
+  next(now: number, from?: ScreenRef): Result {
     const phase = this.phase;
-    if (phase.name === "reveal") {
-      this.touch(now);
-      this.phase = this.isLast(phase.index) ? { name: "podium" } : { name: "scoreboard", index: phase.index };
-      return ok;
-    }
-    if (phase.name === "scoreboard") {
-      this.touch(now);
-      this.phase = { name: "intro", index: phase.index + 1, endsAt: now + this.introMs };
-      return ok;
-    }
-    return fail("wrong-phase");
+    if (from && !this.isShowing(from)) return fail("wrong-phase");
+    if (phase.name !== "reveal" && phase.name !== "scoreboard") return fail("wrong-phase");
+    this.touch(now);
+    const then = phase.name === "reveal" ? this.after(phase.index) : "question";
+    if (then === "podium") this.phase = { name: "podium" };
+    else if (then === "scoreboard") this.phase = { name: "scoreboard", index: phase.index };
+    else this.phase = { name: "intro", index: phase.index + 1, endsAt: now + this.introMs };
+    return ok;
+  }
+
+  /** Stops the wait on the screen shown; the next screen counts down as usual. */
+  pause(from: ScreenRef, now: number): Result {
+    const phase = this.phase;
+    if ((phase.name !== "reveal" && phase.name !== "scoreboard") || !this.isShowing(from)) return fail("wrong-phase");
+    this.touch(now);
+    phase.paused = true;
+    return ok;
   }
 
   // Answering
@@ -261,19 +288,21 @@ export class Game {
           answers: [...this.question(phase.index).answers],
           correctIndex: this.question(phase.index).correctIndex,
           distribution: [...phase.distribution],
-          isLastQuestion: this.isLast(phase.index),
+          next: this.after(phase.index),
+          ...this.waitOf(phase),
         };
       case "scoreboard":
         return {
           phase: "scoreboard",
           question: this.questionView(phase.index),
           standings: this.standings().slice(0, SCOREBOARD_SIZE),
+          ...this.waitOf(phase),
         };
       case "podium":
         return {
           phase: "podium",
           quizTitle: this.quiz.title,
-          standings: this.standings().slice(0, PODIUM_SIZE),
+          standings: this.standings().filter((line) => line.rank <= PODIUM_SIZE),
           playerCount: this.players.length,
         };
     }
@@ -311,14 +340,14 @@ export class Game {
           chosenIndex: result.chosenIndex,
           correct: result.correct,
           pointsEarned: result.points,
-          rank: this.rankOf(playerId),
+          ...(this.showScoreboard ? this.placeOf(playerId) : {}),
           playerCount: this.players.length,
         };
       }
       case "scoreboard":
-        return { ...base, phase: "scoreboard", rank: this.rankOf(playerId), playerCount: this.players.length };
+        return { ...base, phase: "scoreboard", ...this.placeOf(playerId), playerCount: this.players.length };
       case "podium":
-        return { ...base, phase: "podium", rank: this.rankOf(playerId), playerCount: this.players.length };
+        return { ...base, phase: "podium", ...this.placeOf(playerId), playerCount: this.players.length };
     }
   }
 
@@ -349,8 +378,17 @@ export class Game {
     };
   }
 
-  private isLast(index: number): boolean {
-    return index === this.quiz.questions.length - 1;
+  private after(index: number): "scoreboard" | "question" | "podium" {
+    if (index === this.quiz.questions.length - 1) return "podium";
+    return this.showScoreboard ? "scoreboard" : "question";
+  }
+
+  private isShowing({ phase, index }: ScreenRef): boolean {
+    return this.phase.name === phase && "index" in this.phase && this.phase.index === index;
+  }
+
+  private waitOf({ paused }: { paused?: boolean }): { waitSeconds?: number } {
+    return this.advanceSeconds === undefined || paused ? {} : { waitSeconds: this.advanceSeconds };
   }
 
   /** Nobody is kept waiting for the timer once all connected players have answered. */
@@ -380,7 +418,8 @@ export class Game {
       }
       const elapsedMs = Math.min(Math.max(answer.at - phase.startedAt, 0), limitMs);
       const correct = answer.index === question.correctIndex;
-      const points = correct ? Math.round(MAX_POINTS - (MAX_POINTS - MIN_POINTS) * (elapsedMs / limitMs)) : 0;
+      const lost = this.speedCounts ? (MAX_POINTS - MIN_POINTS) * (elapsedMs / limitMs) : 0;
+      const points = correct ? Math.round(MAX_POINTS - lost) : 0;
       player.score += points;
       player.totalAnswerMs += elapsedMs;
       distribution[answer.index]! += 1;
@@ -389,20 +428,24 @@ export class Game {
     this.phase = { name: "reveal", index: phase.index, results, distribution };
   }
 
+  /** The lines from the leader down: one player each, or one per place when speed does not count. */
   private standings(): Standing[] {
     // Array.prototype.sort is stable, so join order settles what remains equal.
-    return [...this.players]
-      .sort((a, b) => b.score - a.score || a.totalAnswerMs - b.totalAnswerMs)
-      .map((player, index) => ({
-        playerId: player.id,
-        nickname: player.nickname,
-        score: player.score,
-        rank: index + 1,
-      }));
+    const order = [...this.players].sort(
+      (a, b) => b.score - a.score || (this.speedCounts ? a.totalAnswerMs - b.totalAnswerMs : 0),
+    );
+    const lines: Standing[] = [];
+    order.forEach(({ id, nickname, score }, index) => {
+      const last = lines.at(-1);
+      if (!this.speedCounts && last?.score === score) last.players.push({ playerId: id, nickname });
+      else lines.push({ rank: index + 1, score, players: [{ playerId: id, nickname }] });
+    });
+    return lines;
   }
 
-  private rankOf(playerId: string): number {
-    return this.standings().find((standing) => standing.playerId === playerId)?.rank ?? this.players.length;
+  private placeOf(playerId: string): Place {
+    const line = this.standings().find(({ players }) => players.some((player) => player.playerId === playerId));
+    return line ? { rank: line.rank, shared: line.players.length > 1 } : { rank: this.players.length, shared: false };
   }
 }
 

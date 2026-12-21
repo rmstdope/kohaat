@@ -10,12 +10,20 @@ export interface PlayerSummary {
   connected: boolean;
 }
 
-export interface Standing {
-  playerId: string;
-  nickname: string;
-  score: number;
-  /** 1 is the leader. Ranks are unique: ties are broken, never shared. */
+/** Where someone stands. */
+export interface Place {
+  /** 1 is the leader. */
   rank: number;
+  /** Whether others hold the same rank, which happens only when speed does not count. */
+  shared: boolean;
+}
+
+/** One line of the scoreboard or the winners: everyone on one place. */
+export interface Standing {
+  rank: number;
+  score: number;
+  /** In the order they joined; more than one only for a shared place. */
+  players: { playerId: string; nickname: string }[];
 }
 
 export interface QuestionView {
@@ -45,9 +53,12 @@ export type HostView =
       correctIndex: number;
       /** Number of players who chose each answer. */
       distribution: number[];
-      isLastQuestion: boolean;
+      /** What moving on leads to. */
+      next: "scoreboard" | "question" | "podium";
+      /** How long this screen waits before moving on; absent when it waits for the creator. */
+      waitSeconds?: number;
     }
-  | { phase: "scoreboard"; question: QuestionView; standings: Standing[] }
+  | { phase: "scoreboard"; question: QuestionView; standings: Standing[]; waitSeconds?: number }
   | { phase: "podium"; quizTitle: string; standings: Standing[]; playerCount: number };
 
 interface PlayerBase {
@@ -74,9 +85,11 @@ export type PlayerView = PlayerBase &
         chosenIndex?: number;
         correct: boolean;
         pointsEarned: number;
-        rank: number;
+        /** Absent, with `shared`, when the standings are saved for the end. */
+        rank?: number;
+        shared?: boolean;
         playerCount: number;
       }
-    | { phase: "scoreboard"; rank: number; playerCount: number }
-    | { phase: "podium"; rank: number; playerCount: number }
+    | ({ phase: "scoreboard"; playerCount: number } & Place)
+    | ({ phase: "podium"; playerCount: number } & Place)
   );

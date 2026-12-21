@@ -227,7 +227,7 @@ describe("question flow", () => {
       phase: "reveal",
       correctIndex: 1,
       distribution: [0, 0, 0],
-      isLastQuestion: false,
+      next: "scoreboard",
     });
     expect(game.nextDeadline()).toBeUndefined();
     expect(game.playerView(anna.playerId, 0)).toMatchObject({ phase: "reveal", correct: false, pointsEarned: 0 });
@@ -272,7 +272,7 @@ describe("question flow", () => {
     t += INTRO_MS;
     game.tick(t);
     game.answer(anna.playerId, 0, t);
-    expect(game.hostView(t)).toMatchObject({ phase: "reveal", isLastQuestion: true });
+    expect(game.hostView(t)).toMatchObject({ phase: "reveal", next: "podium" });
 
     // After the last question the scoreboard is skipped.
     expect(game.next(t).ok).toBe(true);
@@ -346,7 +346,7 @@ describe("standings", () => {
 
     const scoreboard = game.hostView(t);
     if (scoreboard.phase !== "scoreboard") throw new Error();
-    expect(scoreboard.standings.map((s) => [s.rank, s.nickname, s.score])).toEqual([
+    expect(scoreboard.standings.map((s) => [s.rank, s.players[0]!.nickname, s.score])).toEqual([
       [1, "A", 1000],
       [2, "B", 975],
       [3, "C", 950],
@@ -362,7 +362,7 @@ describe("standings", () => {
     game.next(t);
     const podium = game.hostView(t);
     if (podium.phase !== "podium") throw new Error();
-    expect(podium.standings.map((s) => s.nickname)).toEqual(["A", "B", "C"]);
+    expect(podium.standings.map((s) => s.players[0]!.nickname)).toEqual(["A", "B", "C"]);
     expect(game.playerView(players[0]!.playerId, t)).toMatchObject({ phase: "podium", rank: 1, playerCount: 6 });
   });
 
@@ -445,5 +445,158 @@ describe("expiry", () => {
     expect(game.isExpired(1000 + EXPIRY_MS + 1)).toBe(true);
     game.disconnect(anna.playerId, 5000);
     expect(game.isExpired(1000 + EXPIRY_MS + 1)).toBe(false);
+  });
+});
+
+/** A game with settings of its own, its players joined and the first question open. */
+function playing(names: string[], options: Partial<GameOptions> = {}, content: QuizContent = quiz) {
+  let next = 0;
+  const game = new Game(content, { now: 0, createId: () => `id${++next}`, ...options });
+  const players = names.map((name) => join(game, name).playerId);
+  return { game, players, t: startAnswering(game, 0) };
+}
+
+const lines = (game: Game, t: number) => {
+  const view = game.hostView(t);
+  if (view.phase !== "scoreboard" && view.phase !== "podium") throw new Error(view.phase);
+  return view.standings.map((line) => [line.rank, line.players.map((player) => player.nickname).join(", "), line.score]);
+};
+
+describe("speed does not count", () => {
+  test("every right answer gives 1000 points, however long it took", () => {
+    const { game, players, t } = playing(["Fast", "Slow", "Wrong"], { speedCounts: false });
+    game.answer(players[0]!, 1, t);
+    game.answer(players[2]!, 0, t);
+    game.answer(players[1]!, 1, t + 20_000);
+    expect(game.playerView(players[0]!, t)).toMatchObject({ pointsEarned: 1000 });
+    expect(game.playerView(players[1]!, t)).toMatchObject({ pointsEarned: 1000 });
+    expect(game.playerView(players[2]!, t)).toMatchObject({ pointsEarned: 0 });
+  });
+
+  test("players on the same points share the place, on one line, and the next place is skipped", () => {
+    const { game, players, t } = playing(["Elsa", "Astrid", "Olle"], { speedCounts: false });
+    game.answer(players[1]!, 0, t);
+    game.answer(players[2]!, 1, t + 1000);
+    game.answer(players[0]!, 1, t + 9000);
+    expect(game.playerView(players[0]!, t)).toMatchObject({ rank: 1, shared: true });
+    expect(game.playerView(players[2]!, t)).toMatchObject({ rank: 1, shared: true });
+    expect(game.playerView(players[1]!, t)).toMatchObject({ rank: 3, shared: false });
+    game.next(t);
+    expect(lines(game, t)).toEqual([
+      [1, "Elsa, Olle", 1000],
+      [3, "Astrid", 0],
+    ]);
+    expect(game.playerView(players[0]!, t)).toMatchObject({ phase: "scoreboard", rank: 1, shared: true });
+  });
+
+  test("the winners are places 1 to 3, however many lines that is", () => {
+    const content = { ...quiz, questions: [quiz.questions[0]!] };
+    const { game, players, t } = playing(["A", "B", "C", "D"], { speedCounts: false }, content);
+    for (const player of players.slice(0, 3)) game.answer(player, 1, t);
+    game.answer(players[3]!, 0, t);
+    game.next(t);
+    expect(lines(game, t)).toEqual([[1, "A, B, C", 1000]]);
+    expect(game.playerView(players[3]!, t)).toMatchObject({ phase: "podium", rank: 4, shared: false });
+  });
+
+  test("the scoreboard shows the five best lines, with everyone on them named", () => {
+    const content = { ...quiz, questions: Array.from({ length: 8 }, () => quiz.questions[1]!) };
+    const names = ["A", "B", "C", "D", "E", "F", "G"];
+    const { game, players, t } = playing(names, { speedCounts: false, introMs: 0 }, content);
+    // Player i answers the first 6 - i questions right, so G and F end on nothing and one point.
+    for (let question = 0; question < 6; question++) {
+      game.tick(t);
+      players.forEach((player, i) => game.answer(player, question < Math.max(5 - i, 0) ? 0 : 1, t));
+      game.next(t);
+      if (question < 5) game.next(t);
+    }
+    expect(lines(game, t)).toEqual([
+      [1, "A", 5000],
+      [2, "B", 4000],
+      [3, "C", 3000],
+      [4, "D", 2000],
+      [5, "E", 1000],
+    ]);
+  });
+});
+
+describe("without the scoreboard", () => {
+  test("the answer leads straight to the next question, and the last one to the winners", () => {
+    const { game, t } = playing(["Anna"], { showScoreboard: false });
+    game.tick(t + 20_000);
+    expect(game.hostView(t)).toMatchObject({ phase: "reveal", next: "question" });
+    expect(game.next(t).ok).toBe(true);
+    expect(game.hostView(t)).toMatchObject({ phase: "intro", question: { index: 1 } });
+    game.tick(t + INTRO_MS);
+    game.tick(t + INTRO_MS + 10_000);
+    expect(game.hostView(t)).toMatchObject({ phase: "reveal", next: "podium" });
+    game.next(t);
+    expect(game.hostView(t).phase).toBe("podium");
+  });
+
+  test("a phone shows no place until the game is over", () => {
+    const { game, players, t } = playing(["Anna"], { showScoreboard: false }, { ...quiz, questions: [quiz.questions[0]!] });
+    game.answer(players[0]!, 1, t);
+    const reveal = game.playerView(players[0]!, t)!;
+    expect(reveal).toMatchObject({ phase: "reveal", pointsEarned: 1000, score: 1000 });
+    expect("rank" in reveal).toBe(false);
+    game.next(t);
+    expect(game.playerView(players[0]!, t)).toMatchObject({ phase: "podium", rank: 1, shared: false });
+  });
+
+  test("with it the answer leads to the scoreboard", () => {
+    const { game, t } = playing(["Anna"]);
+    game.tick(t + 20_000);
+    expect(game.hostView(t)).toMatchObject({ phase: "reveal", next: "scoreboard" });
+  });
+});
+
+describe("moving on by itself", () => {
+  /** Plays up to the first answer being shown. */
+  function revealed(options: Partial<GameOptions> = { advanceSeconds: 5 }) {
+    const started = playing(["Anna"], options);
+    started.game.answer(started.players[0]!, 1, started.t);
+    return started;
+  }
+  const waitOf = (game: Game, t: number) => {
+    const view = game.hostView(t);
+    return view.phase === "reveal" || view.phase === "scoreboard" ? view.waitSeconds : undefined;
+  };
+
+  test("the answer and the scoreboard each say how long to wait, and the phones nothing", () => {
+    const { game, players, t } = revealed();
+    expect(waitOf(game, t)).toBe(5);
+    expect(JSON.stringify(game.playerView(players[0]!, t))).not.toContain("waitSeconds");
+    game.next(t, { phase: "reveal", index: 0 });
+    expect(waitOf(game, t)).toBe(5);
+  });
+
+  test("nothing waits unless chosen", () => {
+    const { game, t } = revealed({});
+    expect(waitOf(game, t)).toBeUndefined();
+  });
+
+  test("pausing stops this screen's wait only", () => {
+    const { game, t } = revealed();
+    expect(game.pause({ phase: "reveal", index: 0 }, t).ok).toBe(true);
+    expect(game.hostView(t)).toMatchObject({ phase: "reveal" });
+    expect(waitOf(game, t)).toBeUndefined();
+    game.next(t, { phase: "reveal", index: 0 });
+    expect(waitOf(game, t)).toBe(5);
+  });
+
+  test("a press meant for a screen that has gone moves nothing", () => {
+    const { game, t } = revealed();
+    expect(game.next(t, { phase: "reveal", index: 0 }).ok).toBe(true);
+    expect(game.next(t, { phase: "reveal", index: 0 })).toEqual({ ok: false, error: "wrong-phase" });
+    expect(game.pause({ phase: "reveal", index: 0 }, t).ok).toBe(false);
+    expect(game.hostView(t).phase).toBe("scoreboard");
+    expect(waitOf(game, t)).toBe(5);
+    expect(game.next(t, { phase: "scoreboard", index: 1 }).ok).toBe(false);
+  });
+
+  test("only the answer and the scoreboard can be paused", () => {
+    const { game, t } = playing(["Anna"], { advanceSeconds: 5 });
+    expect(game.pause({ phase: "reveal", index: 0 }, t).ok).toBe(false);
   });
 });

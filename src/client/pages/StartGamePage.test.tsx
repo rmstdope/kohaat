@@ -12,6 +12,9 @@ const choices: StartChoices = {
   questionNumber: undefined,
   answerSeconds: null,
   readingSeconds: 4,
+  speedCounts: true,
+  showScoreboard: true,
+  advanceSeconds: null,
 };
 const ready = (title: string, questionCount: number) => ({ name: "ready" as const, title, questionCount });
 
@@ -58,6 +61,14 @@ test("shows the quiz, the theme, the questions box in its order and the button",
     ">2 s<",
     ">4 s<",
     ">6 s<",
+    "Poäng och tempo",
+    "Snabba svar ger fler poäng",
+    "Av: varje rätt svar ger 1000 poäng.",
+    "Visa ställningen mellan frågorna",
+    "Av: ställningen sparas till slutet.",
+    "Gå vidare automatiskt",
+    "Så länge svaret och ställningen visas innan spelet fortsätter.",
+    ">5 s<",
     "Öppna spelet",
   ];
   const positions = inOrder.map((text) => html.indexOf(text));
@@ -68,15 +79,15 @@ test("shows the quiz, the theme, the questions box in its order and the button",
 
 test("a creator who has never chosen sees today's way of playing", () => {
   const html = render({});
-  expect(chosen(html)).toEqual(["classic", "off", "off", "all", "quiz", "4"]);
+  expect(chosen(html)).toEqual(["classic", "off", "off", "all", "quiz", "4", "on", "on", "off"]);
   expect(html).not.toContain("av 12 frågor");
 });
 
 test("fills in the given choices", () => {
   const html = render({
-    choices: { theme: "neon", shuffleAnswers: true, shuffleQuestions: true, someQuestions: true, questionNumber: 8, answerSeconds: 60, readingSeconds: 10 },
+    choices: { theme: "neon", shuffleAnswers: true, shuffleQuestions: true, someQuestions: true, questionNumber: 8, answerSeconds: 60, readingSeconds: 10, speedCounts: false, showScoreboard: false, advanceSeconds: 5 },
   });
-  expect(chosen(html)).toEqual(["neon", "on", "on", "some", "60", "10"]);
+  expect(chosen(html)).toEqual(["neon", "on", "on", "some", "60", "10", "off", "off", "5"]);
   expect(html).toContain(">8</output>");
   expect(html).toContain("av 12 frågor");
 });
