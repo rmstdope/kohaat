@@ -1,0 +1,181 @@
+<!doctype html>
+<!--
+  The house frame of a detailed drawing (cb-buko; the agreed look is docs/ui/cb-buko-tabs.html and
+  cb-buko-states.html). scripts/ux-sheet fills the two marker lines below; nothing else writes here.
+  Every class starts with `ux-' and only `body' is styled by element, so what is drawn inside a tab
+  keeps the product's own look.
+-->
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Which words explain the settings? · Choosing scoring and pace for a game</title>
+<style>
+  body{margin:0;padding:1px 8px;background:#f4f4f5}
+  .ux-page{max-width:980px;margin:14px auto 30px;background:#fff;border:1px solid #e4e4e7;border-radius:10px}
+  .ux-head,.ux-tabs,.ux-intro{font-family:system-ui,-apple-system,sans-serif;line-height:normal;text-align:left;color:#18181b}
+  .ux-head{padding:14px 16px 0}
+  .ux-work{font-size:12px;color:#71717a;text-transform:uppercase;letter-spacing:.04em}
+  .ux-heading{margin:2px 0 10px;font-size:19px}
+  .ux-tabrow{position:relative}
+  .ux-tabrow::before,.ux-tabrow::after{content:"";position:absolute;top:0;bottom:1px;width:44px;pointer-events:none;opacity:0}
+  .ux-tabrow::before{left:0;background:linear-gradient(to left,rgba(255,255,255,0),#fff)}
+  .ux-tabrow::after{right:0;background:linear-gradient(to right,rgba(255,255,255,0),#fff)}
+  .ux-tabrow.ux-more-left::before,.ux-tabrow.ux-more-right::after{opacity:1}
+  .ux-tabs{display:flex;gap:4px;border-bottom:1px solid #e4e4e7;padding:0 16px;overflow-x:auto}
+  .ux-tab{flex:none;border:0;border-radius:0;background:none;margin:0;font:inherit;font-size:14px;padding:8px 12px;color:#52525b;border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap}
+  .ux-tab[aria-selected="true"]{color:#18181b;border-bottom-color:#7c3aed;font-weight:600}
+  .ux-tag{display:inline-block;font-size:11px;border-radius:999px;padding:1px 7px;margin-left:6px;font-weight:600}
+  .ux-rec{background:#ede9fe;color:#5b21b6}
+  .ux-agreed{background:#dcfce7;color:#166534}
+  .ux-panel[hidden]{display:none!important}
+  .ux-intro{padding:12px 16px 4px}
+  .ux-name{margin:0;font-size:16px}
+  .ux-cost{margin:3px 0 0;font-size:13px;color:#52525b}
+  .ux-why{margin:3px 0 0;font-size:13px;color:#5b21b6}
+  .ux-draw{padding:12px 16px 16px}
+</style></head><body>
+
+<style>.kh{color-scheme:dark;background:#10243e;color:#fff;font-family:system-ui,sans-serif;line-height:1.4;font-size:16px;min-height:560px;text-align:left}
+.kh *{box-sizing:border-box}
+.kh .bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:12px 16px;background:rgb(0 0 0/.25)}
+.kh .bar b{font-size:20px}.kh .bar nav{flex:1;display:flex;gap:16px}.kh .bar nav span{border-bottom:2px solid #ffb703}.kh .bar .who{opacity:.75}
+.kh .pg{width:min(704px,100% - 32px);margin:0 auto;padding:24px 0 48px;display:flex;flex-direction:column;gap:16px}
+.kh .pg>*{margin:0}
+.kh a{color:#ffb703}.kh h1{font-size:32px;line-height:1.2;margin:0;color:#fff;overflow-wrap:anywhere}.kh .mut{opacity:.75;overflow-wrap:anywhere}
+.kh .card{background:rgb(255 255 255/.1);border-radius:12px;padding:16px 20px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.kh .line{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}.kh .line>.t{flex:1 1 240px}
+.kh .t strong{display:block}.kh .t span{opacity:.75;font-size:14.4px}
+.kh .btn{font:inherit;font-weight:600;padding:9.6px 16px;border-radius:8px;border:1px solid transparent;background:#ffb703;color:#10243e;display:inline-block;cursor:pointer}
+.kh .btn.q{background:transparent;border-color:rgb(255 255 255/.25);color:#fff;font-weight:400}
+.kh .btn.off{opacity:.5}
+.kh .seg{display:flex;gap:8px}
+.kh .seg label,.kh .tc{cursor:pointer}
+.kh .seg label{display:block;font-size:16px;padding:9.6px 16px;min-width:64px;text-align:center;border-radius:8px;border:1px solid rgb(255 255 255/.25)}
+.kh .seg label:has(:checked){background:#ffb703;border-color:#ffb703;color:#10243e;font-weight:700}
+.kh input{position:absolute;opacity:0;width:1px;height:1px}
+.kh label:has(:focus-visible){outline:3px solid #ffb703;outline-offset:2px}
+.kh .tcs{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.kh .tc{display:block;font-size:16px;border:2px solid rgb(255 255 255/.25);border-radius:12px;padding:8px;min-width:0}
+.kh .tc:has(:checked){border-color:#ffb703}
+.kh .tc .nm{display:flex;justify-content:space-between;padding:8px 4px 2px}.kh .tc .ok{visibility:hidden;color:#ffb703;font-weight:700}
+.kh .tc:has(:checked) .ok{visibility:visible}.kh .tc:has(:checked) .nm{font-weight:700}
+.kh .mini{border-radius:8px;aspect-ratio:16/9;padding:6%;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}
+.kh .mini .qq{text-align:center;font-weight:700;font-size:15px}
+.kh .mini .as{display:grid;grid-template-columns:1fr 1fr;gap:6px}.kh .mini .as i{font-style:normal;font-size:12px;font-weight:600;padding:5px 8px;color:#fff;display:flex;gap:6px;min-width:0}
+.kh .cl{background:radial-gradient(120% 90% at 50% 0%,#4263eb 0%,#1d3fa8 55%,#142c7a 100%);font-family:ui-rounded,"Nunito","Trebuchet MS",system-ui,sans-serif}
+.kh .cl .as i{border-radius:6px}.kh .cl .a0{background:#f2622e}.kh .cl .a1{background:#7b4ddb}.kh .cl .a2{background:#0e9f9f}.kh .cl .a3{background:#d6336c}
+.kh .ne{background:radial-gradient(110% 70% at 50% 100%,#1b0b3a 0%,#05060f 62%);font-family:ui-monospace,Menlo,Consolas,monospace}
+.kh .ne .as i{border-radius:10px 2px;border:1.5px solid var(--a);box-shadow:0 0 8px var(--a)}
+.kh .ne .a0{--a:#00f0ff}.kh .ne .a1{--a:#ff2bd6}.kh .ne .a2{--a:#f9f871}.kh .ne .a3{--a:#39ff88}
+.kh u{text-decoration:none}
+.kh .err{padding:8px 12px;border-radius:8px;background:rgb(0 0 0/.25);color:#ff8a80}
+.kh .two{display:grid;grid-template-columns:1fr 1.1fr;gap:16px;align-items:start}
+.kh .big .mini{padding:7%}.kh .big .qq{font-size:20px}.kh .big .as i{font-size:15px;padding:9px 10px}
+.kh .big .ne{display:none}.kh:has(.neon:checked) .big .ne{display:flex}.kh:has(.neon:checked) .big .cl{display:none}
+.kh .mix{display:none!important}.kh:has(.on:checked) .big .as:not(.mix){display:none}.kh:has(.on:checked) .big .as.mix{display:grid!important}
+@media(max-width:600px){.kh .tc .mini{aspect-ratio:4/3}.kh .tc u{display:none}.kh .tc .as i{justify-content:center}.kh .two{grid-template-columns:1fr}.kh .tc{padding:6px}.kh .mini .qq{font-size:12px}.kh .mini .as i{font-size:10px;padding:3px 5px}.kh .big .qq{font-size:18px}.kh .big .as i{font-size:14px;padding:7px 8px}}
+
+.kh .rows{gap:0;padding:16px 20px 4px}.kh .rows>.row{padding:14px 0;border-top:1px solid rgb(255 255 255/.15)}.kh .rows>strong{padding-bottom:12px;font-size:18px}
+.kh .row{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}.kh .row>.t{flex:1 1 240px}
+.kh .seg{flex-wrap:wrap;position:relative}.kh .seg label{white-space:nowrap}
+.kh .step{display:none;flex:1 0 100%;align-items:center;justify-content:flex-end;gap:12px}.kh .row:has(.some:checked) .step,.kh .step.show{display:flex}
+.kh .step button{font:inherit;font-size:22px;line-height:1;width:44px;height:44px;border-radius:8px;border:1px solid rgb(255 255 255/.25);background:none;color:#fff;cursor:pointer}
+.kh .step button:disabled{opacity:.35;cursor:default}.kh .step output{font-size:22px;font-weight:700;min-width:1.6em;text-align:center}
+.kh .foot{position:sticky;bottom:0;padding:12px 0;background:#10243e;border-top:1px solid rgb(255 255 255/.15)}
+.kh select{font:inherit;color:#fff;background:#10243e;border:1px solid rgb(255 255 255/.35);border-radius:8px;padding:10px 12px;min-width:170px}
+.kh .rng{display:flex;align-items:center;gap:12px;flex:0 1 300px;position:relative}.kh .rng input{position:static;opacity:1;width:auto;height:44px;flex:1;min-width:0;accent-color:#ffb703}.kh .rng output{min-width:6.2em;text-align:right;font-weight:700}
+@media(max-width:600px){.kh .step{justify-content:flex-start}.kh .rng{flex:1 1 100%}}
+
+.sc{container-type:inline-size;width:100%;margin:0 0 16px}
+.sc .g{font-size:max(9px,2.2cqw);aspect-ratio:16/9;display:flex;flex-direction:column;gap:.7em;padding:1em 1.5em 1.2em;background:radial-gradient(120% 90% at 50% 0%,#4263eb 0%,#1d3fa8 55%,#142c7a 100%);color:#fff;font-family:ui-rounded,"SF Pro Rounded","Nunito","Trebuchet MS",system-ui,sans-serif;line-height:1.3;border-radius:6px;overflow:hidden;text-align:left}
+.sc *{box-sizing:border-box}
+.sc .m{opacity:.75;text-align:center;font-size:.8em}.sc .q{font-size:1.6em;font-weight:700;text-align:center;line-height:1.15}
+.sc .d{flex:1;min-height:0;display:flex;justify-content:center;align-items:flex-end;gap:1.6em}.sc .d div{width:4em;text-align:center;font-weight:800}.sc .d i{display:block;border-radius:.3em .3em 0 0;min-height:.2em}
+.sc .an{display:grid;grid-template-columns:1fr 1fr;gap:.7em}.sc .an div{display:flex;align-items:center;gap:.6em;padding:.45em .7em;border-radius:.6em;font-weight:600;opacity:.35}
+.sc .an b{width:1.6em;height:1.6em;border-radius:50%;background:#fff;color:#333;display:grid;place-items:center}.sc .an .ok{opacity:1;outline:.2em solid #fff}.sc .an .ok::after{content:"✓";margin-left:auto;font-weight:800}
+.sc .c0{background:#f2622e}.sc .c1{background:#7b4ddb}.sc .c2{background:#0e9f9f}.sc .c3{background:#d6336c}
+.sc .act{display:flex;justify-content:center;align-items:center;gap:.8em;min-height:2.4em}
+.sc .gb{font:inherit;font-size:.85em;font-weight:600;padding:.45em 1.4em;border-radius:99px;background:#ffd43b;color:#1b1b3a;box-shadow:0 .2em 0 #b88a00;border:0;cursor:pointer}
+.sc .gq{font:inherit;font-size:.85em;padding:.45em 1.2em;border-radius:99px;border:1px solid rgb(255 255 255/.55);background:none;color:#fff;cursor:pointer}
+.sc .cb{flex:none;height:.5em;border-radius:99px;background:rgb(0 0 0/.25);overflow:hidden}.sc .cb i{display:block;height:100%;border-radius:99px;background:#ffd43b;width:62%}
+.sc .st{flex:1;width:min(100%,24em);margin:0 auto;display:flex;flex-direction:column;justify-content:center;gap:.5em}.sc .st div{display:flex;align-items:center;gap:.7em;padding:.35em .8em;border-radius:.7em;background:rgb(255 255 255/.16)}
+.sc .st strong{flex:1;min-width:0;overflow-wrap:anywhere}.sc .st b{flex:none;width:1.7em;height:1.7em;border-radius:50%;background:#142c7a;display:grid;place-items:center}.sc .st span{white-space:nowrap}
+.sc .st .p1{background:#ffd43b;color:#1b1b3a;font-size:1.3em}.sc .st .p1 b{background:#1b1b3a;color:#ffd43b}
+.cap{font:600 14px system-ui,sans-serif;color:#3f3f46;margin:4px 0 6px}.nt{font:14px/1.45 system-ui,sans-serif;color:#52525b;margin:0 0 14px;max-width:70ch}
+.phs{display:flex;flex-wrap:wrap;gap:20px}.ph{width:250px}.ph .f{height:400px;border-radius:18px;overflow:hidden;display:flex;flex-direction:column;color:#fff;background:radial-gradient(120% 90% at 50% 0%,#4263eb 0%,#1d3fa8 55%,#142c7a 100%);font-family:ui-rounded,"SF Pro Rounded","Nunito","Trebuchet MS",system-ui,sans-serif;text-align:center;line-height:1.4}
+.ph .h{display:flex;justify-content:space-between;padding:12px 16px;background:#142c7a}.ph .b{flex:1;display:flex;flex-direction:column;justify-content:center;gap:12px;padding:16px}.ph .b *{margin:0}.ph h3{font-size:42px;line-height:1.1}.ph .good{color:#8ce99a}.ph .bad{color:#ffa8a8}.ph .big{font-size:28px;font-weight:700}
+.kh .foot{position:static}
+@container (max-width:520px){.sc .g{aspect-ratio:auto;min-height:300px;font-size:10px}}
+</style>
+<div class="ux-page">
+<header class="ux-head">
+<div class="ux-work">Choosing scoring and pace for a game</div>
+<h1 class="ux-heading">Which words explain the settings?</h1>
+</header>
+<div class="ux-tabrow"><div class="ux-tabs" role="tablist">
+<button type="button" class="ux-tab" role="tab" data-ux-tab="A" id="ux-tab-A" aria-controls="ux-panel-A" aria-selected="true" tabindex="0">A — Names that say it all<span class="ux-tag ux-rec">Recommended</span><span class="ux-tag ux-agreed">Agreed</span></button>
+<button type="button" class="ux-tab" role="tab" data-ux-tab="B" id="ux-tab-B" aria-controls="ux-panel-B" aria-selected="false" tabindex="-1">B — Short names</button>
+</div></div>
+<section class="ux-panel" role="tabpanel" id="ux-panel-A" aria-labelledby="ux-tab-A">
+<div class="ux-intro">
+<h2 class="ux-name">A — Names that say it all<span class="ux-tag ux-rec">Recommended</span><span class="ux-tag ux-agreed">Agreed</span></h2>
+<p class="ux-cost">longer names</p>
+<p class="ux-why">Recommended: På and Av only make sense when the name says exactly what is turned on</p>
+</div>
+<div class="ux-draw">
+<div class="kh"><div class="bar"><b>Kohaat</b><nav><span>Quiz</span></nav><span class="who">Anna</span><span class="btn q">Logga ut</span></div><div class="pg"><p><a>← Tillbaka till alla quiz</a></p><div><h1>Starta spel</h1><div class="mut">Midsommarquiz · 12 frågor</div></div><div class="card"><div class="line"><div class="t"><strong>Tema</strong><span>(the pictures, as already agreed)</span></div></div></div><div class="card"><div class="line"><div class="t"><strong>Frågorna</strong><span>(five rows, as already agreed)</span></div></div></div><div class="card rows"><strong>Poäng och tempo</strong><div class="row"><div class="t"><strong>Snabba svar ger fler poäng</strong><span>Av: varje rätt svar ger 1000 poäng.</span></div><div class="seg"><label><input type="radio" name="as" checked>På</label><label><input type="radio" name="as">Av</label></div></div><div class="row"><div class="t"><strong>Visa ställningen mellan frågorna</strong><span>Av: ställningen sparas till slutet.</span></div><div class="seg"><label><input type="radio" name="at" checked>På</label><label><input type="radio" name="at">Av</label></div></div><div class="row"><div class="t"><strong>Gå vidare automatiskt</strong><span>Så länge svaret och ställningen visas innan spelet fortsätter.</span></div><div class="seg"><label><input type="radio" name="aa" checked>Av</label><label><input type="radio" name="aa">5 s</label><label><input type="radio" name="aa">10 s</label><label><input type="radio" name="aa">20 s</label></div></div></div><div class="foot"><span class="btn" tabindex="0">Öppna spelet</span></div></div></div>
+</div>
+</section>
+<section class="ux-panel" role="tabpanel" id="ux-panel-B" aria-labelledby="ux-tab-B" hidden>
+<div class="ux-intro">
+<h2 class="ux-name">B — Short names</h2>
+<p class="ux-cost">you must read the line beneath to know what you turn on or off</p>
+</div>
+<div class="ux-draw">
+<div class="kh"><div class="bar"><b>Kohaat</b><nav><span>Quiz</span></nav><span class="who">Anna</span><span class="btn q">Logga ut</span></div><div class="pg"><p><a>← Tillbaka till alla quiz</a></p><div><h1>Starta spel</h1><div class="mut">Midsommarquiz · 12 frågor</div></div><div class="card"><div class="line"><div class="t"><strong>Tema</strong><span>(the pictures, as already agreed)</span></div></div></div><div class="card"><div class="line"><div class="t"><strong>Frågorna</strong><span>(five rows, as already agreed)</span></div></div></div><div class="card rows"><strong>Poäng och tempo</strong><div class="row"><div class="t"><strong>Snabbhet</strong><span>På: snabba svar ger fler poäng. Av: varje rätt svar ger 1000 poäng.</span></div><div class="seg"><label><input type="radio" name="bs" checked>På</label><label><input type="radio" name="bs">Av</label></div></div><div class="row"><div class="t"><strong>Ställning</strong><span>På: visas efter varje fråga. Av: visas först när spelet är slut.</span></div><div class="seg"><label><input type="radio" name="bt" checked>På</label><label><input type="radio" name="bt">Av</label></div></div><div class="row"><div class="t"><strong>Automatiskt vidare</strong><span>Så länge svaret och ställningen visas innan spelet fortsätter.</span></div><div class="seg"><label><input type="radio" name="ba" checked>Av</label><label><input type="radio" name="ba">5 s</label><label><input type="radio" name="ba">10 s</label><label><input type="radio" name="ba">20 s</label></div></div></div><div class="foot"><span class="btn" tabindex="0">Öppna spelet</span></div></div></div>
+</div>
+</section>
+</div>
+<script>
+// Tabs: one panel on screen, the left and right arrow keys move between them, nothing persists.
+(function(){
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('.ux-tabs > .ux-tab'));
+  if (!tabs.length) return;
+  var row = tabs[0].parentNode, wrap = row.parentNode;
+  function selected(){ return tabs.findIndex(function(t){ return t.getAttribute('aria-selected') === 'true'; }); }
+  // A faded edge on whichever side has tabs out of view.
+  function fade(){
+    wrap.classList.toggle('ux-more-left', row.scrollLeft > 1);
+    wrap.classList.toggle('ux-more-right', row.scrollLeft + row.clientWidth < row.scrollWidth - 1);
+  }
+  // Scrolls the row alone: scrollIntoView would move the page too.
+  function reveal(tab){
+    var t = tab.getBoundingClientRect(), r = row.getBoundingClientRect();
+    if (t.left < r.left) row.scrollLeft -= r.left - t.left + 16;
+    else if (t.right > r.right) row.scrollLeft += t.right - r.right + 16;
+    fade();
+  }
+  function select(i){
+    tabs.forEach(function(t, n){
+      t.setAttribute('aria-selected', n === i ? 'true' : 'false');
+      t.tabIndex = n === i ? 0 : -1;
+      document.getElementById(t.getAttribute('aria-controls')).hidden = n !== i;
+    });
+    reveal(tabs[i]);
+  }
+  tabs.forEach(function(t, i){ t.addEventListener('click', function(){ select(i); }); });
+  document.addEventListener('keydown', function(e){
+    var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (!step || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    // A control a drawing carries (a field, a button, a slider) keeps its own arrows.
+    if (e.target.closest && e.target.closest('.ux-draw')) return;
+    e.preventDefault();
+    var focused = tabs.indexOf(document.activeElement) >= 0;
+    var i = (selected() + step + tabs.length) % tabs.length;
+    select(i);
+    if (focused) tabs[i].focus({preventScroll: true});
+  });
+  row.addEventListener('scroll', fade);
+  window.addEventListener('resize', fade);
+  window.addEventListener('load', function(){ reveal(tabs[selected()]); });
+  reveal(tabs[selected()]);
+})();
+</script></body></html>
