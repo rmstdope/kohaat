@@ -1,8 +1,10 @@
+import { randomInt as cryptoRandomInt } from "node:crypto";
 import type { ServerWebSocket } from "bun";
 import { Game, type Result } from "../game/game";
 import {
   CLOSE_GAME_NOT_FOUND,
   type GameErrorCode,
+  type GameSettings,
   type HostCommand,
   type HostMessage,
   PIN_LENGTH,
@@ -10,7 +12,7 @@ import {
   type PlayerMessage,
 } from "../shared/protocol";
 import type { QuizContent } from "../shared/quiz";
-import { DEFAULT_THEME, type ThemeId, isThemeId } from "../shared/themes";
+import { DEFAULT_THEME, type ThemeId } from "../shared/themes";
 
 /** What the server remembers about one WebSocket connection. */
 export interface SocketData {
@@ -40,6 +42,8 @@ interface Session {
 export interface GamesOptions {
   now: () => number;
   introMs?: number;
+  /** Draws the shuffled answer orders; replaceable in tests. */
+  randomInt?: (bound: number) => number;
 }
 
 const SWEEP_INTERVAL_MS = 60_000;
@@ -55,12 +59,14 @@ export class Games {
   }
 
   /** Opens a lobby for a copy of the quiz and returns its PIN. */
-  create(quiz: QuizContent, hostUserId: number, theme: ThemeId = DEFAULT_THEME): string {
+  create(quiz: QuizContent, hostUserId: number, settings: GameSettings = { theme: DEFAULT_THEME, shuffleAnswers: false }): string {
     let pin: string;
     do {
       pin = String(crypto.getRandomValues(new Uint32Array(1))[0]! % 10 ** PIN_LENGTH).padStart(PIN_LENGTH, "0");
     } while (this.sessions.has(pin));
-    const game = new Game(quiz, { now: this.options.now(), createId, introMs: this.options.introMs });
+    const { theme, shuffleAnswers } = settings;
+    const shuffleWith = shuffleAnswers ? (this.options.randomInt ?? ((bound: number) => cryptoRandomInt(bound))) : undefined;
+    const game = new Game(quiz, { now: this.options.now(), createId, introMs: this.options.introMs, shuffleWith });
     this.sessions.set(pin, { pin, quizTitle: quiz.title, theme, game, hostUserId, hosts: new Set(), spectators: new Set(), players: new Map() });
     return pin;
   }
@@ -156,15 +162,6 @@ export class Games {
           }
         }
         break;
-      }
-      case "theme": {
-        if (!isThemeId(command.theme)) return sendError(socket, "bad-message");
-        session.theme = command.theme;
-        // Also reaches devices still choosing a name.
-        for (const each of [...session.hosts, ...session.spectators, ...session.players.values()]) {
-          send(each, { type: "theme", theme: session.theme });
-        }
-        return;
       }
       default:
         return sendError(socket, "bad-message");

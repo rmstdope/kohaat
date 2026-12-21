@@ -156,37 +156,65 @@ test("a whole game: lobby, two questions, podium", async () => {
   expect(await bo.view("podium")).toMatchObject({ rank: 2, playerCount: 2 });
 });
 
-test("the host's theme reaches every screen, including late and reconnecting ones", async () => {
-  const pin = await createGame();
-  const isTheme = (message: HostMessage | PlayerMessage): message is ThemeMessage => message.type === "theme";
+const isTheme = (message: HostMessage | PlayerMessage): message is ThemeMessage => message.type === "theme";
+
+async function openGame(settings: Record<string, unknown>) {
+  const created = (await (await api("POST", "/api/quizzes", quiz)).json()) as { quiz: { id: number } };
+  return api("POST", "/api/games", { quizId: created.quiz.id, ...settings });
+}
+
+test("the theme a game is opened with reaches every screen and cannot be changed", async () => {
+  const { pin } = (await (await openGame({ theme: "neon" })).json()) as { pin: string };
+  const screen = host(pin);
+  expect((await screen.next(isTheme)).theme).toBe("neon");
+  // Still choosing a name: has not joined.
+  const undecided = player(pin);
+  expect((await undecided.next(isTheme)).theme).toBe("neon");
+
+  await screen.send({ type: "theme", theme: "classic" });
+  expect((await screen.next((message): message is Extract<HostMessage, { type: "error" }> => message.type === "error")).error).toBe("bad-message");
+  expect((await player(pin).next(isTheme)).theme).toBe("neon");
+});
+
+test("a game opened without settings is classic with the answers as written", async () => {
+  const { pin } = (await (await openGame({})).json()) as { pin: string };
   const screen = host(pin);
   expect((await screen.next(isTheme)).theme).toBe("classic");
-
   const anna = player(pin);
   await anna.send({ type: "join", nickname: "Anna" });
   await anna.joined();
-  // Still choosing a name: has not joined.
-  const undecided = player(pin);
-  expect((await undecided.next(isTheme)).theme).toBe("classic");
-
-  await screen.send({ type: "theme", theme: "neon" });
-  expect((await screen.next(isTheme)).theme).toBe("neon");
-  expect((await anna.next(isTheme)).theme).toBe("neon");
-  expect((await undecided.next(isTheme)).theme).toBe("neon");
-  expect((await player(pin).next(isTheme)).theme).toBe("neon");
-
-  await screen.send({ type: "theme", theme: "comic-sans" });
-  expect((await screen.next((message): message is Extract<HostMessage, { type: "error" }> => message.type === "error")).error).toBe("bad-message");
-  await anna.send({ type: "theme", theme: "classic" });
-  expect((await anna.error()).error).toBe("bad-message");
+  await screen.send({ type: "start" });
+  expect(await anna.view("answering")).toMatchObject({ answers: ["Ko", "Gris"] });
 });
 
-test("a game can be opened with a theme; an unknown theme is refused", async () => {
-  const created = (await (await api("POST", "/api/quizzes", quiz)).json()) as { quiz: { id: number } };
-  const game = (await (await api("POST", "/api/games", { quizId: created.quiz.id, theme: "neon" })).json()) as { pin: string };
-  const first = await player(game.pin).next((message): message is ThemeMessage => message.type === "theme");
-  expect(first.theme).toBe("neon");
-  expect((await api("POST", "/api/games", { quizId: created.quiz.id, theme: "nope" })).status).toBe(400);
+test("unknown settings are refused", async () => {
+  expect((await openGame({ theme: "nope" })).status).toBe(400);
+  expect((await openGame({ shuffleAnswers: "yes" })).status).toBe(400);
+});
+
+test("a shuffled game has one answer order on the host, the phones and after a reconnect", async () => {
+  // Every draw is 0, which swaps the two answers of each question.
+  await app.stop();
+  app = await startApp({ port: 0, dataDir, revision: "test", admin, introMs: 20, randomInt: () => 0 });
+  cookie = (await api("POST", "/api/login", admin)).headers.get("Set-Cookie")!.split(";")[0]!;
+
+  const { pin } = (await (await openGame({ shuffleAnswers: true })).json()) as { pin: string };
+  const screen = host(pin);
+  const anna = player(pin);
+  const bo = player(pin);
+  await anna.send({ type: "join", nickname: "Anna" });
+  const { token } = await anna.joined();
+  await bo.send({ type: "join", nickname: "Bo" });
+  await bo.joined();
+  await screen.send({ type: "start" });
+  expect(await screen.view("answering")).toMatchObject({ answers: ["Gris", "Ko"] });
+  expect(await anna.view("answering")).toMatchObject({ answers: ["Gris", "Ko"] });
+
+  anna.close();
+  await anna.closed;
+  const again = player(pin);
+  await again.send({ type: "rejoin", token });
+  expect(await again.view("answering")).toMatchObject({ answers: ["Gris", "Ko"] });
 });
 
 test("a player who loses the connection rejoins with the token and keeps the score", async () => {
