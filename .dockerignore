@@ -4,3 +4,6 @@ data
 .git
 .github
 deploy
+.cerebro
+.beads
+.claude

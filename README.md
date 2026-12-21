@@ -55,6 +55,22 @@ To add a theme:
    `.game[data-theme="<id>"]`, and import it in `src/client/main.tsx`.
 3. Add its name to `themes` in `src/client/texts.ts`.
 
+## Working on it with Cerebro
+
+Work on Kohaat is done by a fleet of agents run by
+[Cerebro](https://github.com/rmstdope/cerebro), mounted as a submodule at `.cerebro/cerebro`. Work
+is filed as beads (`bd`, prefix `kh`), ranked by a person, built in worktrees and merged through
+pull requests. `CLAUDE.md` is what the agents read; the declarations are in `.cerebro/`
+(`project.conf`, `roster.conf`, `agents.conf`).
+
+```sh
+git submodule update --init --recursive   # once per clone
+bd bootstrap                              # once per clone: fetch the board
+.cerebro/cerebro/scripts/cerebro-tui      # the fleet view
+```
+
+A merge to `main` deploys to production, so the fleet's merges do too.
+
 ## Configuration
 
 | Variable | Default | Purpose |
