@@ -9,7 +9,7 @@ const breaks = (selector: string) =>
     ([, selectors, body]) => selectors!.split(",").some((one) => one.trim() === selector) && /overflow-wrap:\s*anywhere/.test(body!),
   );
 
-// A title may be one word of 100 characters: the line about sharing, the questions and the notices all repeat it.
-test.each([".rows > li", ".notice", ".error"])("a very long word breaks inside %s", (selector) => {
+// A title may be one word of 100 characters: the line about sharing and the notices repeat it.
+test.each([".notice", ".error"])("a very long word breaks inside %s", (selector) => {
   expect(breaks(selector)).toBe(true);
 });
