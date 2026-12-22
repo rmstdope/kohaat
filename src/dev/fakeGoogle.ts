@@ -18,7 +18,7 @@ interface Grant {
   claims: Record<string, string>;
 }
 
-const LOCAL_HOSTS = ["localhost", "127.0.0.1", "0.0.0.0"];
+const LOCAL_HOSTS = ["localhost", "127.0.0.1", "0.0.0.0", "[::1]"];
 
 const escape = (value: string) =>
   value.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");

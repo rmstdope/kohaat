@@ -99,15 +99,20 @@ tests yet; what only a browser shows is checked by hand.
 - A new text a person reads goes in `src/client/texts.ts`, in Swedish.
 - The themes are original looks. Do not copy another product's palette, shapes, characters, music
   or name into a theme.
-- Players have no accounts and creators' accounts are made by the admin only; do not add sign-up.
+- Players have no accounts. A creator's account is made by logging in with Google, and anyone with a
+  Google account may; do not add usernames or passwords. The admin is the one account whose address
+  is `ADMIN_EMAIL`.
+- The page about personal data (`/privacy`) must stay true: when what is kept, or who sees it,
+  changes, change its text too.
 - Uploaded images are scaled in the browser and checked on the server; keep both.
 - The per-IP rate limits on login and on wrong PINs stay in place, and only wrong PINs count.
 
 ## Running it for a look
 
 `bun run dev` serves the interface on `http://localhost:5173` with the server behind it on 8080.
-The admin account comes from `ADMIN_USERNAME` and `ADMIN_PASSWORD`; copy `.env.example` to `.env`
-for local values. Never use, ask for or type the production password.
+Copy `.env.example` to `.env` for local values. Logging in locally goes to a stand-in for Google
+(`src/dev/fakeGoogle.ts`), where the address `ADMIN_EMAIL` is the admin. Never use, ask for or type
+a production secret or a real person's Google password.
 
 ## Chat
 

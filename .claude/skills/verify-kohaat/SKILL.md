@@ -69,17 +69,19 @@ answers split a batch, record each bead by its own recipe.
 All of this happens in the verification tree, `.cerebro/worktrees/<name lowercased>`. Never commit
 there.
 
-1. **The local admin.** The tree is a fresh checkout with no `.env`, and without one the server
-   manages no admin account and nobody can log in. If `.env` is missing, copy `.env.example` to
-   `.env` there. It is ignored by git. Log in with the `ADMIN_USERNAME` and `ADMIN_PASSWORD` that
-   file holds. **Never open `kohaat.rmstdope.eu`, and never use, ask for or type the production
-   password.** Everything is verified on this machine.
-2. **Two ports.** `bun run dev` starts the client on 5173 and the server on 8080. Check both with
-   `lsof -nP -iTCP:<port> -sTCP:LISTEN` before starting.
+1. **Local settings.** The tree is a fresh checkout with no settings file, and without one nobody
+   can log in. Copy `.env.example` to the local settings file that file's first line names, if it is
+   missing; it is ignored by git. Logging in then goes to a stand-in for Google: type any address
+   and name there. `ADMIN_EMAIL` in the example is the admin; any other address is an ordinary
+   creator, new the first time. **Never open `kohaat.rmstdope.eu`, and never use, ask for or type a
+   real person's Google password or a production secret.** Everything is verified on this machine.
+2. **Three ports.** `bun run dev` starts the client on 5173, the server on 8080 and the stand-in
+   on 8090. Check them with `lsof -nP -iTCP:<port> -sTCP:LISTEN` before starting. With
+   `bun run start` (below), run `bun run dev:google` beside it.
 3. **Start** `bun run dev` as declared, and wait for both `Kohaat listening on` and Vite's `Local:`
    line.
 4. **Stop** with the process ids `lsof` prints for the ports you started on. `bun run dev` starts
-   two processes in the background, and stopping the shell alone leaves them serving.
+   three processes in the background, and stopping the shell alone leaves them serving.
 
 The data directory is `data/` in the verification tree (SQLite and uploaded images), ignored by
 git. It may survive from an earlier pass, quizzes included, and that is fine to reuse. Games live
@@ -105,7 +107,7 @@ and say so in the report.
 - **A local file Chrome cannot open as `file://`** (a mockup under `docs/ui/`, or evidence in your
   scratch directory): serve that directory and open the URL instead:
   `python3 -m http.server <free port from 5174-5199> --bind 127.0.0.1 --directory <dir>`. Serve
-  `docs/ui` or a scratch directory only, never the tree's root: it holds `.env` and `data/`.
+  `docs/ui` or a scratch directory only, never the tree's root: it holds the settings file and `data/`.
 
 **8080 taken stays a refusal**, as verify-bead says: the client's proxy is written to 8080, so the
 server cannot move. Ask the navigator to stop what holds it, and wait.
@@ -159,7 +161,7 @@ Object.entries(snap).forEach(([k, v]) => localStorage.setItem(k, v));
 ```
 
 The cookie cannot be snapshotted (it is `HttpOnly`): logging in replaces a local login the
-navigator had, and they log in again with the same local account. Say in the report that storage
+navigator had, and they log in again as before. Say in the report that storage
 was snapshotted and restored.
 
 ## Reaching a game state
@@ -213,8 +215,8 @@ On top of verify-bead's *Look*, check what the acceptance touches:
 - **The words.** Everything a person reads is Swedish and comes from `src/client/texts.ts`. Quote
   changed text in the log next to its screenshot. A string in another language, a raw error code,
   or `undefined` on screen is a finding. Whether a line reads *well* is a human check.
-- **What is not there.** Players have no accounts and only the admin makes creators: a sign-up
-  path appearing anywhere is a finding.
+- **What is not there.** Players have no accounts and creators log in with Google only: a username
+  or password field appearing anywhere is a finding.
 - **The console.** Read the console messages of the host tab and one player tab after the journey
   (filtered by a pattern, not dumped whole). A new error or warning during the journey is a
   finding.
