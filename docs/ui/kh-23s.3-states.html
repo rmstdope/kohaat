@@ -1,0 +1,247 @@
+<!doctype html>
+<!--
+  The house frame of a detailed drawing (cb-buko; the agreed look is docs/ui/cb-buko-tabs.html and
+  cb-buko-states.html). scripts/ux-sheet fills the two marker lines below; nothing else writes here.
+  Every class starts with `ux-' and only `body' is styled by element, so what is drawn inside a tab
+  keeps the product's own look.
+-->
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The states: signing up and logging in with email · People without a Google account sign up with email and password</title>
+<style>
+  body{margin:0;padding:1px 8px;background:#f4f4f5}
+  .ux-page{max-width:980px;margin:14px auto 30px;background:#fff;border:1px solid #e4e4e7;border-radius:10px}
+  .ux-head,.ux-tabs,.ux-intro{font-family:system-ui,-apple-system,sans-serif;line-height:normal;text-align:left;color:#18181b}
+  .ux-head{padding:14px 16px 0}
+  .ux-work{font-size:12px;color:#71717a;text-transform:uppercase;letter-spacing:.04em}
+  .ux-heading{margin:2px 0 10px;font-size:19px}
+  .ux-tabrow{position:relative}
+  .ux-tabrow::before,.ux-tabrow::after{content:"";position:absolute;top:0;bottom:1px;width:44px;pointer-events:none;opacity:0}
+  .ux-tabrow::before{left:0;background:linear-gradient(to left,rgba(255,255,255,0),#fff)}
+  .ux-tabrow::after{right:0;background:linear-gradient(to right,rgba(255,255,255,0),#fff)}
+  .ux-tabrow.ux-more-left::before,.ux-tabrow.ux-more-right::after{opacity:1}
+  .ux-tabs{display:flex;gap:4px;border-bottom:1px solid #e4e4e7;padding:0 16px;overflow-x:auto}
+  .ux-tab{flex:none;border:0;border-radius:0;background:none;margin:0;font:inherit;font-size:14px;padding:8px 12px;color:#52525b;border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap}
+  .ux-tab[aria-selected="true"]{color:#18181b;border-bottom-color:#7c3aed;font-weight:600}
+  .ux-tag{display:inline-block;font-size:11px;border-radius:999px;padding:1px 7px;margin-left:6px;font-weight:600}
+  .ux-rec{background:#ede9fe;color:#5b21b6}
+  .ux-agreed{background:#dcfce7;color:#166534}
+  .ux-panel[hidden]{display:none!important}
+  .ux-intro{padding:12px 16px 4px}
+  .ux-name{margin:0;font-size:16px}
+  .ux-cost{margin:3px 0 0;font-size:13px;color:#52525b}
+  .ux-why{margin:3px 0 0;font-size:13px;color:#5b21b6}
+  .ux-draw{padding:12px 16px 16px}
+</style></head><body>
+
+<style>
+.app{font-family:system-ui,sans-serif;font-size:16px;line-height:1.4;background:#10243e;color:#fff;border-radius:8px;overflow:hidden;padding-bottom:24px;text-align:left}
+.app *{box-sizing:border-box}
+.app .top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:12px 16px;background:rgb(0 0 0/.25)}
+.app .top b{font-size:20px}.app .top .nav{flex:1;display:flex;gap:16px}.app .top .nav span{opacity:.75}.app .top .nav span.on{opacity:1;border-bottom:2px solid #ffb703}
+.app .top .who{opacity:.75;overflow-wrap:anywhere}
+.app .pg{width:min(704px,100% - 32px);margin:24px auto 0;display:flex;flex-direction:column;gap:16px}
+.app .cen{width:min(448px,100% - 32px);margin:0 auto;padding:40px 0 16px;text-align:center}
+.app .cen .card{text-align:left;margin:20px 0 16px}
+.app .logo{font-size:56px;font-weight:700;line-height:1.2}
+.app h1,.app h2{margin:0;color:#fff;font-weight:700}.app h1{font-size:32px;line-height:1.4}.app h2{font-size:24px;line-height:1.4}
+.app p{margin:0;font-size:16px}
+.app .r{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px}.app .g{flex:1;overflow-wrap:anywhere}.app .g.w{min-width:180px}
+.app .rows{display:flex;flex-direction:column;gap:8px}
+.app .card{background:rgb(255 255 255/.1);border-radius:12px;padding:16px 20px;display:flex;flex-direction:column;gap:12px}
+.app .m{opacity:.7}.app .sm{font-size:14.4px}
+.app .b{font:600 16px/1.4 system-ui,sans-serif;padding:9.6px 16px;border-radius:8px;border:1px solid transparent;background:#ffb703;color:#10243e;white-space:nowrap}
+.app .b.q{background:transparent;border-color:rgb(255 255 255/.25);color:#fff;font-weight:400}.app .b.q.d{color:#ff8a80}.app .b.red{background:#ff8a80;color:#3b0a05}.app .b.off{opacity:.5}
+.app .bad{font-size:12px;padding:1.6px 8px;border-radius:16px;border:1px solid rgb(255 255 255/.25);white-space:nowrap}
+.app .seg{display:flex}.app .seg span{padding:6px 14px;border:1px solid rgb(255 255 255/.25)}
+.app .seg span:first-child{border-radius:8px 0 0 8px}.app .seg span:last-child{border-radius:0 8px 8px 0;border-left:0}
+.app .seg span.on{background:#ffb703;border-color:#ffb703;color:#10243e;font-weight:700}
+.app .foc{outline:3px solid #ffb703;outline-offset:2px}
+.app .err,.app .ok{padding:8px 12px;border-radius:8px;background:rgb(0 0 0/.25)}.app .err{color:#ff8a80}.app .ok{color:#7dffa0}
+.app .lk{color:#ffb703;text-decoration:underline}
+.app .goo{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:44px;padding:10px 16px;border-radius:8px;border:1px solid #747775;background:#fff;color:#1f1f1f;font:500 16px/1.4 Roboto,system-ui,sans-serif}
+.app .goo svg{width:20px;height:20px;flex:none}.app .goo.off{opacity:.5}
+.cap{font:600 14px/1.4 system-ui,sans-serif;color:#3f3f46;margin:20px 0 6px}.cap:first-child{margin-top:0}
+.app .f{display:flex;flex-direction:column;gap:4px;font-size:14.4px}
+.app .in{display:flex;align-items:center;gap:8px;min-height:44px;padding:9.6px 12px;border-radius:8px;border:1px solid rgb(255 255 255/.25);background:rgb(0 0 0/.25);font-size:16px;overflow-wrap:anywhere}
+.app .in .v{flex:1;min-width:0}.app .in.code{justify-content:center;font-size:32px;letter-spacing:.3em;padding-left:.7em;font-variant-numeric:tabular-nums;min-height:64px}
+.app .wide{display:block;width:100%;text-align:center}
+.app .or{display:flex;align-items:center;gap:12px;opacity:.7}.app .or::before,.app .or::after{content:"";flex:1;border-top:1px solid rgb(255 255 255/.35)}
+.app .hint{opacity:.7;font-size:14.4px}
+.app .bad2{color:#ff8a80;font-size:14.4px}
+.mail{font-family:system-ui,sans-serif;font-size:16px;line-height:1.5;background:#fff;color:#1f1f1f;border:1px solid #d4d4d8;border-radius:8px;max-width:520px;overflow:hidden;text-align:left}
+.mail .hd{background:#f4f4f5;padding:12px 16px;font-size:14px;border-bottom:1px solid #e4e4e7}.mail .hd b{display:block;font-size:16px}
+.mail .bd{padding:16px}.mail p{margin:0 0 12px}.mail .cd{font-size:32px;font-weight:700;letter-spacing:.12em;margin:4px 0 12px}
+</style>
+<div class="ux-page">
+<header class="ux-head">
+<div class="ux-work">People without a Google account sign up with email and password</div>
+<h1 class="ux-heading">The states: signing up and logging in with email</h1>
+</header>
+<div class="ux-tabrow"><div class="ux-tabs" role="tablist">
+<button type="button" class="ux-tab" role="tab" data-ux-tab="1" id="ux-tab-1" aria-controls="ux-panel-1" aria-selected="true" tabindex="0">Login page</button>
+<button type="button" class="ux-tab" role="tab" data-ux-tab="2" id="ux-tab-2" aria-controls="ux-panel-2" aria-selected="false" tabindex="-1">Log in</button>
+<button type="button" class="ux-tab" role="tab" data-ux-tab="3" id="ux-tab-3" aria-controls="ux-panel-3" aria-selected="false" tabindex="-1">Couldn&#39;t log in</button>
+<button type="button" class="ux-tab" role="tab" data-ux-tab="4" id="ux-tab-4" aria-controls="ux-panel-4" aria-selected="false" tabindex="-1">Sign up</button>
+<button type="button" class="ux-tab" role="tab" data-ux-tab="5" id="ux-tab-5" aria-controls="ux-panel-5" aria-selected="false" tabindex="-1">Something to correct</button>
+<button type="button" class="ux-tab" role="tab" data-ux-tab="6" id="ux-tab-6" aria-controls="ux-panel-6" aria-selected="false" tabindex="-1">Couldn&#39;t send</button>
+<button type="button" class="ux-tab" role="tab" data-ux-tab="7" id="ux-tab-7" aria-controls="ux-panel-7" aria-selected="false" tabindex="-1">The mail</button>
+<button type="button" class="ux-tab" role="tab" data-ux-tab="8" id="ux-tab-8" aria-controls="ux-panel-8" aria-selected="false" tabindex="-1">Type the code</button>
+<button type="button" class="ux-tab" role="tab" data-ux-tab="9" id="ux-tab-9" aria-controls="ux-panel-9" aria-selected="false" tabindex="-1">Wrong code</button>
+<button type="button" class="ux-tab" role="tab" data-ux-tab="10" id="ux-tab-10" aria-controls="ux-panel-10" aria-selected="false" tabindex="-1">New code sent</button>
+<button type="button" class="ux-tab" role="tab" data-ux-tab="11" id="ux-tab-11" aria-controls="ux-panel-11" aria-selected="false" tabindex="-1">Account made</button>
+<button type="button" class="ux-tab" role="tab" data-ux-tab="12" id="ux-tab-12" aria-controls="ux-panel-12" aria-selected="false" tabindex="-1">Had an account</button>
+</div></div>
+<section class="ux-panel" role="tabpanel" id="ux-panel-1" aria-labelledby="ux-tab-1">
+<div class="ux-intro">
+<h2 class="ux-name">Login page</h2>
+<p class="ux-cost">As it is today, with one more button. It leads to the next tab.</p>
+</div>
+<div class="ux-draw">
+<div class="app"><div class="cen"><div class="logo">Kohaat</div><div class="card"><h2>Logga in eller skapa konto</h2><span class="goo foc"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>Fortsätt med Google</span><span class="b q wide">Fortsätt med e‑post</span><p class="m sm">Har du inget konto får du ett när du fortsätter. Andra som skapar quiz ser ditt namn när du delar ett quiz.</p><p class="sm"><span class="lk">Så används dina uppgifter</span></p></div><p><span class="lk">Tillbaka</span></p></div></div>
+</div>
+</section>
+<section class="ux-panel" role="tabpanel" id="ux-panel-2" aria-labelledby="ux-tab-2" hidden>
+<div class="ux-intro">
+<h2 class="ux-name">Log in</h2>
+<p class="ux-cost">E-post has focus when the page opens. Tillbaka leads to the login page.</p>
+</div>
+<div class="ux-draw">
+<div class="app"><div class="cen"><div class="logo">Kohaat</div><div class="card"><h2>Logga in med e‑post</h2><div class="f"><span>E-post</span><span class="in  foc"><span class="v">&nbsp;</span></span></div><div class="f"><span>Lösenord</span><span class="in "><span class="v">&nbsp;</span><span class="lk" style="font-size:14.4px">Visa</span></span></div><span class="b wide">Logga in</span><p class="sm">Inget konto än? <span class="lk">Skapa konto</span></p></div><p><span class="lk">Tillbaka</span></p></div></div><div class="cap">Waiting for an answer: the button cannot be pressed again</div><div class="app"><div class="cen"><div class="logo">Kohaat</div><div class="card"><h2>Logga in med e‑post</h2><div class="f"><span>E-post</span><span class="in "><span class="v">karin.holm@example.com</span></span></div><div class="f"><span>Lösenord</span><span class="in "><span class="v">••••••••••</span><span class="lk" style="font-size:14.4px">Visa</span></span></div><span class="b wide off">Loggar in …</span><p class="sm">Inget konto än? <span class="lk">Skapa konto</span></p></div><p><span class="lk">Tillbaka</span></p></div></div>
+</div>
+</section>
+<section class="ux-panel" role="tabpanel" id="ux-panel-3" aria-labelledby="ux-tab-3" hidden>
+<div class="ux-intro">
+<h2 class="ux-name">Couldn&#39;t log in</h2>
+<p class="ux-cost">The same words whether the address has no account, the password is wrong, or the account has only been used with Google.</p>
+</div>
+<div class="ux-draw">
+<div class="app"><div class="cen"><div class="logo">Kohaat</div><div class="card"><h2>Logga in med e‑post</h2><p class="err">Fel e-postadress eller lösenord. Brukar du logga in med Google? Gå tillbaka och välj det.</p><div class="f"><span>E-post</span><span class="in "><span class="v">karin.holm@example.com</span></span></div><div class="f"><span>Lösenord</span><span class="in "><span class="v">••••••••••</span><span class="lk" style="font-size:14.4px">Visa</span></span></div><span class="b wide">Logga in</span><p class="sm">Inget konto än? <span class="lk">Skapa konto</span></p></div><p><span class="lk">Tillbaka</span></p></div></div><div class="cap">Too many attempts from the same place</div><div class="app"><div class="cen"><div class="logo">Kohaat</div><div class="card"><h2>Logga in med e‑post</h2><p class="err">För många försök. Vänta några minuter och försök igen.</p><div class="f"><span>E-post</span><span class="in "><span class="v">karin.holm@example.com</span></span></div><div class="f"><span>Lösenord</span><span class="in "><span class="v">••••••••••</span><span class="lk" style="font-size:14.4px">Visa</span></span></div><span class="b wide">Logga in</span><p class="sm">Inget konto än? <span class="lk">Skapa konto</span></p></div><p><span class="lk">Tillbaka</span></p></div></div><div class="cap">No connection, or something else</div><div class="app"><div class="cen"><div class="logo">Kohaat</div><div class="card"><h2>Logga in med e‑post</h2><p class="err">Något gick fel. Försök igen.</p><div class="f"><span>E-post</span><span class="in "><span class="v">karin.holm@example.com</span></span></div><div class="f"><span>Lösenord</span><span class="in "><span class="v">••••••••••</span><span class="lk" style="font-size:14.4px">Visa</span></span></div><span class="b wide">Logga in</span><p class="sm">Inget konto än? <span class="lk">Skapa konto</span></p></div><p><span class="lk">Tillbaka</span></p></div></div>
+</div>
+</section>
+<section class="ux-panel" role="tabpanel" id="ux-panel-4" aria-labelledby="ux-tab-4" hidden>
+<div class="ux-intro">
+<h2 class="ux-name">Sign up</h2>
+<p class="ux-cost">Ditt namn has focus when the page opens. An address typed on the page before comes along.</p>
+</div>
+<div class="ux-draw">
+<div class="app"><div class="cen"><div class="logo">Kohaat</div><div class="card"><h2>Skapa konto med e‑post</h2><div class="f"><span>Ditt namn</span><span class="in  foc"><span class="v">&nbsp;</span></span><span class="hint">Så ser andra vem som har gjort ett quiz du delar.</span></div><div class="f"><span>E-post</span><span class="in "><span class="v">&nbsp;</span></span><span class="hint">Du får en kod dit.</span></div><div class="f"><span>Lösenord</span><span class="in "><span class="v">&nbsp;</span><span class="lk" style="font-size:14.4px">Visa</span></span><span class="hint">Minst 8 tecken.</span></div><span class="b wide">Skapa konto</span><p class="sm"><span class="lk">Så används dina uppgifter</span></p></div><p><span class="lk">Tillbaka</span></p></div></div><div class="cap">While the mail is being sent</div><div class="app"><div class="cen"><div class="logo">Kohaat</div><div class="card"><h2>Skapa konto med e‑post</h2><div class="f"><span>Ditt namn</span><span class="in "><span class="v">Karin</span></span><span class="hint">Så ser andra vem som har gjort ett quiz du delar.</span></div><div class="f"><span>E-post</span><span class="in "><span class="v">karin.holm@example.com</span></span><span class="hint">Du får en kod dit.</span></div><div class="f"><span>Lösenord</span><span class="in "><span class="v">••••••••••</span><span class="lk" style="font-size:14.4px">Visa</span></span><span class="hint">Minst 8 tecken.</span></div><span class="b wide off">Skickar koden …</span><p class="sm"><span class="lk">Så används dina uppgifter</span></p></div><p><span class="lk">Tillbaka</span></p></div></div>
+</div>
+</section>
+<section class="ux-panel" role="tabpanel" id="ux-panel-5" aria-labelledby="ux-tab-5" hidden>
+<div class="ux-intro">
+<h2 class="ux-name">Something to correct</h2>
+<p class="ux-cost">Shown after pressing Skapa konto. What was typed stays, and focus moves to the first field to correct.</p>
+</div>
+<div class="ux-draw">
+<div class="app"><div class="cen"><div class="logo">Kohaat</div><div class="card"><h2>Skapa konto med e‑post</h2><div class="f"><span>Ditt namn</span><span class="in "><span class="v">&nbsp;</span></span><span class="hint">Så ser andra vem som har gjort ett quiz du delar.</span><span class="bad2">Skriv ditt namn.</span></div><div class="f"><span>E-post</span><span class="in "><span class="v">karin.holm@</span></span><span class="hint">Du får en kod dit.</span><span class="bad2">Skriv en giltig e-postadress.</span></div><div class="f"><span>Lösenord</span><span class="in "><span class="v">•••</span><span class="lk" style="font-size:14.4px">Visa</span></span><span class="hint">Minst 8 tecken.</span><span class="bad2">Lösenordet måste vara minst 8 tecken.</span></div><span class="b wide">Skapa konto</span><p class="sm"><span class="lk">Så används dina uppgifter</span></p></div><p><span class="lk">Tillbaka</span></p></div></div><div class="cap">A name that is too long</div><div class="app"><div class="cen"><div class="logo">Kohaat</div><div class="card"><h2>Skapa konto med e‑post</h2><div class="f"><span>Ditt namn</span><span class="in "><span class="v">Karin Alexandra Bartholomea Wollstonecraft</span></span><span class="hint">Så ser andra vem som har gjort ett quiz du delar.</span><span class="bad2">Namnet får vara högst 30 tecken.</span></div><div class="f"><span>E-post</span><span class="in "><span class="v">karin.holm@example.com</span></span><span class="hint">Du får en kod dit.</span></div><div class="f"><span>Lösenord</span><span class="in "><span class="v">••••••••••</span><span class="lk" style="font-size:14.4px">Visa</span></span><span class="hint">Minst 8 tecken.</span></div><span class="b wide">Skapa konto</span><p class="sm"><span class="lk">Så används dina uppgifter</span></p></div><p><span class="lk">Tillbaka</span></p></div></div>
+</div>
+</section>
+<section class="ux-panel" role="tabpanel" id="ux-panel-6" aria-labelledby="ux-tab-6" hidden>
+<div class="ux-intro">
+<h2 class="ux-name">Couldn&#39;t send</h2>
+<p class="ux-cost">Nothing is lost: what was typed stays.</p>
+</div>
+<div class="ux-draw">
+<div class="app"><div class="cen"><div class="logo">Kohaat</div><div class="card"><h2>Skapa konto med e‑post</h2><p class="err">Det gick inte att skicka mejlet. Försök igen.</p><div class="f"><span>Ditt namn</span><span class="in "><span class="v">Karin</span></span><span class="hint">Så ser andra vem som har gjort ett quiz du delar.</span></div><div class="f"><span>E-post</span><span class="in "><span class="v">karin.holm@example.com</span></span><span class="hint">Du får en kod dit.</span></div><div class="f"><span>Lösenord</span><span class="in "><span class="v">••••••••••</span><span class="lk" style="font-size:14.4px">Visa</span></span><span class="hint">Minst 8 tecken.</span></div><span class="b wide">Skapa konto</span><p class="sm"><span class="lk">Så används dina uppgifter</span></p></div><p><span class="lk">Tillbaka</span></p></div></div><div class="cap">Too many codes sent to one address, or asked for from one place</div><div class="app"><div class="cen"><div class="logo">Kohaat</div><div class="card"><h2>Skapa konto med e‑post</h2><p class="err">Vi har redan skickat flera koder. Vänta en timme och försök igen.</p><div class="f"><span>Ditt namn</span><span class="in "><span class="v">Karin</span></span><span class="hint">Så ser andra vem som har gjort ett quiz du delar.</span></div><div class="f"><span>E-post</span><span class="in "><span class="v">karin.holm@example.com</span></span><span class="hint">Du får en kod dit.</span></div><div class="f"><span>Lösenord</span><span class="in "><span class="v">••••••••••</span><span class="lk" style="font-size:14.4px">Visa</span></span><span class="hint">Minst 8 tecken.</span></div><span class="b wide">Skapa konto</span><p class="sm"><span class="lk">Så används dina uppgifter</span></p></div><p><span class="lk">Tillbaka</span></p></div></div>
+</div>
+</section>
+<section class="ux-panel" role="tabpanel" id="ux-panel-7" aria-labelledby="ux-tab-7" hidden>
+<div class="ux-intro">
+<h2 class="ux-name">The mail</h2>
+<p class="ux-cost">The same mail every time, also to an address that already has an account.</p>
+</div>
+<div class="ux-draw">
+<div class="mail"><div class="hd">Kohaat<b>482 913 är din kod till Kohaat</b></div><div class="bd"><p class="">Skriv koden på Kohaat:</p><div class="cd">482 913</div><p class="">Koden gäller i 30 minuter.</p><p class="">Har du inte försökt skapa ett konto på Kohaat? Då behöver du inte göra något. Ge inte koden till någon.</p></div></div>
+</div>
+</section>
+<section class="ux-panel" role="tabpanel" id="ux-panel-8" aria-labelledby="ux-tab-8" hidden>
+<div class="ux-intro">
+<h2 class="ux-name">Type the code</h2>
+<p class="ux-cost">The field has focus. A code pasted with a space in it works too.</p>
+</div>
+<div class="ux-draw">
+<div class="cap">Straight after signing up</div><div class="app"><div class="cen"><div class="logo">Kohaat</div><div class="card"><h2>Skriv koden från mejlet</h2><p class="">Vi har skickat en kod till <strong>karin.holm@example.com</strong>. Den gäller i 30 minuter.</p><div class="f"><span>Kod</span><span class="in code foc">&nbsp;</span></div><span class="b wide">Fortsätt</span><p class="sm">Inget mejl? Titta i skräpposten, eller <span class="lk">skicka en ny kod</span>.</p><p class="sm">Fel adress? <span class="lk">Ändra den</span>.</p></div><p><span class="lk">Tillbaka</span></p></div></div><div class="cap">After logging in to an account that was never confirmed</div><div class="app"><div class="cen"><div class="logo">Kohaat</div><div class="card"><h2>Skriv koden från mejlet</h2><p class="">Du behöver bekräfta din adress innan du kan logga in. Vi har skickat en ny kod till <strong>karin.holm@example.com</strong>. Den gäller i 30 minuter.</p><div class="f"><span>Kod</span><span class="in code foc">&nbsp;</span></div><span class="b wide">Fortsätt</span><p class="sm">Inget mejl? Titta i skräpposten, eller <span class="lk">skicka en ny kod</span>.</p><p class="sm">Fel adress? <span class="lk">Ändra den</span>.</p></div><p><span class="lk">Tillbaka</span></p></div></div><div class="cap">A very long address</div><div class="app"><div class="cen"><div class="logo">Kohaat</div><div class="card"><h2>Skriv koden från mejlet</h2><p class="">Vi har skickat en kod till <strong style="overflow-wrap:anywhere">bartholomeus.alexandersson.wollstonecraft@example.com</strong>. Den gäller i 30 minuter.</p><div class="f"><span>Kod</span><span class="in code foc">&nbsp;</span></div><span class="b wide">Fortsätt</span><p class="sm">Inget mejl? Titta i skräpposten, eller <span class="lk">skicka en ny kod</span>.</p><p class="sm">Fel adress? <span class="lk">Ändra den</span>.</p></div><p><span class="lk">Tillbaka</span></p></div></div>
+</div>
+</section>
+<section class="ux-panel" role="tabpanel" id="ux-panel-9" aria-labelledby="ux-tab-9" hidden>
+<div class="ux-intro">
+<h2 class="ux-name">Wrong code</h2>
+<p class="ux-cost">The code is emptied and the field has focus.</p>
+</div>
+<div class="ux-draw">
+<div class="app"><div class="cen"><div class="logo">Kohaat</div><div class="card"><h2>Skriv koden från mejlet</h2><p class="">Vi har skickat en kod till <strong>karin.holm@example.com</strong>. Den gäller i 30 minuter.</p><p class="err">Fel kod. Försök igen.</p><div class="f"><span>Kod</span><span class="in code foc">&nbsp;</span></div><span class="b wide">Fortsätt</span><p class="sm">Inget mejl? Titta i skräpposten, eller <span class="lk">skicka en ny kod</span>.</p><p class="sm">Fel adress? <span class="lk">Ändra den</span>.</p></div><p><span class="lk">Tillbaka</span></p></div></div><div class="cap">After five wrong codes, that code stops working</div><div class="app"><div class="cen"><div class="logo">Kohaat</div><div class="card"><h2>Skriv koden från mejlet</h2><p class="">Vi har skickat en kod till <strong>karin.holm@example.com</strong>. Den gäller i 30 minuter.</p><p class="err">För många fel. Skicka en ny kod.</p><div class="f"><span>Kod</span><span class="in code foc">&nbsp;</span></div><span class="b wide">Fortsätt</span><p class="sm">Inget mejl? Titta i skräpposten, eller <span class="lk">skicka en ny kod</span>.</p><p class="sm">Fel adress? <span class="lk">Ändra den</span>.</p></div><p><span class="lk">Tillbaka</span></p></div></div><div class="cap">After 30 minutes, or when a newer code has been sent</div><div class="app"><div class="cen"><div class="logo">Kohaat</div><div class="card"><h2>Skriv koden från mejlet</h2><p class="">Vi har skickat en kod till <strong>karin.holm@example.com</strong>. Den gäller i 30 minuter.</p><p class="err">Koden gäller inte längre. Skicka en ny kod.</p><div class="f"><span>Kod</span><span class="in code foc">&nbsp;</span></div><span class="b wide">Fortsätt</span><p class="sm">Inget mejl? Titta i skräpposten, eller <span class="lk">skicka en ny kod</span>.</p><p class="sm">Fel adress? <span class="lk">Ändra den</span>.</p></div><p><span class="lk">Tillbaka</span></p></div></div>
+</div>
+</section>
+<section class="ux-panel" role="tabpanel" id="ux-panel-10" aria-labelledby="ux-tab-10" hidden>
+<div class="ux-intro">
+<h2 class="ux-name">New code sent</h2>
+<p class="ux-cost">For one minute the link is a plain sentence, then it is a link again.</p>
+</div>
+<div class="ux-draw">
+<div class="app"><div class="cen"><div class="logo">Kohaat</div><div class="card"><h2>Skriv koden från mejlet</h2><p class="">Vi har skickat en kod till <strong>karin.holm@example.com</strong>. Den gäller i 30 minuter.</p><p class="ok">Vi har skickat en ny kod. Den gamla gäller inte längre.</p><div class="f"><span>Kod</span><span class="in code foc">&nbsp;</span></div><span class="b wide">Fortsätt</span><p class="sm">Inget mejl? Titta i skräpposten. Du kan skicka en ny kod om en minut.</p><p class="sm">Fel adress? <span class="lk">Ändra den</span>.</p></div><p><span class="lk">Tillbaka</span></p></div></div>
+</div>
+</section>
+<section class="ux-panel" role="tabpanel" id="ux-panel-11" aria-labelledby="ux-tab-11" hidden>
+<div class="ux-intro">
+<h2 class="ux-name">Account made</h2>
+<p class="ux-cost">The same line as the first time with Google. Gone after a reload, or when leaving the page.</p>
+</div>
+<div class="ux-draw">
+<div class="app"><div class="top"><b>Kohaat</b><span class="nav"><span class="on">Quiz</span></span><span class="who">Karin</span><span class="b q">Logga ut</span></div><div class="pg"><p class="ok">Välkommen, Karin! Nu har du ett konto.</p><div class="r"><h1 class="g" style="flex:1 0 auto">Mina quiz</h1><span class="b q">Importera</span><span class="b">Nytt quiz</span></div><p>Du har inga quiz än. Skapa det första!</p></div></div>
+</div>
+</section>
+<section class="ux-panel" role="tabpanel" id="ux-panel-12" aria-labelledby="ux-tab-12" hidden>
+<div class="ux-intro">
+<h2 class="ux-name">Had an account</h2>
+<p class="ux-cost">The address already had an account, made with Google or with email. Its name and quizzes are as before.</p>
+</div>
+<div class="ux-draw">
+<div class="app"><div class="top"><b>Kohaat</b><span class="nav"><span class="on">Quiz</span></span><span class="who">Karin</span><span class="b q">Logga ut</span></div><div class="pg"><p class="ok">Du hade redan ett konto, Karin. Nu är du inloggad, och lösenordet du valde gäller.</p><div class="r"><h1 class="g" style="flex:1 0 auto">Mina quiz</h1><span class="b q">Importera</span><span class="b">Nytt quiz</span></div><div class="card"><div><strong>Svenska djur</strong><div class="m">12 frågor</div></div></div></div></div>
+</div>
+</section>
+</div>
+<script>
+// Tabs: one panel on screen, the left and right arrow keys move between them, nothing persists.
+(function(){
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('.ux-tabs > .ux-tab'));
+  if (!tabs.length) return;
+  var row = tabs[0].parentNode, wrap = row.parentNode;
+  function selected(){ return tabs.findIndex(function(t){ return t.getAttribute('aria-selected') === 'true'; }); }
+  // A faded edge on whichever side has tabs out of view.
+  function fade(){
+    wrap.classList.toggle('ux-more-left', row.scrollLeft > 1);
+    wrap.classList.toggle('ux-more-right', row.scrollLeft + row.clientWidth < row.scrollWidth - 1);
+  }
+  // Scrolls the row alone: scrollIntoView would move the page too.
+  function reveal(tab){
+    var t = tab.getBoundingClientRect(), r = row.getBoundingClientRect();
+    if (t.left < r.left) row.scrollLeft -= r.left - t.left + 16;
+    else if (t.right > r.right) row.scrollLeft += t.right - r.right + 16;
+    fade();
+  }
+  function select(i){
+    tabs.forEach(function(t, n){
+      t.setAttribute('aria-selected', n === i ? 'true' : 'false');
+      t.tabIndex = n === i ? 0 : -1;
+      document.getElementById(t.getAttribute('aria-controls')).hidden = n !== i;
+    });
+    reveal(tabs[i]);
+  }
+  tabs.forEach(function(t, i){ t.addEventListener('click', function(){ select(i); }); });
+  document.addEventListener('keydown', function(e){
+    var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (!step || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    // A control a drawing carries (a field, a button, a slider) keeps its own arrows.
+    if (e.target.closest && e.target.closest('.ux-draw')) return;
+    e.preventDefault();
+    var focused = tabs.indexOf(document.activeElement) >= 0;
+    var i = (selected() + step + tabs.length) % tabs.length;
+    select(i);
+    if (focused) tabs[i].focus({preventScroll: true});
+  });
+  row.addEventListener('scroll', fade);
+  window.addEventListener('resize', fade);
+  window.addEventListener('load', function(){ reveal(tabs[selected()]); });
+  reveal(tabs[selected()]);
+})();
+</script></body></html>
