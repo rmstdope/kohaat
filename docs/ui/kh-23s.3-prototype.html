@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="sv"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prototype · People without a Google account sign up with email and password</title>
+<style>
+.app{font-family:system-ui,sans-serif;font-size:16px;line-height:1.4;background:#10243e;color:#fff;border-radius:8px;overflow:hidden;padding-bottom:24px;text-align:left}
+.app *{box-sizing:border-box}
+.app .top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:12px 16px;background:rgb(0 0 0/.25)}
+.app .top b{font-size:20px}.app .top .nav{flex:1;display:flex;gap:16px}.app .top .nav span{opacity:.75}.app .top .nav span.on{opacity:1;border-bottom:2px solid #ffb703}
+.app .top .who{opacity:.75;overflow-wrap:anywhere}
+.app .pg{width:min(704px,100% - 32px);margin:24px auto 0;display:flex;flex-direction:column;gap:16px}
+.app .cen{width:min(448px,100% - 32px);margin:0 auto;padding:40px 0 16px;text-align:center}
+.app .cen .card{text-align:left;margin:20px 0 16px}
+.app .logo{font-size:56px;font-weight:700;line-height:1.2}
+.app h1,.app h2{margin:0;color:#fff;font-weight:700}.app h1{font-size:32px;line-height:1.4}.app h2{font-size:24px;line-height:1.4}
+.app p{margin:0;font-size:16px}
+.app .r{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px}.app .g{flex:1;overflow-wrap:anywhere}.app .g.w{min-width:180px}
+.app .rows{display:flex;flex-direction:column;gap:8px}
+.app .card{background:rgb(255 255 255/.1);border-radius:12px;padding:16px 20px;display:flex;flex-direction:column;gap:12px}
+.app .m{opacity:.7}.app .sm{font-size:14.4px}
+.app .b{font:600 16px/1.4 system-ui,sans-serif;padding:9.6px 16px;border-radius:8px;border:1px solid transparent;background:#ffb703;color:#10243e;white-space:nowrap}
+.app .b.q{background:transparent;border-color:rgb(255 255 255/.25);color:#fff;font-weight:400}.app .b.q.d{color:#ff8a80}.app .b.red{background:#ff8a80;color:#3b0a05}.app .b.off{opacity:.5}
+.app .bad{font-size:12px;padding:1.6px 8px;border-radius:16px;border:1px solid rgb(255 255 255/.25);white-space:nowrap}
+.app .seg{display:flex}.app .seg span{padding:6px 14px;border:1px solid rgb(255 255 255/.25)}
+.app .seg span:first-child{border-radius:8px 0 0 8px}.app .seg span:last-child{border-radius:0 8px 8px 0;border-left:0}
+.app .seg span.on{background:#ffb703;border-color:#ffb703;color:#10243e;font-weight:700}
+.app .foc{outline:3px solid #ffb703;outline-offset:2px}
+.app .err,.app .ok{padding:8px 12px;border-radius:8px;background:rgb(0 0 0/.25)}.app .err{color:#ff8a80}.app .ok{color:#7dffa0}
+.app .lk{color:#ffb703;text-decoration:underline}
+.app .goo{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:44px;padding:10px 16px;border-radius:8px;border:1px solid #747775;background:#fff;color:#1f1f1f;font:500 16px/1.4 Roboto,system-ui,sans-serif}
+.app .goo svg{width:20px;height:20px;flex:none}.app .goo.off{opacity:.5}
+.cap{font:600 14px/1.4 system-ui,sans-serif;color:#3f3f46;margin:20px 0 6px}.cap:first-child{margin-top:0}
+.app .f{display:flex;flex-direction:column;gap:4px;font-size:14.4px}
+.app .in{display:flex;align-items:center;gap:8px;min-height:44px;padding:9.6px 12px;border-radius:8px;border:1px solid rgb(255 255 255/.25);background:rgb(0 0 0/.25);font-size:16px;overflow-wrap:anywhere}
+.app .in .v{flex:1;min-width:0}.app .in.code{justify-content:center;font-size:32px;letter-spacing:.3em;padding-left:.7em;font-variant-numeric:tabular-nums;min-height:64px}
+.app .wide{display:block;width:100%;text-align:center}
+.app .or{display:flex;align-items:center;gap:12px;opacity:.7}.app .or::before,.app .or::after{content:"";flex:1;border-top:1px solid rgb(255 255 255/.35)}
+.app .hint{opacity:.7;font-size:14.4px}
+.app .bad2{color:#ff8a80;font-size:14.4px}
+.mail{font-family:system-ui,sans-serif;font-size:16px;line-height:1.5;background:#fff;color:#1f1f1f;border:1px solid #d4d4d8;border-radius:8px;max-width:520px;overflow:hidden;text-align:left}
+.mail .hd{background:#f4f4f5;padding:12px 16px;font-size:14px;border-bottom:1px solid #e4e4e7}.mail .hd b{display:block;font-size:16px}
+.mail .bd{padding:16px}.mail p{margin:0 0 12px}.mail .cd{font-size:32px;font-weight:700;letter-spacing:.12em;margin:4px 0 12px}
+
+body{margin:0;background:#10243e;font-family:system-ui,sans-serif}
+.app{border-radius:0;min-height:60vh}
+.app input{font:inherit;font-size:16px;width:100%;min-height:44px;padding:9.6px 12px;border-radius:8px;border:1px solid rgb(255 255 255/.25);background:rgb(0 0 0/.25);color:#fff}
+.app .pwd{position:relative;display:block}.app .pwd input{padding-right:72px}.app .pwd button{position:absolute;right:4px;top:0;height:44px;padding:0 8px;font-size:14.4px}
+.app input.codein{font-size:32px;text-align:center;letter-spacing:.3em;min-height:64px;font-variant-numeric:tabular-nums}
+.app button{cursor:pointer}.app button:disabled{opacity:.5;cursor:default}
+.app .lk{background:none;border:0;padding:0;font:inherit;color:#ffb703;text-decoration:underline;cursor:pointer}
+.app .goo{cursor:pointer}
+.app :focus-visible{outline:3px solid #ffb703;outline-offset:2px}
+.app form{display:flex;flex-direction:column;gap:12px}
+.side{background:#f4f4f5;color:#18181b;padding:16px;font-size:14px;line-height:1.45}
+.side h2{font-size:15px;margin:0 0 6px}.side>div{max-width:900px;margin:0 auto 16px}
+.side label{display:block;margin:6px 0}.side .none{color:#52525b}
+.side button{font:inherit;padding:6px 10px;border:1px solid #a1a1aa;border-radius:6px;background:#fff;cursor:pointer}
+.side .mail{margin-top:8px}
+</style></head><body>
+<div class="app" id="app"></div>
+<aside class="side" aria-label="Outside the drawing">
+<div><h2>The person's mail (not part of the page)</h2><div id="mail"></div></div>
+<div><h2>Try the situations</h2>
+<p>eva.lind@example.com already has an account, made with Google. Any other address is new. The Google button logs in as Eva.</p>
+<label><input type="checkbox" id="slow"> Slow answers</label>
+<label><input type="checkbox" id="nosend"> The mail can't be sent</label>
+<label><input type="checkbox" id="many"> Several codes already sent this hour</label>
+<label><input type="checkbox" id="tries"> Too many login attempts</label>
+<label><input type="checkbox" id="broken"> No connection</label>
+<p><button type="button" id="expire">Let 30 minutes pass</button> <button type="button" id="minute">Let a minute pass</button> <button type="button" id="again">Start over</button></p></div>
+</aside>
+<script>
+(function(){
+var G='<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
+var EP='e\u2011post';
+var $=function(i){return document.getElementById(i)}, on=function(i){return $(i).checked};
+var esc=function(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
+var accounts,pending,mails,user,view,ctx,timer;
+function reset(){accounts={'eva.lind@example.com':{name:'Eva',pw:null,quiz:['Svenska djur','Huvudst\u00e4der']}};pending={};mails=[];user=null;ctx={email:'',name:'',pw:''};go('login')}
+function later(f){var b=document.querySelector('#app button[type=submit]');if(b){b.disabled=true;if(b.dataset.busy)b.textContent=b.dataset.busy}setTimeout(f,on('slow')?2500:150)}
+function msg(m){return '<div role="alert" id="msg">'+(m?'<p class="'+(m.ok?'ok':'err')+'">'+m.t+'</p>':'')+'</div>'}
+function frame(inner){return '<div class="cen"><div class="logo">Kohaat</div><div class="card">'+inner+'</div><p><button class="lk" type="button" data-a="back">Tillbaka</button></p></div>'}
+function pwd(v,ac){return '<span class="pwd"><input id="pw" type="password" autocomplete="'+ac+'" value="'+esc(v)+'"><button class="lk" type="button" data-a="show">Visa</button></span>'}
+var DATA='<p class="sm"><button class="lk" type="button" data-a="data">S\u00e5 anv\u00e4nds dina uppgifter</button></p>';
+var views={
+ login:function(){return [frame('<h2>Logga in eller skapa konto</h2><button class="goo" type="button" data-a="google" id="f">'+G+'Forts\u00e4tt med Google</button><button class="b q wide" type="button" data-a="email">Forts\u00e4tt med '+EP+'</button><p class="m sm">Har du inget konto f\u00e5r du ett n\u00e4r du forts\u00e4tter. Andra som skapar quiz ser ditt namn n\u00e4r du delar ett quiz.</p>'+DATA),'f']},
+ email:function(m){return [frame('<h2>Logga in med '+EP+'</h2>'+msg(m)+'<form novalidate data-f="login"><label class="f">E-post<input id="em" type="email" autocomplete="username" value="'+esc(ctx.email)+'"></label><label class="f">L\u00f6senord'+pwd(m?ctx.pw:'','current-password')+'</label><button class="b wide" type="submit" data-busy="Loggar in \u2026">Logga in</button></form><p class="sm">Inget konto \u00e4n? <button class="lk" type="button" data-a="signup">Skapa konto</button></p>'),m?'pw':'em']},
+ signup:function(m,er){er=er||{};var x=function(k){return er[k]?'<span class="bad2">'+er[k]+'</span>':''};return [frame('<h2>Skapa konto med '+EP+'</h2>'+msg(m)+'<form novalidate data-f="signup"><label class="f">Ditt namn<input id="nm" autocomplete="name" value="'+esc(ctx.name)+'"><span class="hint">S\u00e5 ser andra vem som har gjort ett quiz du delar.</span>'+x('nm')+'</label><label class="f">E-post<input id="em" type="email" autocomplete="username" value="'+esc(ctx.email)+'"><span class="hint">Du f\u00e5r en kod dit.</span>'+x('em')+'</label><label class="f">L\u00f6senord'+pwd(ctx.pw,'new-password')+'<span class="hint">Minst 8 tecken.</span>'+x('pw')+'</label><button class="b wide" id="go" type="submit" data-busy="Skickar koden \u2026">Skapa konto</button></form>'+DATA),er.nm?'nm':er.em?'em':er.pw?'pw':m?'go':ctx.edit?'em':'nm']},
+ code:function(m){var P=pending[ctx.email],wait=P&&P.usable&&Date.now()-P.at<60000;return [frame('<h2>Skriv koden fr\u00e5n mejlet</h2><p>'+(ctx.unconf?'Du beh\u00f6ver bekr\u00e4fta din adress innan du kan logga in. Vi har skickat en ny kod till ':'Vi har skickat en kod till ')+'<strong style="overflow-wrap:anywhere">'+esc(ctx.email)+'</strong>. Den g\u00e4ller i 30 minuter.</p>'+msg(m)+'<form novalidate data-f="code"><label class="f">Kod<input id="cd" class="codein" inputmode="numeric" autocomplete="one-time-code"></label><button class="b wide" type="submit">Forts\u00e4tt</button></form><p class="sm" id="help">'+help(wait&&ctx.resent)+'</p><p class="sm">Fel adress? <button class="lk" type="button" data-a="edit">\u00c4ndra den</button>.</p>'),'cd']},
+ quiz:function(m){var A=accounts[user];return ['<div class="top"><b>Kohaat</b><span class="nav"><span class="on">Quiz</span></span><span class="who">'+esc(A.name)+'</span><button class="b q" type="button" data-a="logout">Logga ut</button></div><div class="pg">'+msg(m)+'<div class="r"><h1 class="g" style="flex:1 0 auto">Mina quiz</h1><span class="b q">Importera</span><span class="b">Nytt quiz</span></div>'+(A.quiz.length?A.quiz.map(function(q){return '<div class="card"><strong>'+q+'</strong></div>'}).join(''):'<p>Du har inga quiz \u00e4n. Skapa det f\u00f6rsta!</p>')+'</div>',null]},
+ data:function(){var s=[['N\u00e4r du spelar','Du beh\u00f6ver inget konto. Namnet du spelar med f\u00f6rsvinner n\u00e4r spelet \u00e4r slut.'],['N\u00e4r du loggar in med Google','Kohaat f\u00e5r ditt namn och din e-postadress. Kohaat f\u00e5r aldrig ditt l\u00f6senord och ser inget annat i ditt Google-konto.'],['N\u00e4r du skapar konto med '+EP,'Kohaat sparar namnet du v\u00e4ljer och din e-postadress. L\u00f6senordet sparas s\u00e5 att ingen kan l\u00e4sa det. Blir du inte klar med att skapa kontot tas uppgifterna bort efter ett dygn.'],['Vad de anv\u00e4nds till','Uppgifterna anv\u00e4nds f\u00f6r att logga in dig, f\u00f6r att skicka koder till dig och f\u00f6r att visa vem som har gjort ett quiz. De l\u00e4mnas inte vidare, utom att tj\u00e4nsten som skickar v\u00e5ra mejl f\u00e5r din e-postadress. En kaka h\u00e5ller dig inloggad i h\u00f6gst 30 dagar.'],['Vem som ser dem','Andra som skapar quiz ser ditt f\u00f6rnamn, eller namnet du har valt, n\u00e4r du delar ett quiz. Administrat\u00f6ren ser hela ditt namn, din e-postadress och alla dina quiz.'],['Ta bort dem','Skriv till kontakt@example.com s\u00e5 tas ditt konto bort, med alla dina quiz.']];return ['<div class="pg"><p><button class="lk" type="button" data-a="home">\u2190 Till startsidan</button></p><h1>S\u00e5 anv\u00e4nds dina uppgifter</h1>'+s.map(function(p){return '<div class="card"><h2>'+p[0]+'</h2><p>'+p[1]+'</p></div>'}).join('')+'</div>',null]},
+ start:function(){return ['<div class="cen"><div class="logo">Kohaat</div><p>Familjens fr\u00e5gesport</p><p style="margin-top:24px"><button class="lk" type="button" data-a="tologin">Logga in f\u00f6r att skapa quiz</button></p></div>',null]}
+};
+function help(wait){return wait?'Inget mejl? Titta i skr\u00e4pposten. Du kan skicka en ny kod om en minut.':'Inget mejl? Titta i skr\u00e4pposten, eller <button class="lk" type="button" data-a="resend">skicka en ny kod</button>.'}
+function go(v,m,er){clearInterval(timer);view=v;var r=views[v](m,er);$('app').innerHTML=r[0];if(r[1]&&$(r[1]))$(r[1]).focus();showMail();
+ if(v==='code')timer=setInterval(tick,500)}
+function tick(){var P=pending[ctx.email],h=$('help');if(!h||!P)return;var w=ctx.resent&&P.usable&&Date.now()-P.at<60000;if(!w&&!h.querySelector('button'))h.innerHTML=help(false)}
+function showMail(){$('mail').innerHTML=mails.length?mails.slice(-1).map(function(x){var c=x.code.slice(0,3)+' '+x.code.slice(3);return '<div class="mail"><div class="hd">Kohaat \u2192 '+esc(x.to)+'<b>'+c+' \u00e4r din kod till Kohaat</b></div><div class="bd"><p>Skriv koden p\u00e5 Kohaat:</p><div class="cd">'+c+'</div><p>Koden g\u00e4ller i 30 minuter.</p><p>Har du inte f\u00f6rs\u00f6kt skapa ett konto p\u00e5 Kohaat? D\u00e5 beh\u00f6ver du inte g\u00f6ra n\u00e5got. Ge inte koden till n\u00e5gon.</p></div></div>'}).join(''):'<p class="none">No mail yet.</p>'}
+var E={off:'N\u00e5got gick fel. F\u00f6rs\u00f6k igen.',send:'Det gick inte att skicka mejlet. F\u00f6rs\u00f6k igen.',many:'Vi har redan skickat flera koder. V\u00e4nta en timme och f\u00f6rs\u00f6k igen.',tries:'F\u00f6r m\u00e5nga f\u00f6rs\u00f6k. V\u00e4nta n\u00e5gra minuter och f\u00f6rs\u00f6k igen.',wrong:'Fel e\u2011postadress eller l\u00f6senord. Brukar du logga in med Google? G\u00e5 tillbaka och v\u00e4lj det.'};
+function block(){return on('broken')?E.off:on('nosend')?E.send:on('many')?E.many:null}
+function send(to){var P=pending[to],c;do{c=String(100000+Math.floor(Math.random()*900000))}while(c===P.code);P.code=c;P.at=Date.now();P.bad=0;P.usable=true;mails.push({to:to,code:c})}
+var acts={
+ google:function(){delete pending['eva.lind@example.com'];user='eva.lind@example.com';go('quiz')},
+ email:function(){ctx.pw='';go('email')},
+ signup:function(){ctx.email=$('em').value.trim();ctx.pw='';ctx.edit=false;go('signup')},
+ data:function(){go('data')},home:function(){go('start')},tologin:function(){go('login')},
+ back:function(){if(view==='login')go('start');else if(view==='signup'){ctx.pw='';go('email')}else go('login')},
+ edit:function(){ctx.edit=true;go('signup')},
+ logout:function(){user=null;ctx={email:'',name:'',pw:''};go('start')},
+ show:function(b){var i=$('pw'),s=i.type==='password';i.type=s?'text':'password';b.textContent=s?'D\u00f6lj':'Visa'},
+ resend:function(){var e=block();if(e)return go('code',{t:e});if(!pending[ctx.email])return;send(ctx.email);ctx.resent=true;go('code',{ok:1,t:'Vi har skickat en ny kod. Den gamla g\u00e4ller inte l\u00e4ngre.'})}
+};
+var forms={
+ login:function(){ctx.email=$('em').value.trim().toLowerCase();ctx.pw=$('pw').value;later(function(){
+  if(on('broken'))return go('email',{t:E.off});if(on('tries'))return go('email',{t:E.tries});
+  var A=accounts[ctx.email],P=pending[ctx.email];
+  if(A&&A.pw&&A.pw===ctx.pw){user=ctx.email;return go('quiz')}
+  if(P&&P.pw===ctx.pw){if(P.usable&&Date.now()-P.at<60000){ctx.unconf=false;ctx.resent=false;return go('code')}var e=block();if(e)return go('email',{t:e});send(ctx.email);ctx.unconf=true;ctx.resent=false;return go('code')}
+  go('email',{t:E.wrong})})},
+ signup:function(){ctx.name=$('nm').value.trim();ctx.email=$('em').value.trim().toLowerCase();ctx.pw=$('pw').value;var er={},bad=false;
+  if(!ctx.name)er.nm='Skriv ditt namn.';else if(ctx.name.length>30)er.nm='Namnet f\u00e5r vara h\u00f6gst 30 tecken.';
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ctx.email))er.em='Skriv en giltig e\u2011postadress.';
+  if(ctx.pw.length<8)er.pw='L\u00f6senordet m\u00e5ste vara minst 8 tecken.';
+  for(var k in er)bad=true;if(bad)return go('signup',null,er);
+  later(function(){var e=block();if(e)return go('signup',{t:e});var P=pending[ctx.email]||(pending[ctx.email]={});P.name=ctx.name;P.pw=ctx.pw;ctx.unconf=false;ctx.resent=false;if(!(P.usable&&Date.now()-P.at<60000))send(ctx.email);go('code')})},
+ code:function(){var c=$('cd').value.replace(/\D/g,''),P=pending[ctx.email];later(function(){
+  if(on('broken'))return go('code',{t:E.off});
+  if(P.bad>=5)return go('code',{t:'F\u00f6r m\u00e5nga fel. Skicka en ny kod.'});
+  if(!P.usable)return go('code',{t:'Koden g\u00e4ller inte l\u00e4ngre. Skicka en ny kod.'});
+  if(c!==P.code){if(mails.some(function(x){return x.to===ctx.email&&x.code===c}))return go('code',{t:'Koden g\u00e4ller inte l\u00e4ngre. Skicka en ny kod.'});P.bad++;if(P.bad>=5){P.usable=false;return go('code',{t:'F\u00f6r m\u00e5nga fel. Skicka en ny kod.'})}return go('code',{t:'Fel kod. F\u00f6rs\u00f6k igen.'})}
+  var A=accounts[ctx.email],had=!!A;if(A)A.pw=P.pw;else A=accounts[ctx.email]={name:P.name,pw:P.pw,quiz:[]};delete pending[ctx.email];user=ctx.email;
+  go('quiz',{ok:1,t:had?'Du hade redan ett konto, '+esc(A.name)+'. Nu \u00e4r du inloggad, och l\u00f6senordet du valde g\u00e4ller.':'V\u00e4lkommen, '+esc(A.name)+'! Nu har du ett konto.'})})}
+};
+$('app').addEventListener('click',function(e){var b=e.target.closest('[data-a]');if(b)acts[b.dataset.a](b)});
+$('app').addEventListener('submit',function(e){e.preventDefault();forms[e.target.dataset.f]()});
+$('expire').onclick=function(){for(var k in pending)pending[k].usable=false};
+$('minute').onclick=function(){for(var k in pending)pending[k].at-=60000};
+$('again').onclick=reset;
+reset();
+})();
+</script></body></html>
