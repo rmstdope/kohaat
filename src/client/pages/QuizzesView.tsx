@@ -182,7 +182,7 @@ function QuizRow(props: QuizzesViewProps & { row: Row }) {
 
       {deleting === row.id && (
         <div className="row">
-          <span className="grow">{texts.quizzes.confirmDelete(row.title)}</span>
+          <span className="quiz-title">{texts.quizzes.confirmDelete(row.title)}</span>
           <button type="button" className="danger" onClick={() => props.onDelete(row)}>
             {texts.quizzes.confirmYes}
           </button>

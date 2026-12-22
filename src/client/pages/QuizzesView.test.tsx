@@ -125,3 +125,9 @@ test("a new account is welcomed above the heading", () => {
   inOrder(render([], { welcome: "Välkommen, Karin! Nu har du ett konto." }), ["Välkommen, Karin!", "Mina quiz"]);
   expect(render([])).not.toContain("Välkommen");
 });
+
+// "grow" has no width of its own, so a title that may break anywhere would squeeze the question beside its buttons.
+test("the delete question keeps a width of its own and wraps a long title", () => {
+  const html = render([mine(1, "Julquiz")], { deleting: 1 });
+  expect(rowOf(html, 1)).toContain('<span class="quiz-title">Ta bort quizet Julquiz?');
+});
