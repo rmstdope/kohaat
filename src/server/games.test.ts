@@ -434,6 +434,8 @@ test("an unknown PIN closes the connection with a dedicated code, and the lookup
   const stranger = connect<PlayerMessage>("000000", "player");
   expect((await stranger.closed).code).toBe(CLOSE_GAME_NOT_FOUND);
   expect((await api("GET", "/api/games/000000")).status).toBe(404);
+  // A shared screen too, for example after a deploy has ended its game.
+  expect((await connect<HostMessage>("000000", "host", { Cookie: cookie }).closed).code).toBe(CLOSE_GAME_NOT_FOUND);
 
   const pin = await createGame();
   const found = await fetch(new URL(`/api/games/${pin}`, app.url));

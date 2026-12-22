@@ -80,7 +80,7 @@ export async function startApp(options: AppOptions): Promise<App> {
           const user = api.currentUser(request);
           // A refused handshake gives the browser no reason, and it would try for ever.
           loggedOut = !user || games.hostGone(pin);
-          if (!loggedOut && !games.isHost(pin, user!.id)) return new Response("Forbidden", { status: 403 });
+          if (!loggedOut && games.exists(pin) && !games.isHost(pin, user!.id)) return new Response("Forbidden", { status: 403 });
         } else if (!api.allowPin(address, pin)) {
           return new Response("Too many requests", { status: 429 });
         }

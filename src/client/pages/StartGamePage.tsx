@@ -46,7 +46,9 @@ export function StartGamePage() {
       .catch((caught) => {
         if (!current) return;
         // `api` has already logged the client out, which leads to the login page.
-        if (errorCode(caught) !== "unauthorized") setQuiz({ name: "unavailable", message: errorCode(caught) === "not-found" ? texts.quizzes.gone : texts.unknownError });
+        const code = errorCode(caught);
+        if (code === "unauthorized") return;
+        setQuiz({ name: "unavailable", message: code === "not-found" ? texts.quizzes.gone : texts.unknownError });
       });
     return () => {
       current = false;
