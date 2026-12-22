@@ -23,6 +23,10 @@ export function codeMail(code: string): { subject: string; text: string; html: s
   };
 }
 
+/** Without TLS from the start it has to be turned on before anything is said; only this machine is spared. */
+export const needsTls = (target: URL) =>
+  target.protocol !== "smtps:" && !["localhost", "127.0.0.1", "[::1]"].includes(target.hostname);
+
 /** Sends through any mail service that speaks SMTP. `url` is smtps://user:password@host:465. */
 export function smtpMailer(url: string, from: string): Mailer {
   const target = new URL(url);
@@ -31,8 +35,7 @@ export function smtpMailer(url: string, from: string): Mailer {
     host: target.hostname,
     port: Number(target.port) || (target.protocol === "smtps:" ? 465 : 587),
     secure: target.protocol === "smtps:",
-    // Without TLS from the start, it has to be turned on before anything is said; only this machine is spared.
-    requireTLS: target.protocol !== "smtps:" && !["localhost", "127.0.0.1", "[::1]"].includes(target.hostname),
+    requireTLS: needsTls(target),
     auth: target.username
       ? { user: decodeURIComponent(target.username), pass: decodeURIComponent(target.password) }
       : undefined,

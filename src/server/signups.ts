@@ -62,6 +62,8 @@ export class Signups {
     // A code just sent still works; sending another is not allowed yet.
     if (row && this.justSent(row)) {
       await this.rename(row.id, name, password);
+      // Gone meanwhile: Google logged the address in, and the sign-up with it.
+      if (!this.byId(row.id)) throw new HttpError(502, "mail-failed");
     } else {
       const booking = this.book(email, place, row);
       // Somebody else's code went to the address just now; trying again shortly works.
@@ -123,6 +125,8 @@ export class Signups {
       this.replaceCode(row.id, code);
       sent = true;
     }
+    // Gone meanwhile, while the password was looked at.
+    if (!this.byId(row.id)) return undefined;
     return { token: this.attach(row.id, token), sent };
   }
 

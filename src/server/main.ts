@@ -7,7 +7,7 @@ const { ADMIN_EMAIL, CONTACT_EMAIL } = process.env;
 const google = googleFromEnv(process.env);
 if (!google) console.warn("GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are not both set: nobody can log in with Google.");
 const mailer = mailerFromEnv(process.env);
-if (!mailer) console.warn("SMTP_URL and MAIL_FROM are not both set: nobody can make an account with email.");
+if (!mailer) console.warn("No mail service is set up (SMTP_URL and MAIL_FROM): nobody can make an account with email.");
 if (!ADMIN_EMAIL) console.warn("ADMIN_EMAIL is not set: there is no admin.");
 if (!CONTACT_EMAIL) console.warn("CONTACT_EMAIL is not set: the page about personal data gives no contact address.");
 

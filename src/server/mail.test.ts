@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { codeMail, mailerFromEnv, smtpMailer } from "./mail";
+import { codeMail, mailerFromEnv, needsTls, smtpMailer } from "./mail";
 
 /** Just enough of an SMTP server to receive one mail and remember what was said. */
 function stubSmtp() {
@@ -66,6 +66,12 @@ test("a service that cannot be reached is a failure", async () => {
 
 test.each(["mail.example.com", "smtps://user:100%@mail.example.com"])("an unusable SMTP_URL %p runs without mail", (url) => {
   expect(mailerFromEnv({ SMTP_URL: url, MAIL_FROM: "kod@example.com" })).toBeUndefined();
+});
+
+test("TLS is required wherever the mail leaves this machine", () => {
+  expect(needsTls(new URL("smtp://mail.example.com:587"))).toBe(true);
+  expect(needsTls(new URL("smtps://mail.example.com:465"))).toBe(false); // TLS from the start
+  for (const local of ["smtp://localhost:25", "smtp://127.0.0.1:25", "smtp://[::1]:25"]) expect(needsTls(new URL(local))).toBe(false);
 });
 
 test("there is mail only when the environment sets it up; the log only outside production", async () => {
