@@ -180,7 +180,7 @@ export function HostPhase({ pin, view, send, connected }: HostPhaseProps) {
         <main className="host-main scene-podium">
           <p className="host-meta">{view.quizTitle}</p>
           <h1 className="host-question">{texts.host.podium}</h1>
-          <ol className="podium">
+          <ol className={isCrowded(view.standings) ? "podium crowded" : "podium"}>
             {view.standings.map((standing, index) => (
               // The winner is revealed last.
               <li key={standing.players[0]!.playerId} className={`place-${standing.rank}`} style={stagger(view.standings.length - 1 - index)}>
@@ -272,32 +272,23 @@ function QuestionImage({ question }: { question: QuestionView }) {
 }
 
 /**
- * The last character as a person counts them, so that a flag is not cut in two.
- * A browser without Intl.Segmenter gets the last code point; asked for here and
- * not when the module loads, since that would leave every page blank there.
- */
-function lastCharacter(text: string): string {
-  const characters = typeof Intl.Segmenter === "function" ? Array.from(new Intl.Segmenter().segment(text), (part) => part.segment) : Array.from(text);
-  return characters.at(-1) ?? "";
-}
-
-/**
- * Everyone on one line of the standings. A comma is held to the last character
- * of its name, so that even a name too wide for the line cannot leave it to
- * start the next one.
+ * Everyone on one line of the standings. Each name is one unbreakable piece with
+ * its comma, so lines break only between names and none starts with a comma.
  */
 function Names({ players }: { players: Standing["players"] }) {
-  return players.map(({ playerId, nickname }, index) => {
-    if (index === players.length - 1) return <Fragment key={playerId}>{nickname}</Fragment>;
-    const last = lastCharacter(nickname);
-    return (
-      <Fragment key={playerId}>
-        {nickname.slice(0, nickname.length - last.length)}
-        <span className="unbroken">{`${last},`}</span>{" "}
-      </Fragment>
-    );
-  });
+  return players.map(({ playerId, nickname }, index) => (
+    <Fragment key={playerId}>
+      {index > 0 && " "}
+      <span className="unbroken">{index === players.length - 1 ? nickname : `${nickname},`}</span>
+    </Fragment>
+  ));
 }
+
+/** Past this many letters of names, the winners no longer fit the screen in large letters. */
+const CROWDED_LETTERS = 90;
+
+const isCrowded = (standings: Standing[]) =>
+  standings.flatMap((standing) => standing.players).reduce((letters, { nickname }) => letters + nickname.length, 0) > CROWDED_LETTERS;
 
 const ON_FROM_REVEAL = {
   scoreboard: texts.host.showScoreboard,

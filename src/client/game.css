@@ -409,15 +409,22 @@ img.host-image {
   background: var(--surface);
 }
 
+/* Long lines of names widen the list before they grow taller. */
+.standings,
+.podium {
+  width: fit-content;
+  min-width: min(100%, 26em);
+  max-width: min(100%, 40em);
+}
+
 /* Everyone on a shared place is named: the line grows as tall as the names need. */
 .standings strong,
 .podium strong {
   flex: 1;
   min-width: 0;
-  overflow-wrap: anywhere;
 }
 
-/* The end of a name and the comma after it. */
+/* A name and the comma after it. */
 .unbroken {
   white-space: nowrap;
 }
@@ -451,6 +458,11 @@ img.host-image {
 
 .podium .place-2 {
   font-size: 1.2em;
+}
+
+/* So many letters that they have to be small to all be seen. */
+.podium.crowded li {
+  font-size: 1em;
 }
 
 /* People who ask their device for less motion get the end state of every animation at once. */
