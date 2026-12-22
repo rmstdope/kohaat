@@ -5,7 +5,7 @@ import type { SignupInput } from "../shared/signup";
 import { type Accounts, hashToken, newToken } from "./accounts";
 import { HttpError } from "./http";
 import type { Mailer } from "./mail";
-import { SendLimit } from "./sendLimit";
+import { type Booking, SendLimit } from "./sendLimit";
 
 const MINUTE_MS = 60 * 1000;
 export const CODE_LIFETIME_MS = 30 * MINUTE_MS;
@@ -63,25 +63,35 @@ export class Signups {
     if (row && this.justSent(row)) {
       await this.rename(row.id, name, password);
     } else {
-      const booking = this.limit.book(email, place, this.now());
+      const booking = this.book(email, place, row);
       // Somebody else's code went to the address just now; trying again shortly works.
       if (booking === "too-soon") throw new HttpError(502, "mail-failed");
-      if (booking === "too-many") throw new HttpError(429, "too-many-codes");
       const passwordHash = await Bun.password.hash(password);
-      const codeHash = await this.send(email, booking);
+      const code = newCode();
       if (row) {
-        this.replaceCode(row, codeHash);
+        await this.send(email, code, booking);
+        // Gone meanwhile: Google logged the address in, and the sign-up with it.
+        if (!this.byId(row.id)) throw new HttpError(502, "mail-failed");
+        this.replaceCode(row.id, code);
         this.db
           .query("UPDATE signups SET name = ?, password_hash = ?, created_at = ? WHERE id = ?")
           .run(name, passwordHash, this.now(), row.id);
       } else {
+        // Written before the mail goes, so that a Google login meanwhile can throw it away.
         const { id } = this.db
           .query(
             `INSERT INTO signups (email, name, password_hash, code_hash, sent_at, created_at)
              VALUES (?, ?, ?, ?, ?, ?) RETURNING id`,
           )
-          .get(email, name, passwordHash, codeHash, this.now(), this.now()) as { id: number };
-        row = this.db.query("SELECT * FROM signups WHERE id = ?").get(id) as SignupRow;
+          .get(email, name, passwordHash, hashToken(code), this.now(), this.now()) as { id: number };
+        try {
+          await this.send(email, code, booking);
+        } catch (error) {
+          this.db.query("DELETE FROM signups WHERE id = ?").run(id);
+          throw error;
+        }
+        row = this.byId(id);
+        if (!row) throw new HttpError(502, "mail-failed");
       }
     }
     // The address was changed: the sign-up for the earlier one is over.
@@ -104,10 +114,13 @@ export class Signups {
     if (!row) return undefined;
     let sent = false;
     if (!this.justSent(row)) {
-      const booking = this.limit.book(email, place, this.now());
+      const booking = this.book(email, place, row);
       if (booking === "too-soon") throw new HttpError(502, "mail-failed");
-      if (booking === "too-many") throw new HttpError(429, "too-many-codes");
-      this.replaceCode(row, await this.send(email, booking));
+      const code = newCode();
+      await this.send(email, code, booking);
+      // Gone meanwhile: Google logged the address in, and the password with it is thrown away.
+      if (!this.byId(row.id)) return undefined;
+      this.replaceCode(row.id, code);
       sent = true;
     }
     return { token: this.attach(row.id, token), sent };
@@ -120,10 +133,12 @@ export class Signups {
   async resend(token: string | undefined, place: string): Promise<{ sent: boolean; waitMs: number }> {
     const row = this.require(token);
     if (this.justSent(row)) return { sent: false, waitMs: MINUTE_MS - (this.now() - row.sent_at) };
-    const booking = this.limit.book(row.email, place, this.now());
+    const booking = this.book(row.email, place, row);
     if (booking === "too-soon") return { sent: false, waitMs: MINUTE_MS };
-    if (booking === "too-many") throw new HttpError(429, "too-many-codes");
-    this.replaceCode(row, await this.send(row.email, booking));
+    const code = newCode();
+    await this.send(row.email, code, booking);
+    this.require(token);
+    this.replaceCode(row.id, code);
     return { sent: true, waitMs: MINUTE_MS };
   }
 
@@ -157,6 +172,18 @@ export class Signups {
     return row ?? undefined;
   }
 
+  private byId(id: number): SignupRow | undefined {
+    return (this.db.query("SELECT * FROM signups WHERE id = ?").get(id) as SignupRow | null) ?? undefined;
+  }
+
+  /** A place for one more mail; `row` is the sign-up whose code it replaces, if any. */
+  private book(email: string, place: string, row: SignupRow | undefined): Booking | "too-soon" {
+    const locked = row !== undefined && row.wrong_tries >= WRONG_TRIES;
+    const booking = this.limit.book(email, place, this.now(), locked);
+    if (booking === "too-many") throw new HttpError(429, "too-many-codes");
+    return booking;
+  }
+
   private require(token: string | undefined): SignupRow {
     const row = token ? this.byToken(token) : undefined;
     if (!row) throw new HttpError(404, "signup-gone");
@@ -184,9 +211,8 @@ export class Signups {
     this.db.query("UPDATE signups SET name = ?, password_hash = ? WHERE id = ?").run(name, passwordHash, id);
   }
 
-  /** Sends a new code and returns its hash; a failure does not count against the limit. */
-  private async send(email: string, booking: { release(): void }): Promise<string> {
-    const code = newCode();
+  /** A mail that could not be sent does not count against the limit. */
+  private async send(email: string, code: string, booking: Booking): Promise<void> {
     try {
       if (!this.mailer) throw new Error("No mail service is set up");
       await this.mailer.sendCode(email, code);
@@ -195,14 +221,16 @@ export class Signups {
       console.error(error);
       throw new HttpError(502, "mail-failed");
     }
-    return hashToken(code);
   }
 
-  private replaceCode(row: SignupRow, codeHash: string): void {
+  private replaceCode(id: number, code: string): void {
+    // Read again: another code may have been sent while this one was on its way.
+    const row = this.byId(id)!;
+    const codeHash = hashToken(code);
     const older = [...(JSON.parse(row.old_code_hashes) as string[]), row.code_hash].filter((hash) => hash !== codeHash);
     this.db
       .query("UPDATE signups SET code_hash = ?, old_code_hashes = ?, wrong_tries = 0, sent_at = ? WHERE id = ?")
-      .run(codeHash, JSON.stringify(older.slice(-10)), this.now(), row.id);
+      .run(codeHash, JSON.stringify(older.slice(-10)), this.now(), id);
   }
 
   /**

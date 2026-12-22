@@ -85,7 +85,7 @@ A merge to `main` deploys to production, so the fleet's merges do too.
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | none | The Google app; without them nobody can log in |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | none | The Google app; without them nobody can log in with Google |
 | `SMTP_URL`, `MAIL_FROM` | none | The mail service (`smtps://user:password@host:465`) and the sender; without them email accounts are not offered |
 | `MAIL_FAKE` | none | Writes the codes to the log instead; ignored when `NODE_ENV` is `production` |
 | `ADMIN_EMAIL` | none | The address of the admin's account |

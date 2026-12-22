@@ -61,7 +61,11 @@ test("sends one mail over SMTP, from Kohaat to the one address", async () => {
 });
 
 test("a service that cannot be reached is a failure", async () => {
-  expect(smtpMailer("smtp://127.0.0.1:1", "kod@example.com").sendCode("a@example.com", "000000")).rejects.toThrow();
+  await expect(smtpMailer("smtp://127.0.0.1:1", "kod@example.com").sendCode("a@example.com", "000000")).rejects.toThrow();
+});
+
+test.each(["mail.example.com", "smtps://user:100%@mail.example.com"])("an unusable SMTP_URL %p runs without mail", (url) => {
+  expect(mailerFromEnv({ SMTP_URL: url, MAIL_FROM: "kod@example.com" })).toBeUndefined();
 });
 
 test("there is mail only when the environment sets it up; the log only outside production", async () => {

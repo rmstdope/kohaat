@@ -26,10 +26,13 @@ export function codeMail(code: string): { subject: string; text: string; html: s
 /** Sends through any mail service that speaks SMTP. `url` is smtps://user:password@host:465. */
 export function smtpMailer(url: string, from: string): Mailer {
   const target = new URL(url);
+  if (!["smtp:", "smtps:"].includes(target.protocol) || !target.hostname) throw new Error("Not an SMTP address");
   const transport = nodemailer.createTransport({
     host: target.hostname,
     port: Number(target.port) || (target.protocol === "smtps:" ? 465 : 587),
     secure: target.protocol === "smtps:",
+    // Without TLS from the start, it has to be turned on before anything is said; only this machine is spared.
+    requireTLS: target.protocol !== "smtps:" && !["localhost", "127.0.0.1", "[::1]"].includes(target.hostname),
     auth: target.username
       ? { user: decodeURIComponent(target.username), pass: decodeURIComponent(target.password) }
       : undefined,
@@ -54,5 +57,11 @@ export function mailerFromEnv(env: Record<string, string | undefined>): Mailer |
     return { sendCode: async (to, code) => console.log(`To ${to}: ${codeMail(code).subject}`) };
   }
   if (!SMTP_URL || !MAIL_FROM) return undefined;
-  return smtpMailer(SMTP_URL, MAIL_FROM);
+  try {
+    return smtpMailer(SMTP_URL, MAIL_FROM);
+  } catch {
+    // Neither the address nor the error is written out: they hold the password.
+    console.error("SMTP_URL cannot be read; it is smtps://user:password@host:465, the password percent-encoded.");
+    return undefined;
+  }
 }

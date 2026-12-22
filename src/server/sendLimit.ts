@@ -9,15 +9,24 @@ const PER_PLACE = 20;
 
 export type Refusal = "too-soon" | "too-many";
 
+export interface Booking {
+  release(): void;
+}
+
 export class SendLimit {
   private readonly sends = new Map<string, number[]>();
 
-  /** Books a send, or says why there may be none. `release` gives it back if it failed. */
-  book(email: string, place: string, now: number): { release(): void } | Refusal {
+  /**
+   * Books a send, or says why there may be none. `release` gives it back if it failed.
+   * A code that no longer works may be replaced without waiting out the minute.
+   */
+  book(email: string, place: string, now: number, replacesDead = false): Booking | Refusal {
+    // Before anything is looked up, so that no list still in use is dropped.
+    if (this.sends.size > 10_000) this.prune(now);
     const toAddress = this.recent(`to:${email}`, now);
     const fromPlace = this.recent(`from:${place}`, now);
     if (toAddress.length >= PER_ADDRESS || fromPlace.length >= PER_PLACE) return "too-many";
-    if (toAddress.some((time) => now - time < MINUTE_MS)) return "too-soon";
+    if (!replacesDead && toAddress.some((time) => now - time < MINUTE_MS)) return "too-soon";
     toAddress.push(now);
     fromPlace.push(now);
     return {
@@ -32,7 +41,6 @@ export class SendLimit {
 
   /** The sends of the last hour under this key; the list kept is the one returned. */
   private recent(key: string, now: number): number[] {
-    if (this.sends.size > 10_000) this.prune(now);
     const times = this.sends.get(key) ?? [];
     while (times.length > 0 && now - times[0]! >= HOUR_MS) times.shift();
     this.sends.set(key, times);

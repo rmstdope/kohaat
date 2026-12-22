@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { Browser, type Person, admin, loggedIn, maja, testGoogle } from "../dev/signIn";
 import type { AccountSummary, User } from "../shared/api";
 import type { Quiz, QuizSummary } from "../shared/quiz";
+import { SESSION_LIFETIME_MS } from "./accounts";
 import { type App, startApp } from "./app";
 
 const MINUTE = 60 * 1000;
@@ -14,6 +15,8 @@ let app: App;
 let clock: number;
 let mails: { to: string; code: string }[];
 let mailDown: boolean;
+/** Something that happens while the next mail is being sent. */
+let meanwhile: (() => Promise<unknown>) | undefined;
 
 const start = () =>
   startApp({
@@ -27,6 +30,9 @@ const start = () =>
       async sendCode(to, code) {
         if (mailDown) throw new Error("The mail service is down");
         mails.push({ to, code });
+        const happens = meanwhile;
+        meanwhile = undefined;
+        await happens?.();
       },
     },
   });
@@ -36,6 +42,7 @@ beforeEach(async () => {
   clock = 1_700_000_000_000;
   mails = [];
   mailDown = false;
+  meanwhile = undefined;
   app = await start();
 });
 
@@ -156,6 +163,26 @@ describe("the code", () => {
     expect((await type(who, lastCode())).status).toBe(200);
   });
 
+  test("a locked code is replaced at once, without waiting out the minute", async () => {
+    const who = browser();
+    await signUp(who);
+    for (let i = 0; i < 5; i++) await type(who, wrongCode());
+    expect(await (await post(who, "resend")).json()).toEqual({ sent: true, waitMs: MINUTE });
+    expect(mails).toHaveLength(2);
+    expect((await type(who, lastCode())).status).toBe(200);
+  });
+
+  test("locked codes are still held to five an hour", async () => {
+    const who = browser();
+    await signUp(who);
+    for (let sent = 1; sent < 5; sent++) {
+      for (let i = 0; i < 5; i++) await type(who, wrongCode());
+      expect((await post(who, "resend")).status).toBe(200);
+    }
+    for (let i = 0; i < 5; i++) await type(who, wrongCode());
+    expect(await errorOf(await post(who, "resend"))).toBe("too-many-codes");
+  });
+
   test("a new one replaces the older one; within a minute none is sent", async () => {
     const who = browser();
     await signUp(who);
@@ -224,6 +251,10 @@ describe("logging in", () => {
     const who = browser();
     expect(await (await logIn(who, "Karin.Holm@example.com")).json()).toEqual({ next: "quizzes" });
     expect(await me(who)).toMatchObject({ name: "Karin" });
+    clock += SESSION_LIFETIME_MS - 1;
+    expect(await me(who)).not.toBeNull();
+    clock += 1;
+    expect(await me(who)).toBeNull();
   });
 
   test("says the same for no account, a wrong password and a Google account", async () => {
@@ -266,6 +297,32 @@ describe("logging in", () => {
     for (let i = 0; i < 10; i++) expect(await errorOf(await logIn(browser("10.0.0.9"), karin.email, "fel-fel-fel"))).toBe("login-failed");
     expect(await errorOf(await logIn(browser("10.0.0.9")))).toBe("rate-limited");
     expect((await logIn(browser("10.0.0.2"))).status).toBe(200);
+  });
+});
+
+describe("a Google login while the code is on its way", () => {
+  /** The next mail waits here, and Google logs the address in meanwhile. */
+  const googleLogin = () => as({ email: karin.email, name: "Karin Holm" });
+
+  test("throws away a sign-up that is just being made", async () => {
+    meanwhile = googleLogin;
+    const who = browser();
+    expect(await errorOf(await signUp(who))).toBe("mail-failed");
+    expect(stored()).toBe(0);
+  });
+
+  test("leaves nothing to log in to, or to send a new code for", async () => {
+    const first = browser();
+    await signUp(first);
+    clock += MINUTE;
+    meanwhile = googleLogin;
+    expect(await errorOf(await logIn(browser()))).toBe("login-failed");
+    expect(stored()).toBe(0);
+
+    await signUp(first, { email: "en.till@example.com" });
+    clock += MINUTE;
+    meanwhile = () => as({ email: "en.till@example.com", name: "En Till" });
+    expect(await errorOf(await post(first, "resend"))).toBe("signup-gone");
   });
 });
 
