@@ -6,6 +6,7 @@ import { HomePage } from "./pages/HomePage";
 import { HostPage } from "./pages/HostPage";
 import { LoginPage } from "./pages/LoginPage";
 import { PlayPage } from "./pages/PlayPage";
+import { PrivacyPage } from "./pages/PrivacyPage";
 import { QuizEditorPage } from "./pages/QuizEditorPage";
 import { QuizzesPage } from "./pages/QuizzesPage";
 import { StartGamePage } from "./pages/StartGamePage";
@@ -17,6 +18,7 @@ export function App() {
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="/play/:pin" element={<PlayPage />} />
           <Route path="/host/:pin" element={<HostPage />} />
           <Route element={<CreatorLayout />}>

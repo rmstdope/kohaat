@@ -12,6 +12,7 @@ test("quizzes from before sharing existed become shared; later ones start privat
     const old = new Database(join(dataDir, "kohaat.sqlite"), { create: true });
     old.run(`CREATE TABLE quizzes (id INTEGER PRIMARY KEY, title TEXT NOT NULL) STRICT`);
     old.run(`INSERT INTO quizzes (title) VALUES ('Gammalt')`);
+    old.run(`CREATE TABLE users (id INTEGER PRIMARY KEY, username TEXT NOT NULL) STRICT`);
     old.run("PRAGMA user_version = 3");
     old.close();
 

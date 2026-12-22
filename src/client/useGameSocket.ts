@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CLOSE_GAME_NOT_FOUND } from "../shared/protocol";
+import { CLOSE_GAME_NOT_FOUND, CLOSE_LOGGED_OUT } from "../shared/protocol";
 
 export type Send = (command: unknown) => void;
 
@@ -9,6 +9,8 @@ interface Handlers<Message> {
   onMessage(message: Message, send: Send): void;
   /** The server says there is no such game; no further attempts are made. */
   onGameNotFound?(): void;
+  /** The server says the host's account is gone; no further attempts are made. */
+  onLoggedOut?(): void;
 }
 
 /**
@@ -62,6 +64,10 @@ export function useGameSocket<Message>(pin: string, role: "host" | "player", ena
         setConnected(false);
         if (event.code === CLOSE_GAME_NOT_FOUND) {
           handlersRef.current.onGameNotFound?.();
+          return;
+        }
+        if (event.code === CLOSE_LOGGED_OUT) {
+          handlersRef.current.onLoggedOut?.();
           return;
         }
         if (stoppedRef.current) return;

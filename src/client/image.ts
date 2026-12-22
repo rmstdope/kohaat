@@ -1,5 +1,5 @@
 import { MAX_IMAGE_SIDE_PX } from "../shared/quiz";
-import { api } from "./api";
+import { api, noticeStatus } from "./api";
 
 /**
  * Scales an image file down so its longest side fits the limit and encodes it
@@ -31,6 +31,7 @@ export async function scaleToJpeg(file: Blob): Promise<Blob> {
 export async function uploadImage(file: Blob): Promise<string> {
   const jpeg = await scaleToJpeg(file);
   const response = await fetch("/api/images", { method: "POST", headers: { "Content-Type": "image/jpeg" }, body: jpeg });
+  noticeStatus(response.status);
   if (!response.ok) throw new Error(`Upload failed with status ${response.status}`);
   return ((await response.json()) as { imageId: string }).imageId;
 }

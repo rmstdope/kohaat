@@ -109,6 +109,8 @@ export type HostMessage =
 /** WebSocket close codes used when a connection is refused outright. */
 export const CLOSE_GAME_NOT_FOUND = 4404;
 export const CLOSE_NOT_ALLOWED = 4403;
+/** The shared screen's account is gone: it has to log in again. */
+export const CLOSE_LOGGED_OUT = 4401;
 
 /** Response of POST /api/games. */
 export interface CreatedGame {

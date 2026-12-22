@@ -3,6 +3,7 @@ import type { ServerWebSocket } from "bun";
 import { Game, type Result } from "../game/game";
 import {
   CLOSE_GAME_NOT_FOUND,
+  CLOSE_LOGGED_OUT,
   DEFAULT_GAME_SETTINGS,
   type GameErrorCode,
   type GameSettings,
@@ -32,7 +33,8 @@ interface Session {
   /** Presentation only, so it lives here and not in the game rules. */
   theme: ThemeId;
   game: Game;
-  hostUserId: number;
+  /** Undefined once the host's account has been deleted. */
+  hostUserId: number | undefined;
   hosts: Set<GameSocket>;
   /** Connections that have not joined yet, or belong to no player any more. */
   spectators: Set<GameSocket>;
@@ -97,6 +99,17 @@ export class Games {
     return this.sessions.get(pin)?.hostUserId === userId;
   }
 
+  /**
+   * The account is gone. Its games go on for the players, but its shared screens
+   * are turned away at their next command. The id is forgotten at once, since
+   * the next account may be given the same one.
+   */
+  logOutHost(userId: number): void {
+    for (const session of this.sessions.values()) {
+      if (session.hostUserId === userId) session.hostUserId = undefined;
+    }
+  }
+
   stop(): void {
     clearInterval(this.sweeper);
     for (const session of this.sessions.values()) clearTimeout(session.timer);
@@ -133,7 +146,8 @@ export class Games {
       sendError(socket, "bad-message");
       return;
     }
-    if (socket.data.role === "host") this.hostCommand(session, socket, command as HostCommand);
+    if (socket.data.role === "host" && session.hostUserId === undefined) socket.close(CLOSE_LOGGED_OUT, "logged out");
+    else if (socket.data.role === "host") this.hostCommand(session, socket, command as HostCommand);
     else this.playerCommand(session, socket, command as PlayerCommand);
   }
 

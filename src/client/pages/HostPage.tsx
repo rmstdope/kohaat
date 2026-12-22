@@ -20,7 +20,7 @@ const sceneKey = (view: HostView) => `${view.phase}-${"question" in view ? view.
 
 export function HostPage() {
   const pin = useParams().pin ?? "";
-  const { user } = useAuth();
+  const { user, refresh } = useAuth();
   const [access, setAccess] = useState<Access>("checking");
   const [view, setView] = useState<HostView>();
   const [theme, setTheme] = useState<ThemeId>(DEFAULT_THEME);
@@ -39,6 +39,8 @@ export function HostPage() {
       else if (message.type === "closed") setAccess("not-found");
     },
     onGameNotFound: () => setAccess("not-found"),
+    // Finding nobody logged in leads to the login page.
+    onLoggedOut: () => void refresh(),
   });
 
   if (user === null) return <Navigate to="/login" replace />;

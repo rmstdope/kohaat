@@ -2,12 +2,14 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { CLOSE_GAME_NOT_FOUND, type HostMessage, type PlayerMessage, type ThemeMessage } from "../shared/protocol";
+import { CLOSE_GAME_NOT_FOUND, CLOSE_LOGGED_OUT, type HostMessage, type PlayerMessage, type ThemeMessage } from "../shared/protocol";
 import type { QuizInput } from "../shared/quiz";
 import type { HostView, PlayerView } from "../shared/views";
-import { type App, startApp } from "./app";
+import { admin, loggedIn, maja, testGoogle } from "../dev/signIn";
+import { type App, type AppOptions, startApp } from "./app";
 
-const admin = { username: "Henrik", password: "admin-password" };
+const start = (options: Partial<AppOptions> = {}) =>
+  startApp({ port: 0, dataDir, revision: "test", google: testGoogle, adminEmail: admin.email, ...options });
 const quiz: QuizInput = {
   title: "Djur",
   description: "",
@@ -24,10 +26,9 @@ let sockets: WebSocket[];
 
 beforeEach(async () => {
   dataDir = mkdtempSync(join(tmpdir(), "kohaat-"));
-  app = await startApp({ port: 0, dataDir, revision: "test", admin, introMs: 20 });
+  app = await start({ introMs: 20 });
   sockets = [];
-  const login = await api("POST", "/api/login", admin);
-  cookie = login.headers.get("Set-Cookie")!.split(";")[0]!;
+  cookie = (await loggedIn(app.url, admin)).cookie;
 });
 
 afterEach(async () => {
@@ -202,8 +203,8 @@ test("unknown settings are refused", async () => {
 /** Restarts the server with its own reading times and every random draw 0. */
 async function restartForSettings() {
   await app.stop();
-  app = await startApp({ port: 0, dataDir, revision: "test", admin, randomInt: () => 0 });
-  cookie = (await api("POST", "/api/login", admin)).headers.get("Set-Cookie")!.split(";")[0]!;
+  app = await start({ randomInt: () => 0 });
+  cookie = (await loggedIn(app.url, admin)).cookie;
 }
 
 async function startedGame(settings: Record<string, unknown>) {
@@ -236,8 +237,8 @@ test("shuffled questions without a limit are all played in a new order", async (
 test("a shuffled game has one answer order on the host, the phones and after a reconnect", async () => {
   // Every draw is 0, which swaps the two answers of each question.
   await app.stop();
-  app = await startApp({ port: 0, dataDir, revision: "test", admin, introMs: 20, randomInt: () => 0 });
-  cookie = (await api("POST", "/api/login", admin)).headers.get("Set-Cookie")!.split(";")[0]!;
+  app = await start({ introMs: 20, randomInt: () => 0 });
+  cookie = (await loggedIn(app.url, admin)).cookie;
 
   const { pin } = (await (await openGame({ shuffleAnswers: true })).json()) as { pin: string };
   const screen = host(pin);
@@ -371,6 +372,27 @@ test("join problems are reported and the connection stays usable", async () => {
   await bo.joined();
 });
 
+test("a deleted account's shared screen is logged out at its next action; the players stay", async () => {
+  const bossCookie = cookie;
+  cookie = (await loggedIn(app.url, maja)).cookie;
+  const pin = await createGame();
+  const screen = host(pin);
+  const anna = player(pin);
+  await anna.send({ type: "join", nickname: "Anna" });
+  await anna.joined();
+  const id = ((await (await api("GET", "/api/me")).json()) as { user: { id: number } }).user.id;
+
+  cookie = bossCookie;
+  expect((await api("DELETE", `/api/users/${id}`)).status).toBe(200);
+  await screen.send({ type: "start" });
+  expect((await screen.closed).code).toBe(CLOSE_LOGGED_OUT);
+  expect((await screen.view("lobby", (view) => view.players.length === 1)).phase).toBe("lobby");
+
+  // SQLite hands out the same id again; the new account does not get the old one's game.
+  cookie = (await loggedIn(app.url, maja)).cookie;
+  expect(await (await api("GET", `/api/games/${pin}`)).json()).toMatchObject({ isHost: false });
+});
+
 test("players cannot send host commands", async () => {
   const pin = await createGame();
   const screen = host(pin);
@@ -384,13 +406,7 @@ test("players cannot send host commands", async () => {
 
 test("only the account that opened the game can connect as host", async () => {
   const pin = await createGame();
-  await api("POST", "/api/users", { username: "Maja", password: "maja-password" });
-  const majaLogin = await fetch(new URL("/api/login", app.url), {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ username: "Maja", password: "maja-password" }),
-  });
-  const majaCookie = majaLogin.headers.get("Set-Cookie")!.split(";")[0]!;
+  const majaCookie = (await loggedIn(app.url, maja)).cookie;
 
   for (const headers of [{}, { Cookie: majaCookie }] as Record<string, string>[]) {
     const intruder = connect<HostMessage>(pin, "host", headers);

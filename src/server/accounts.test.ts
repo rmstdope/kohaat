@@ -1,21 +1,22 @@
+import { Database } from "bun:sqlite";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Browser, type Person, admin, loggedIn, maja, testGoogle } from "../dev/signIn";
 import { SESSION_LIFETIME_MS } from "./accounts";
-import { type App, startApp } from "./app";
+import { type App, type AppOptions, startApp } from "./app";
 
-const admin = { username: "Henrik", password: "admin-password" };
 let dataDir: string;
 let app: App;
 let clock: number;
 
-const start = (credentials = admin) =>
-  startApp({ port: 0, dataDir, revision: "test", admin: credentials, now: () => clock });
+const start = (options: Partial<AppOptions> = {}) =>
+  startApp({ port: 0, dataDir, revision: "test", google: testGoogle, adminEmail: admin.email, now: () => clock, ...options });
 
 beforeEach(async () => {
   dataDir = mkdtempSync(join(tmpdir(), "kohaat-"));
-  clock = 1_000_000;
+  clock = 1_700_000_000_000;
   app = await start();
 });
 
@@ -24,160 +25,221 @@ afterEach(async () => {
   rmSync(dataDir, { recursive: true, force: true });
 });
 
-/** A browser-like client that keeps the session cookie between requests. */
-function client(address = "10.0.0.1") {
-  let cookie = "";
-  return async (method: string, path: string, body?: unknown, extraHeaders: Record<string, string> = {}) => {
-    const response = await fetch(new URL(path, app.url), {
-      method,
-      headers: {
-        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
-        ...(cookie ? { Cookie: cookie } : {}),
-        "X-Forwarded-For": address,
-        ...extraHeaders,
-      },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-    const setCookie = response.headers.get("Set-Cookie");
-    if (setCookie) cookie = setCookie.split(";")[0]!;
-    return { status: response.status, body: (await response.json()) as any, setCookie };
-  };
+const browser = (address?: string) => new Browser(app.url, address);
+const as = (person: Person) => loggedIn(app.url, person);
+const me = async (who: Browser) => ((await (await who.fetch("/api/me")).json()) as any).user;
+const accounts = async (who: Browser) => ((await (await who.fetch("/api/users")).json()) as any).accounts;
+const quizzes = async (who: Browser) => ((await (await who.fetch("/api/quizzes")).json()) as any).quizzes;
+const location = (response: Response) => response.headers.get("Location");
+
+async function makeQuiz(who: Browser, title: string, shared = false): Promise<number> {
+  const created = await who.fetch("/api/quizzes", { method: "POST", body: { title, description: "", questions: [] } });
+  const { quiz } = (await created.json()) as any;
+  if (shared) await who.fetch(`/api/quizzes/${quiz.id}/shared`, { method: "PUT", body: { shared: true } });
+  return quiz.id;
 }
 
-async function loggedIn(credentials = admin, address?: string) {
-  const request = client(address);
-  const login = await request("POST", "/api/login", credentials);
-  expect(login.status).toBe(200);
-  return request;
-}
+describe("logging in with Google", () => {
+  test("the first time makes an account and says so; later times go straight in", async () => {
+    const first = browser();
+    expect(await me(first)).toBeNull();
+    expect(location(await first.logIn(maja))).toBe("/quizzes?welcome");
+    expect(await me(first)).toMatchObject({ name: "Maja", isAdmin: false });
 
-describe("login", () => {
-  test("the admin from the environment can log in, case-insensitively, and is remembered", async () => {
-    const request = client();
-    expect((await request("GET", "/api/me")).body).toEqual({ user: null });
-
-    const login = await request("POST", "/api/login", { username: "henrik", password: admin.password });
-    expect(login.status).toBe(200);
-    expect(login.body.user).toMatchObject({ username: "Henrik", isAdmin: true });
-    expect(login.setCookie).toContain("HttpOnly");
-    expect(login.setCookie).toContain("SameSite=Lax");
-    expect(login.setCookie).not.toContain("Secure");
-
-    expect((await request("GET", "/api/me")).body.user).toMatchObject({ username: "Henrik" });
+    const second = browser();
+    expect(location(await second.logIn(maja))).toBe("/quizzes");
+    expect((await me(second)).id).toBe((await me(first)).id);
   });
 
-  test("the cookie is marked Secure behind the HTTPS proxy", async () => {
-    const login = await client()("POST", "/api/login", admin, { "X-Forwarded-Proto": "https" });
-    expect(login.setCookie).toContain("Secure");
-  });
+  test("the session cookie is closed to scripts, lasts 30 days and is Secure behind the proxy", async () => {
+    const start = await browser().fetch("/api/auth/google", { headers: { "X-Forwarded-Proto": "https" } });
+    expect(start.status).toBe(302);
+    expect(new URL(location(start)!).searchParams.get("redirect_uri")).toBe(`https://${app.url.host}/api/auth/google/callback`);
+    expect(start.headers.get("Set-Cookie")).toMatch(/HttpOnly.*SameSite=Lax.*Secure/);
 
-  test("wrong password and unknown user get the same refusal", async () => {
-    const request = client();
-    const wrong = await request("POST", "/api/login", { username: "Henrik", password: "nope-nope" });
-    const unknown = await request("POST", "/api/login", { username: "Nobody", password: "nope-nope" });
-    expect(wrong).toMatchObject({ status: 401, body: { error: "invalid-credentials" } });
-    expect(unknown).toMatchObject({ status: 401, body: { error: "invalid-credentials" } });
-  });
+    const who = browser();
+    const done = await who.logIn(maja);
+    const session = done.headers.getSetCookie().find((cookie) => cookie.startsWith("kohaat_session="));
+    expect(session).toContain("HttpOnly");
+    expect(session).toContain("SameSite=Lax");
+    expect(session).toContain(`Max-Age=${SESSION_LIFETIME_MS / 1000}`);
+    expect(session).not.toContain("Secure");
 
-  test("logout ends the session on the server", async () => {
-    const request = await loggedIn();
-    const stolen = client();
-    // Replays the cookie value after logout.
-    const me = await request("GET", "/api/me");
-    expect(me.body.user).not.toBeNull();
-    await request("POST", "/api/logout");
-    expect((await request("GET", "/api/me")).body).toEqual({ user: null });
-    expect((await stolen("GET", "/api/users")).status).toBe(401);
-  });
-
-  test("sessions expire after their lifetime", async () => {
-    const request = await loggedIn();
     clock += SESSION_LIFETIME_MS - 1;
-    expect((await request("GET", "/api/me")).body.user).not.toBeNull();
+    expect(await me(who)).not.toBeNull();
     clock += 1;
-    expect((await request("GET", "/api/me")).body).toEqual({ user: null });
+    expect(await me(who)).toBeNull();
+  });
+
+  test("the name and address follow Google's", async () => {
+    await as({ ...maja, sub: "7" });
+    const renamed = await as({ sub: "7", email: "ny@example.com", name: "Mia Ek", given_name: "Mia" });
+    expect(await me(renamed)).toMatchObject({ name: "Mia" });
+    expect(await accounts(await as(admin))).toContainEqual(expect.objectContaining({ fullName: "Mia Ek", email: "ny@example.com" }));
+  });
+
+  test("the admin is the account with the address from the settings, whatever its case", async () => {
+    const who = await as({ ...admin, email: "Sam.Berg@Example.com" });
+    expect(await me(who)).toMatchObject({ isAdmin: true });
+  });
+
+  test("changing one's mind at Google says nothing and makes no account", async () => {
+    const who = browser();
+    await who.fetch("/api/auth/google");
+    const back = await who.fetch("/api/auth/google/callback?error=access_denied&state=x");
+    expect(location(back)).toBe("/login");
+    expect(await accounts(await as(admin))).toHaveLength(1);
+  });
+
+  test("a return that does not match what was started is refused", async () => {
+    const who = browser();
+    await who.fetch("/api/auth/google");
+    expect(location(await who.fetch("/api/auth/google/callback?code=abc&state=wrong"))).toBe("/login?error=google");
+    expect(location(await browser().fetch("/api/auth/google/callback?code=abc&state=x"))).toBe("/login?error=google");
+    expect(await me(who)).toBeNull();
+  });
+
+  test("an unreachable Google, or none set up, is said on the login page", async () => {
+    await app.stop();
+    app = await start({ google: { ...testGoogle, tokenUrl: "http://127.0.0.1:1/token" } });
+    expect(location(await browser().logIn(maja))).toBe("/login?error=google");
+    await app.stop();
+    app = await start({ google: undefined });
+    expect(location(await browser().fetch("/api/auth/google"))).toBe("/login?error=google");
   });
 
   test("repeated failures from one address are rate-limited; other addresses are not", async () => {
-    const attacker = client("10.0.0.66");
+    const attacker = browser("10.0.0.66");
     for (let i = 0; i < 10; i++) {
-      expect((await attacker("POST", "/api/login", { username: "Henrik", password: "guess" })).status).toBe(401);
+      expect(location(await attacker.fetch("/api/auth/google/callback?code=abc&state=x"))).toBe("/login?error=google");
     }
-    expect(await attacker("POST", "/api/login", admin)).toMatchObject({ status: 429, body: { error: "rate-limited" } });
-    await loggedIn(admin, "10.0.0.2");
+    expect(location(await attacker.fetch("/api/auth/google/callback?code=abc&state=x"))).toBe("/login?error=rate-limited");
+    expect(location(await attacker.logIn(maja))).toBe("/login?error=rate-limited");
+    expect(location(await browser("10.0.0.2").logIn(maja))).toBe("/quizzes?welcome");
     clock += 5 * 60 * 1000;
-    expect((await attacker("POST", "/api/login", admin)).status).toBe(200);
+    expect(location(await attacker.logIn(maja))).toBe("/quizzes");
+  });
+
+  test("logging out ends the session on the server", async () => {
+    const who = await as(maja);
+    const stolen = who.cookie;
+    await who.fetch("/api/logout", { method: "POST", body: {} });
+    expect(await me(who)).toBeNull();
+    expect((await browser().fetch("/api/quizzes", { headers: { Cookie: stolen } })).status).toBe(401);
   });
 
   test("requests from another site's page are refused", async () => {
-    const request = client();
-    const response = await request("POST", "/api/login", admin, { Origin: "https://evil.example" });
-    expect(response).toMatchObject({ status: 403, body: { error: "forbidden" } });
-    const sameSite = await request("POST", "/api/login", admin, { Origin: app.url.origin });
-    expect(sameSite.status).toBe(200);
+    const who = await as(maja);
+    const response = await who.fetch("/api/logout", { method: "POST", body: {}, headers: { Origin: "https://evil.example" } });
+    expect(response.status).toBe(403);
+  });
+});
+
+describe("the old username and password accounts", () => {
+  /** A database as the release before this one left it, with quizzes of two accounts. */
+  async function startOnOldData() {
+    await app.stop();
+    rmSync(dataDir, { recursive: true, force: true });
+    app = await start();
+    await app.stop();
+    const db = new Database(join(dataDir, "kohaat.sqlite"));
+    db.run("PRAGMA foreign_keys = ON");
+    db.run("INSERT INTO users (id, username, password_hash, is_admin) VALUES (1, 'Henrik', 'x', 1), (2, 'Olle', 'x', 0)");
+    db.run("INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ('t', 1, 9999999999999)");
+    db.run("INSERT INTO quizzes (owner_id, title, shared) VALUES (1, 'Delat', 1), (2, 'Privat', 0)");
+    db.close();
+    app = await start();
+  }
+
+  test("are removed, and their quizzes wait for the admin, shared ones without a name", async () => {
+    await startOnOldData();
+    const other = await as(maja);
+    expect(await quizzes(other)).toEqual([expect.objectContaining({ title: "Delat", ownerName: null, shared: true })]);
+
+    const boss = await as(admin);
+    expect(await quizzes(boss)).toEqual([
+      expect.objectContaining({ title: "Delat", ownerName: "Sam", shared: true, own: true }),
+      expect.objectContaining({ title: "Privat", ownerName: "Sam", shared: false, own: true }),
+    ]);
+    expect((await accounts(boss)).map((account: any) => account.fullName)).toEqual(["Sam Berg", "Maja Ek"]);
   });
 
-  test("a changed admin password in the environment takes effect at restart and ends old sessions", async () => {
-    const request = await loggedIn();
+  test("go to an admin who already has an account", async () => {
+    await as(admin);
     await app.stop();
-    app = await start({ username: "Henrik", password: "new-admin-password" });
-    expect((await request("GET", "/api/me")).body).toEqual({ user: null });
-    expect((await client()("POST", "/api/login", admin)).status).toBe(401);
-    await loggedIn({ username: "Henrik", password: "new-admin-password" });
+    const db = new Database(join(dataDir, "kohaat.sqlite"));
+    db.run("INSERT INTO quizzes (owner_id, title) VALUES (NULL, 'Gammalt')");
+    db.close();
+    app = await start();
+    expect(await quizzes(await as(admin))).toEqual([expect.objectContaining({ title: "Gammalt", own: true })]);
   });
 });
 
 describe("account administration", () => {
-  test("the admin creates an account that can log in but not administer", async () => {
-    const adminRequest = await loggedIn();
-    const created = await adminRequest("POST", "/api/users", { username: " Maja ", password: "maja-password" });
-    expect(created).toMatchObject({ status: 201, body: { user: { username: "Maja", isAdmin: false } } });
+  test("lists the admin first, then A–Ö, with each account's quizzes", async () => {
+    await as({ email: "o@example.com", name: "Örjan Ås" });
+    const eva = await as({ email: "eva@example.com", name: "Eva Lind", given_name: "Eva" });
+    await makeQuiz(eva, "Ett", true);
+    await makeQuiz(eva, "Två");
+    await as({ email: "a@example.com", name: "Åke Ek" });
+    const boss = await as(admin);
 
-    const list = await adminRequest("GET", "/api/users");
-    expect(list.body.users.map((user: any) => user.username)).toEqual(["Henrik", "Maja"]);
-    expect(JSON.stringify(list.body)).not.toContain("argon");
-
-    const maja = await loggedIn({ username: "Maja", password: "maja-password" });
-    expect(await maja("GET", "/api/users")).toMatchObject({ status: 403, body: { error: "forbidden" } });
-    expect((await maja("POST", "/api/users", { username: "X", password: "long-enough" })).status).toBe(403);
+    const list = await accounts(boss);
+    expect(list.map((account: any) => account.fullName)).toEqual(["Sam Berg", "Eva Lind", "Åke Ek", "Örjan Ås"]);
+    expect(list[1]).toEqual({
+      id: expect.any(Number),
+      name: "Eva",
+      fullName: "Eva Lind",
+      email: "eva@example.com",
+      isAdmin: false,
+      quizCount: 2,
+      sharedCount: 1,
+    });
+    expect(list[0]).toMatchObject({ isAdmin: true, quizCount: 0, sharedCount: 0 });
   });
 
-  test("account input is validated", async () => {
-    const request = await loggedIn();
-    const post = (username: unknown, password: unknown) => request("POST", "/api/users", { username, password });
-    expect((await post("Maja", "short")).body).toEqual({ error: "password-too-short" });
-    expect((await post("  ", "long-enough")).body).toEqual({ error: "username-invalid" });
-    expect((await post("x".repeat(31), "long-enough")).body).toEqual({ error: "username-invalid" });
-    expect((await post("HENRIK", "long-enough")).body).toEqual({ error: "username-taken" });
-    expect((await post(7, "long-enough")).body).toEqual({ error: "bad-request" });
+  test("deleting an account deletes its quizzes and sessions, and it can come back empty", async () => {
+    const who = await as(maja);
+    await makeQuiz(who, "Delat", true);
+    await makeQuiz(who, "Privat");
+    const boss = await as(admin);
+    const id = (await me(who)).id;
+
+    expect((await boss.fetch(`/api/users/${id}`, { method: "DELETE" })).status).toBe(200);
+    expect(await me(who)).toBeNull();
+    expect((await who.fetch("/api/quizzes")).status).toBe(401);
+    expect(await quizzes(boss)).toEqual([]);
+    expect((await boss.fetch(`/api/users/${id}`, { method: "DELETE" })).status).toBe(404);
+
+    const again = browser();
+    expect(location(await again.logIn(maja))).toBe("/quizzes?welcome");
+    expect((await accounts(boss))[1]).toMatchObject({ quizCount: 0 });
   });
 
-  test("resetting a password logs the user out and replaces the password", async () => {
-    const adminRequest = await loggedIn();
-    const { body } = await adminRequest("POST", "/api/users", { username: "Maja", password: "maja-password" });
-    const maja = await loggedIn({ username: "Maja", password: "maja-password" });
-
-    const reset = await adminRequest("PUT", `/api/users/${body.user.id}/password`, { password: "another-password" });
-    expect(reset.status).toBe(200);
-    expect((await maja("GET", "/api/me")).body).toEqual({ user: null });
-    expect((await client()("POST", "/api/login", { username: "Maja", password: "maja-password" })).status).toBe(401);
-    await loggedIn({ username: "Maja", password: "another-password" });
+  test("the admin cannot delete themselves", async () => {
+    const boss = await as(admin);
+    const response = await boss.fetch(`/api/users/${(await me(boss)).id}`, { method: "DELETE" });
+    expect(await response.json()).toEqual({ error: "cannot-delete-self" });
   });
 
-  test("deleting an account ends its sessions; the admin cannot delete themselves", async () => {
-    const adminRequest = await loggedIn();
-    const { body } = await adminRequest("POST", "/api/users", { username: "Maja", password: "maja-password" });
-    const maja = await loggedIn({ username: "Maja", password: "maja-password" });
-
-    expect((await adminRequest("DELETE", `/api/users/${body.user.id}`)).status).toBe(200);
-    expect((await maja("GET", "/api/me")).body).toEqual({ user: null });
-    expect((await adminRequest("DELETE", `/api/users/${body.user.id}`)).status).toBe(404);
-
-    const me = (await adminRequest("GET", "/api/me")).body.user;
-    expect((await adminRequest("DELETE", `/api/users/${me.id}`)).body).toEqual({ error: "cannot-delete-self" });
+  test("is for the admin only", async () => {
+    const who = await as(maja);
+    expect((await who.fetch("/api/users")).status).toBe(403);
+    expect((await who.fetch("/api/users/1", { method: "DELETE" })).status).toBe(403);
+    expect((await browser().fetch("/api/users")).status).toBe(401);
   });
 
-  test("without a session the admin API answers 401", async () => {
-    expect((await client()("GET", "/api/users")).status).toBe(401);
+  test("there is no way to make an account or set a password", async () => {
+    const boss = await as(admin);
+    expect((await boss.fetch("/api/users", { method: "POST", body: {} })).status).toBe(404);
+    expect((await boss.fetch("/api/login", { method: "POST", body: {} })).status).toBe(404);
   });
+});
+
+test("the contact address comes from the settings", async () => {
+  const contact = async () => (await (await browser().fetch("/api/contact")).json()) as unknown;
+  expect(await contact()).toEqual({ email: null });
+  await app.stop();
+  app = await start({ contactEmail: "kontakt@example.com" });
+  expect(await contact()).toEqual({ email: "kontakt@example.com" });
 });

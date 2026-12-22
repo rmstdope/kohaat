@@ -24,6 +24,8 @@ interface RowActions {
 export interface QuizzesViewProps extends RowActions {
   /** Undefined until the list has been read. */
   rows: Row[] | undefined;
+  /** Greets the account that was just made. */
+  welcome?: string;
   error?: string;
   notice?: string;
   line?: Line;
@@ -35,7 +37,7 @@ export interface QuizzesViewProps extends RowActions {
 }
 
 export function QuizzesView(props: QuizzesViewProps) {
-  const { rows, error, notice, onImport } = props;
+  const { rows, welcome, error, notice, onImport } = props;
   const fileInput = useRef<HTMLInputElement>(null);
 
   const chooseFile = (event: ChangeEvent<HTMLInputElement>) => {
@@ -57,6 +59,10 @@ export function QuizzesView(props: QuizzesViewProps) {
 
   return (
     <>
+      {/* Always here, so that what appears in it is read out. */}
+      <div className="row-status" role="status">
+        {welcome && <p className="notice">{welcome}</p>}
+      </div>
       <div className="row">
         <h1 className="page-title">{texts.quizzes.title}</h1>
         <button type="button" className="quiet" onClick={() => fileInput.current?.click()}>

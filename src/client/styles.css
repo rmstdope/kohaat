@@ -311,6 +311,54 @@ button.quiet.danger {
   outline-offset: 2px;
 }
 
+/* Logging in */
+
+/* Google's button, white with Google's own mark, as their rules for it say. */
+button.google-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 2.75rem;
+  border-color: #747775;
+  background: #fff;
+  color: #1f1f1f;
+  font-family: Roboto, system-ui, sans-serif;
+  font-weight: 500;
+}
+
+.google-button svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: none;
+}
+
+.login > p {
+  margin: 0;
+}
+
+.small-text {
+  font-size: 0.9rem;
+}
+
+/* The page about personal data */
+
+.privacy h2 {
+  font-size: 1.25rem;
+}
+
+.privacy section p {
+  margin: 0.25rem 0 0;
+}
+
+/* Accounts: the button moves beneath, and long names and addresses wrap. */
+.account {
+  flex: 1 1 12rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 /* The list of quizzes */
 
 .page-title {

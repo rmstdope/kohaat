@@ -2,16 +2,17 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { type Person, admin, loggedIn, testGoogle } from "../dev/signIn";
 import type { QuizInput } from "../shared/quiz";
 import { type App, startApp } from "./app";
 
-const admin = { username: "Henrik", password: "admin-password" };
 const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]);
 let dataDir: string;
 let app: App;
 let clock: number;
 
-const start = () => startApp({ port: 0, dataDir, revision: "test", admin, now: () => clock });
+const start = () =>
+  startApp({ port: 0, dataDir, revision: "test", google: testGoogle, adminEmail: admin.email, now: () => clock });
 
 beforeEach(async () => {
   dataDir = mkdtempSync(join(tmpdir(), "kohaat-"));
@@ -25,14 +26,8 @@ afterEach(async () => {
 });
 
 /** A logged-in client that keeps its session cookie. */
-async function login(credentials: { username: string; password: string }) {
-  const response = await fetch(new URL("/api/login", app.url), {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(credentials),
-  });
-  expect(response.status).toBe(200);
-  const cookie = response.headers.get("Set-Cookie")!.split(";")[0]!;
+async function login(person: Person) {
+  const { cookie } = await loggedIn(app.url, person);
 
   const send = async (method: string, path: string, body?: BodyInit, contentType?: string) => {
     const result = await fetch(new URL(path, app.url), {
@@ -51,12 +46,7 @@ async function login(credentials: { username: string; password: string }) {
 
 type Client = Awaited<ReturnType<typeof login>>;
 
-async function userClient(username: string) {
-  const adminClient = await login(admin);
-  const created = await adminClient.request("POST", "/api/users", { username, password: `${username}-password` });
-  expect(created.status).toBe(201);
-  return login({ username, password: `${username}-password` });
-}
+const userClient = (name: string) => login({ email: `${name.toLowerCase()}@example.com`, name, given_name: name });
 
 const sample = (overrides: Partial<QuizInput> = {}): QuizInput => ({
   title: "Djur",
@@ -101,15 +91,6 @@ describe("quizzes", () => {
     // Editing does not take the quiz from its owner.
     expect((await maja.request("GET", `/api/quizzes/${id}`)).body.quiz).toMatchObject({ title: "Rättat", ownerName: "Maja", canEdit: true });
     expect((await henrik.request("DELETE", `/api/quizzes/${id}`)).status).toBe(200);
-  });
-
-  test("a quiz survives its owner's account being deleted", async () => {
-    const maja = await userClient("Maja");
-    const henrik = await login(admin);
-    const id = (await maja.request("POST", "/api/quizzes", sample())).body.quiz.id;
-    const users = (await henrik.request("GET", "/api/users")).body.users;
-    await henrik.request("DELETE", `/api/users/${users.find((user: any) => user.username === "Maja").id}`);
-    expect((await henrik.request("GET", `/api/quizzes/${id}`)).body.quiz).toMatchObject({ ownerName: null, canEdit: true });
   });
 
   test("invalid quizzes are refused; a quiz without questions may be saved", async () => {
@@ -189,17 +170,6 @@ describe("private and shared quizzes", () => {
     const own = await create(henrik);
     expect((await share(henrik, own, true)).status).toBe(200);
     expect((await share(henrik, own, false)).status).toBe(200);
-  });
-
-  test("the admin decides both ways for a quiz whose creator has no account", async () => {
-    const maja = await userClient("Maja");
-    const henrik = await login(admin);
-    const id = await create(maja);
-    const users = (await henrik.request("GET", "/api/users")).body.users;
-    await henrik.request("DELETE", `/api/users/${users.find((user: any) => user.username === "Maja").id}`);
-
-    expect((await share(henrik, id, true)).status).toBe(200);
-    expect((await share(henrik, id, false)).status).toBe(200);
   });
 
   test("sharing needs a yes or a no", async () => {

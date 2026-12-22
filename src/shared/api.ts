@@ -2,12 +2,18 @@
 
 export interface User {
   id: number;
-  username: string;
+  /** What others see: the first name from Google, or the full name. */
+  name: string;
   isAdmin: boolean;
 }
 
-export const MIN_PASSWORD_LENGTH = 8;
-export const MAX_USERNAME_LENGTH = 30;
+/** One row of the admin's list of accounts. */
+export interface AccountSummary extends User {
+  fullName: string;
+  email: string;
+  quizCount: number;
+  sharedCount: number;
+}
 
 /** Machine-readable error codes; the client turns them into Swedish text. */
 export type ApiErrorCode =
@@ -16,10 +22,6 @@ export type ApiErrorCode =
   | "forbidden"
   | "not-found"
   | "rate-limited"
-  | "invalid-credentials"
-  | "username-invalid"
-  | "username-taken"
-  | "password-too-short"
   | "cannot-delete-self"
   | "quiz-invalid"
   | "image-invalid"
@@ -30,9 +32,4 @@ export type ApiErrorCode =
 
 export interface ApiErrorBody {
   error: ApiErrorCode;
-}
-
-export interface Credentials {
-  username: string;
-  password: string;
 }

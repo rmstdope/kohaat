@@ -1,68 +1,87 @@
-import { type FormEvent, useState } from "react";
-import { Link, Navigate } from "react-router";
-import { errorMessage } from "../api";
+import { useEffect, useState } from "react";
+import { Link, Navigate, useSearchParams } from "react-router";
 import { useAuth } from "../auth";
 import { texts } from "../texts";
 
+/** What the server said when it sent the person back without logging in. */
+export function loginError(code: string | null): string | undefined {
+  if (code === "google") return texts.login.failed;
+  if (code === "rate-limited") return texts.errors["rate-limited"];
+  return undefined;
+}
+
 export function LoginPage() {
-  const { user, login } = useAuth();
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
+  const { user } = useAuth();
+  const [params] = useSearchParams();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const code = params.get("error");
+
+  // Filled in after the first drawing, so that a screen reader reads it out.
+  useEffect(() => setError(loginError(code)), [code]);
+
+  // Coming back with the browser's back button shows the page as it was left.
+  useEffect(() => {
+    const back = () => setBusy(false);
+    window.addEventListener("pageshow", back);
+    return () => window.removeEventListener("pageshow", back);
+  }, []);
 
   if (user) return <Navigate to="/quizzes" replace />;
 
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    setBusy(true);
-    setError(undefined);
-    try {
-      await login({ username, password });
-    } catch (caught) {
-      setError(errorMessage(caught));
-      setBusy(false);
-    }
-  };
+  return (
+    <LoginView
+      busy={busy}
+      error={error}
+      onContinue={() => {
+        setBusy(true);
+        setError(undefined);
+        window.location.assign("/api/auth/google");
+      }}
+    />
+  );
+}
 
+interface LoginViewProps {
+  busy: boolean;
+  error?: string;
+  onContinue(): void;
+}
+
+export function LoginView({ busy, error, onContinue }: LoginViewProps) {
   return (
     <main className="centered">
       <h1 className="logo">Kohaat</h1>
-      <form className="card stack" onSubmit={(event) => void submit(event)}>
+      {/* More ways to log in go in this box, beneath the Google button. */}
+      <div className="card stack login">
         <h2>{texts.login.title}</h2>
-        <label>
-          {texts.login.username}
-          <input
-            value={username}
-            onChange={(event) => setUsername(event.target.value)}
-            autoComplete="username"
-            autoCapitalize="none"
-            autoFocus
-            required
-          />
-        </label>
-        <label>
-          {texts.login.password}
-          <input
-            type="password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            autoComplete="current-password"
-            required
-          />
-        </label>
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
-        <button type="submit" disabled={busy}>
-          {texts.login.submit}
+        <div className="row-status" role="alert">
+          {error && <p className="error">{error}</p>}
+        </div>
+        <button type="button" className="google-button" disabled={busy} autoFocus onClick={onContinue}>
+          <GoogleMark />
+          {busy ? texts.login.opening : texts.login.google}
         </button>
-      </form>
+        <p className="muted small-text">{texts.login.explanation}</p>
+        <p className="small-text">
+          <Link to="/privacy">{texts.privacy.title}</Link>
+        </p>
+      </div>
       <p>
         <Link to="/">{texts.login.back}</Link>
       </p>
     </main>
+  );
+}
+
+/** Google's own mark, in Google's own colours, as their sign-in buttons must show it. */
+function GoogleMark() {
+  return (
+    <svg viewBox="0 0 48 48" aria-hidden="true">
+      <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+      <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+      <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+      <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+    </svg>
   );
 }

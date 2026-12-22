@@ -1,11 +1,11 @@
 import type { Database } from "bun:sqlite";
 import { join, normalize } from "node:path";
-import type { Credentials } from "../shared/api";
 import type { Status } from "../shared/status";
 import { Accounts } from "./accounts";
 import { MAX_IMPORT_BYTES, createApi } from "./api";
 import { openDatabase, recordStart } from "./db";
 import { PIN_LENGTH } from "../shared/protocol";
+import type { GoogleConfig } from "./google";
 import { Games, type SocketData } from "./games";
 import { clientAddress, isCrossSite } from "./http";
 import { Quizzes } from "./quizzes";
@@ -17,8 +17,12 @@ export interface AppOptions {
   revision: string;
   /** Directory with the built client, or undefined when Vite serves it in dev. */
   staticDir?: string;
-  /** The admin account, created or updated at startup. */
-  admin?: Credentials;
+  /** Logging in with Google; nobody can log in without it. */
+  google?: GoogleConfig;
+  /** The Google account with this address is the admin. */
+  adminEmail?: string;
+  /** Shown on the page about personal data. */
+  contactEmail?: string;
   /** Clock in milliseconds; replaceable in tests. */
   now?: () => number;
   /** Overrides how long a question is shown before its answers; for tests. */
@@ -37,13 +41,12 @@ const noStore = { "Cache-Control": "no-store" };
 export async function startApp(options: AppOptions): Promise<App> {
   const db = openDatabase(options.dataDir);
   const status: Status = { revision: options.revision, starts: recordStart(db) };
-  const accounts = new Accounts(db);
-  if (options.admin) await accounts.ensureAdmin(options.admin.username, options.admin.password);
+  const accounts = new Accounts(db, options.adminEmail);
   const now = options.now ?? Date.now;
   const quizzes = new Quizzes(db, options.dataDir);
   quizzes.collectImages(now());
   const games = new Games({ now, introMs: options.introMs, randomInt: options.randomInt });
-  const api = createApi({ accounts, quizzes, games, status, now });
+  const api = createApi({ accounts, quizzes, games, status, now, google: options.google, contactEmail: options.contactEmail });
   const pinPattern = new RegExp(`^\\d{${PIN_LENGTH}}$`);
 
   const server = Bun.serve<SocketData>({
