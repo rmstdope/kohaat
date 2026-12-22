@@ -7,6 +7,18 @@ export class ApiError extends Error {
   }
 }
 
+let unauthorized = () => {};
+
+/** Called when the server no longer knows who is logged in. */
+export function onUnauthorized(listener: () => void): void {
+  unauthorized = listener;
+}
+
+/** For requests made without `api`. */
+export function noticeStatus(status: number): void {
+  if (status === 401) unauthorized();
+}
+
 /** Calls the JSON API; failures become an ApiError whose message is ready to show. */
 export async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
   let response: Response;
@@ -19,6 +31,7 @@ export async function api<T>(method: string, path: string, body?: unknown): Prom
   } catch {
     throw new ApiError(undefined);
   }
+  noticeStatus(response.status);
   if (response.ok) return (await response.json()) as T;
   const error = (await response.json().catch(() => undefined)) as ApiErrorBody | undefined;
   throw new ApiError(error?.error);

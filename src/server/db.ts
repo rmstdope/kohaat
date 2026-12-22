@@ -41,6 +41,15 @@ const migrations: string[][] = [
     `ALTER TABLE quizzes ADD COLUMN shared INTEGER NOT NULL DEFAULT 0`,
     `UPDATE quizzes SET shared = 1`,
   ],
+  [
+    // Accounts come from Google. The username and password columns stay, so the
+    // previous release can still read the table; a Google account leaves the password empty.
+    `ALTER TABLE users ADD COLUMN google_sub TEXT`,
+    `ALTER TABLE users ADD COLUMN email TEXT NOT NULL DEFAULT ''`,
+    `ALTER TABLE users ADD COLUMN full_name TEXT NOT NULL DEFAULT ''`,
+    `ALTER TABLE users ADD COLUMN first_name TEXT NOT NULL DEFAULT ''`,
+    `CREATE UNIQUE INDEX users_google_sub ON users (google_sub)`,
+  ],
 ];
 
 export function openDatabase(dataDir: string): Database {

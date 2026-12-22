@@ -7,8 +7,11 @@ answers on their phone. Runs at <https://kohaat.rmstdope.eu>.
 
 - **Players** open the site, enter the six-digit game code (or scan the QR
   code on the shared screen) and pick a name. No account is needed.
-- **Creators** log in to write quizzes and start games. The admin account
-  comes from the server's environment and creates all other accounts.
+- **Creators** log in with Google to write quizzes and start games. The first
+  login makes the account. Others see the creator's first name.
+- The **admin** is the Google account whose address is in `ADMIN_EMAIL`. It can
+  delete accounts, together with all their quizzes.
+- `/privacy` says how personal data is used.
 - A quiz is private, seen only by its creator and the admin, until its creator
   shares it with every creator. Only the creator and the admin can change it.
 - A game lives in the server's memory. Quizzes, accounts and images are stored
@@ -20,11 +23,13 @@ Requires [Bun](https://bun.sh) 1.4.
 
 ```sh
 bun install
-cp .env.example .env   # local admin account
-bun run dev            # server on :8080, client with hot reload on :5173
+cp .env.example .env   # local settings
+bun run dev            # server :8080, client with hot reload :5173, stand-in for Google :8790
 ```
 
-Open <http://localhost:5173>.
+Open <http://localhost:5173>. Logging in goes to a stand-in for Google where you
+type any address and name; `admin@example.com` is the admin with the example
+settings. `bun run start` does not start it: run `bun run dev:google` beside it.
 
 | Command | Purpose |
 |---|---|
@@ -78,7 +83,10 @@ A merge to `main` deploys to production, so the fleet's merges do too.
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `ADMIN_USERNAME`, `ADMIN_PASSWORD` | none | The admin account, created or reset at every start |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | none | The Google app; without them nobody can log in |
+| `ADMIN_EMAIL` | none | The address of the admin's Google account |
+| `CONTACT_EMAIL` | none | Contact address on `/privacy` |
+| `GOOGLE_FAKE_URL` | none | A local stand-in for Google; ignored when `NODE_ENV` is `production` |
 | `DATA_DIR` | `./data` | SQLite database and uploaded images |
 | `PORT` | `8080` | Listening port |
 | `STATIC_DIR` | unset | Built client to serve; unset in development |
@@ -90,6 +98,11 @@ Every push to `main` runs the tests, publishes an image to GHCR and uploads a
 `deployment-manifest` artifact, which `rmstdope-infra` on the VPS picks up.
 The deploy bundle in `deploy/runtime` is frozen at registration: changing it
 means registering the app again.
+
+In production the settings live in the server's environment file. The Google
+app is an OAuth client of type "Web application" with the redirect URI
+`https://kohaat.rmstdope.eu/api/auth/google/callback` and the privacy policy
+`https://kohaat.rmstdope.eu/privacy`.
 
 Database migrations in `src/server/db.ts` must stay backward-compatible,
 because a rollback restores the previous image against the migrated database.

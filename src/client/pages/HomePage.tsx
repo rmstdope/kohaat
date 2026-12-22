@@ -59,6 +59,9 @@ export function HomePage() {
       </form>
       <p>{user ? <Link to="/quizzes">{texts.home.toQuizzes}</Link> : <Link to="/login">{texts.home.login}</Link>}</p>
       {status && <p className="muted small-print">{texts.home.version(status.revision.slice(0, 7))}</p>}
+      <p className="small-print">
+        <Link to="/privacy">{texts.privacy.title}</Link>
+      </p>
     </main>
   );
 }

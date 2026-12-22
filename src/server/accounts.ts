@@ -1,51 +1,60 @@
 import type { Database } from "bun:sqlite";
-import { MAX_USERNAME_LENGTH, MIN_PASSWORD_LENGTH, type User } from "../shared/api";
+import type { AccountSummary, User } from "../shared/api";
+import type { GoogleProfile } from "./google";
 import { HttpError } from "./http";
 
 export const SESSION_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000;
 
 interface UserRow {
   id: number;
-  username: string;
-  password_hash: string;
-  is_admin: number;
+  email: string;
+  full_name: string;
+  first_name: string;
 }
 
-const toUser = (row: UserRow): User => ({ id: row.id, username: row.username, isAdmin: row.is_admin === 1 });
+interface SummaryRow extends UserRow {
+  quiz_count: number;
+  shared_count: number;
+}
 
 /** Only a hash of the session token is stored, so a leaked database opens no sessions. */
 const hashToken = (token: string) => new Bun.CryptoHasher("sha256").update(token).digest("hex");
 
-/** Verified against when the username is unknown, so both cases take the same time. */
-const dummyHash = Bun.password.hashSync("no such user");
+const byName = new Intl.Collator("sv");
 
-/** User accounts and login sessions. */
+/** Accounts, which come from Google, and login sessions. */
 export class Accounts {
-  constructor(private readonly db: Database) {}
+  private readonly adminEmail: string;
 
-  /**
-   * Makes the account from the environment the one and only admin, creating
-   * it or resetting its password as needed. This is also the recovery path
-   * for a forgotten admin password.
-   */
-  async ensureAdmin(username: string, password: string): Promise<void> {
-    const name = username.trim();
-    const existing = this.findByUsername(name);
-    if (!existing) {
-      this.db
-        .query("INSERT INTO users (username, password_hash, is_admin) VALUES (?, ?, 1)")
-        .run(name, await Bun.password.hash(password));
-    } else if (!(await Bun.password.verify(password, existing.password_hash))) {
-      this.db.query("UPDATE users SET password_hash = ? WHERE id = ?").run(await Bun.password.hash(password), existing.id);
-      this.db.query("DELETE FROM sessions WHERE user_id = ?").run(existing.id);
-    }
-    this.db.query("UPDATE users SET is_admin = (username = ? COLLATE NOCASE)").run(name);
+  /** The account with `adminEmail` is the admin; it is read from the settings, never stored. */
+  constructor(
+    private readonly db: Database,
+    adminEmail = "",
+  ) {
+    this.adminEmail = adminEmail.trim().toLowerCase();
+    // Usernames and passwords are no more. Their quizzes lose their owner and go to the admin.
+    this.db.query("DELETE FROM users WHERE google_sub IS NULL").run();
+    this.adoptQuizzes();
   }
 
-  async verify(username: string, password: string): Promise<User | undefined> {
-    const row = this.findByUsername(username.trim());
-    const valid = await Bun.password.verify(password, row?.password_hash ?? dummyHash);
-    return row && valid ? toUser(row) : undefined;
+  /** Logs in who Google says it is, making the account the first time. */
+  signIn({ sub, email, fullName, firstName }: GoogleProfile): { user: User; created: boolean } {
+    const existing = this.db.query("SELECT id FROM users WHERE google_sub = ?").get(sub) as { id: number } | null;
+    const row = existing
+      ? (this.db
+          .query("UPDATE users SET email = ?, full_name = ?, first_name = ? WHERE id = ? RETURNING *")
+          .get(email, fullName, firstName, existing.id) as UserRow)
+      : (this.db
+          .query(
+            `INSERT INTO users (username, password_hash, google_sub, email, full_name, first_name)
+             VALUES (?, '', ?, ?, ?, ?) RETURNING *`,
+          )
+          .get(`google:${sub}`, sub, email, fullName, firstName) as UserRow);
+    const user = this.toUser(row);
+    // The admin's address may have moved here from another Google account.
+    if (user.isAdmin) this.db.query("UPDATE users SET email = '' WHERE lower(email) = ? AND id <> ?").run(this.adminEmail, user.id);
+    this.adoptQuizzes();
+    return { user, created: !existing };
   }
 
   /** Returns the secret token to put in the session cookie. */
@@ -65,48 +74,53 @@ export class Accounts {
          WHERE sessions.token_hash = ? AND sessions.expires_at > ?`,
       )
       .get(hashToken(token), now) as UserRow | null;
-    return row ? toUser(row) : undefined;
+    return row ? this.toUser(row) : undefined;
   }
 
   endSession(token: string): void {
     this.db.query("DELETE FROM sessions WHERE token_hash = ?").run(hashToken(token));
   }
 
-  list(): User[] {
-    return (this.db.query("SELECT * FROM users ORDER BY username COLLATE NOCASE").all() as UserRow[]).map(toUser);
+  /** Every account: the admin first, then in A–Ö order. */
+  list(): AccountSummary[] {
+    const rows = this.db
+      .query(
+        `SELECT users.*, COUNT(quizzes.id) AS quiz_count, COALESCE(SUM(quizzes.shared), 0) AS shared_count
+         FROM users LEFT JOIN quizzes ON quizzes.owner_id = users.id GROUP BY users.id`,
+      )
+      .all() as SummaryRow[];
+    return rows
+      .map((row) => ({
+        ...this.toUser(row),
+        fullName: row.full_name,
+        email: row.email,
+        quizCount: row.quiz_count,
+        sharedCount: row.shared_count,
+      }))
+      .sort((a, b) => Number(b.isAdmin) - Number(a.isAdmin) || byName.compare(a.fullName, b.fullName));
   }
 
-  async create(username: string, password: string): Promise<User> {
-    const name = username.trim();
-    if (name.length === 0 || name.length > MAX_USERNAME_LENGTH) throw new HttpError(400, "username-invalid");
-    requirePassword(password);
-    if (this.findByUsername(name)) throw new HttpError(409, "username-taken");
-    const row = this.db
-      .query("INSERT INTO users (username, password_hash, is_admin) VALUES (?, ?, 0) RETURNING *")
-      .get(name, await Bun.password.hash(password)) as UserRow;
-    return toUser(row);
-  }
-
-  /** Also logs the user out everywhere. */
-  async setPassword(userId: number, password: string): Promise<void> {
-    requirePassword(password);
-    const { changes } = this.db
-      .query("UPDATE users SET password_hash = ? WHERE id = ?")
-      .run(await Bun.password.hash(password), userId);
-    if (changes === 0) throw new HttpError(404, "not-found");
-    this.db.query("DELETE FROM sessions WHERE user_id = ?").run(userId);
-  }
-
+  /** Deletes the account with all its quizzes, and so logs it out everywhere. */
   delete(userId: number): void {
-    const { changes } = this.db.query("DELETE FROM users WHERE id = ?").run(userId);
-    if (changes === 0) throw new HttpError(404, "not-found");
+    this.db.transaction(() => {
+      this.db.query("DELETE FROM quizzes WHERE owner_id = ?").run(userId);
+      const { changes } = this.db.query("DELETE FROM users WHERE id = ?").run(userId);
+      if (changes === 0) throw new HttpError(404, "not-found");
+    })();
   }
 
-  private findByUsername(username: string): UserRow | undefined {
-    return (this.db.query("SELECT * FROM users WHERE username = ? COLLATE NOCASE").get(username) as UserRow | null) ?? undefined;
+  /** A quiz without an owner is the admin's, as soon as the admin has an account. */
+  private adoptQuizzes(): void {
+    this.db
+      .query("UPDATE quizzes SET owner_id = (SELECT id FROM users WHERE lower(email) = ? LIMIT 1) WHERE owner_id IS NULL")
+      .run(this.adminEmail);
   }
-}
 
-function requirePassword(password: string): void {
-  if (password.length < MIN_PASSWORD_LENGTH) throw new HttpError(400, "password-too-short");
+  private toUser(row: UserRow): User {
+    return {
+      id: row.id,
+      name: row.first_name || row.full_name,
+      isAdmin: this.adminEmail !== "" && row.email.toLowerCase() === this.adminEmail,
+    };
+  }
 }

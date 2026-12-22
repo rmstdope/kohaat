@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import type { Quiz, QuizSummary } from "../../shared/quiz";
 import { ApiError, api, errorMessage } from "../api";
 import { useAuth } from "../auth";
@@ -27,6 +27,15 @@ export function QuizzesPage() {
   /** Only the latest choice says who sees its quiz; a failure is always said. */
   const latestChoice = useRef(0);
   const navigate = useNavigate();
+  const [welcome, setWelcome] = useState<string>();
+  const [params, setParams] = useSearchParams();
+
+  // A new account lands on ?welcome. The line stays until the page is left; the address does not keep it.
+  useEffect(() => {
+    if (!params.has("welcome") || !user) return;
+    setWelcome(texts.quizzes.welcome(user.name));
+    setParams({}, { replace: true });
+  }, [params, setParams, user]);
 
   const load = useCallback(async () => {
     const result = await api<{ quizzes: QuizSummary[] }>("GET", "/api/quizzes");
@@ -102,6 +111,7 @@ export function QuizzesPage() {
 
   return (
     <QuizzesView
+      welcome={welcome}
       rows={rows}
       error={error}
       notice={notice}

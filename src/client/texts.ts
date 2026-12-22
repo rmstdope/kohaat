@@ -119,11 +119,35 @@ export const texts = {
   },
 
   login: {
-    title: "Logga in",
-    username: "Användarnamn",
-    password: "Lösenord",
-    submit: "Logga in",
+    title: "Logga in eller skapa konto",
+    google: "Fortsätt med Google",
+    opening: "Öppnar Google …",
+    explanation: "Har du inget konto får du ett när du fortsätter. Andra som skapar quiz ser ditt namn när du delar ett quiz.",
+    failed: "Det gick inte att logga in med Google. Försök igen.",
     back: "Tillbaka",
+  },
+
+  /** The page about personal data. What it says has to stay true. */
+  privacy: {
+    title: "Så används dina uppgifter",
+    back: "← Till startsidan",
+    sections: [
+      { title: "När du spelar", body: "Du behöver inget konto. Namnet du spelar med försvinner när spelet är slut." },
+      {
+        title: "När du loggar in med Google",
+        body: "Kohaat får ditt namn och din e-postadress. Kohaat får aldrig ditt lösenord och ser inget annat i ditt Google-konto.",
+      },
+      {
+        title: "Vad de används till",
+        body: "Uppgifterna används för att logga in dig och för att visa vem som har gjort ett quiz. De lämnas inte vidare. En kaka håller dig inloggad i högst 30 dagar.",
+      },
+      {
+        title: "Vem som ser dem",
+        body: "Andra som skapar quiz ser ditt förnamn när du delar ett quiz. Administratören ser hela ditt namn, din e-postadress och alla dina quiz.",
+      },
+    ],
+    removalTitle: "Ta bort dem",
+    removal: (email: string) => `Skriv till ${email} så tas ditt konto bort, med alla dina quiz.`,
   },
 
   quizzes: {
@@ -156,6 +180,7 @@ export const texts = {
     confirmYes: "Ja, ta bort",
     cancel: "Avbryt",
     deleted: (title: string) => `Quizet ${title} har tagits bort.`,
+    welcome: (name: string) => `Välkommen, ${name}! Nu har du ett konto.`,
   },
 
   editor: {
@@ -204,21 +229,29 @@ export const texts = {
 
   admin: {
     title: "Konton",
-    newAccount: "Nytt konto",
-    create: "Skapa konto",
-    created: (username: string) => `Kontot ${username} har skapats.`,
-    passwordHint: "Minst 8 tecken.",
     adminBadge: "Administratör",
     you: "du",
-    resetPassword: "Byt lösenord",
-    newPassword: "Nytt lösenord",
-    save: "Spara",
-    cancel: "Avbryt",
-    passwordChanged: (username: string) => `Lösenordet för ${username} har bytts.`,
     delete: "Ta bort",
-    confirmDelete: (username: string) => `Ta bort ${username}?`,
+    cancel: "Avbryt",
     confirmYes: "Ja, ta bort",
-    deleted: (username: string) => `Kontot ${username} har tagits bort.`,
+    count: (quizzes: number, shared: number) => {
+      if (quizzes === 0) return "Inga quiz";
+      if (shared === 0) return `${quizzes} quiz`;
+      if (quizzes === 1) return "1 quiz, delat";
+      return `${quizzes} quiz, ${shared} ${shared === 1 ? "delat" : "delade"}`;
+    },
+    confirmDelete: (fullName: string, name: string, quizzes: number, shared: number) => {
+      let sharedPart = "";
+      if (shared > 0) {
+        if (quizzes === 1) sharedPart = ", och det är delat";
+        else if (shared === quizzes) sharedPart = ", och alla är delade";
+        else sharedPart = `, och ${shared} av dem är ${shared === 1 ? "delat" : "delade"}`;
+      }
+      const gone = quizzes === 0 ? "Kontot har inga quiz." : `${quizzes} quiz försvinner med kontot${sharedPart}.`;
+      return `Ta bort ${fullName}? ${gone} Det går inte att ångra. ${name} kan logga in igen och får då ett nytt, tomt konto.`;
+    },
+    deleted: (fullName: string) => `Kontot ${fullName} har tagits bort.`,
+    alone: "Ingen annan har något konto än.",
   },
 
   errors: {
@@ -227,10 +260,6 @@ export const texts = {
     forbidden: "Du har inte behörighet till det här.",
     "not-found": "Hittades inte.",
     "rate-limited": "För många försök. Vänta några minuter och försök igen.",
-    "invalid-credentials": "Fel användarnamn eller lösenord.",
-    "username-invalid": "Användarnamnet måste vara 1–30 tecken.",
-    "username-taken": "Användarnamnet är upptaget.",
-    "password-too-short": "Lösenordet måste vara minst 8 tecken.",
     "cannot-delete-self": "Du kan inte ta bort ditt eget konto.",
     "quiz-invalid": "Quizet kunde inte sparas. Kontrollera innehållet.",
     "image-invalid": "Bilden kunde inte läsas.",

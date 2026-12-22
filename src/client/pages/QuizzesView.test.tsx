@@ -120,3 +120,8 @@ test("the question before sharing is stopped keeps the choice at Delat", () => {
   inOrder(html, ["Sluta dela Huvudstäder? Bara Olle kan dela det igen.", "Ja, sluta dela", "Avbryt", "Starta"]);
   expect(chosen(html)).toEqual(["shared"]);
 });
+
+test("a new account is welcomed above the heading", () => {
+  inOrder(render([], { welcome: "Välkommen, Karin! Nu har du ett konto." }), ["Välkommen, Karin!", "Mina quiz"]);
+  expect(render([])).not.toContain("Välkommen");
+});

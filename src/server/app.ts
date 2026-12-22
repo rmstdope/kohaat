@@ -1,11 +1,11 @@
 import type { Database } from "bun:sqlite";
 import { join, normalize } from "node:path";
-import type { Credentials } from "../shared/api";
 import type { Status } from "../shared/status";
 import { Accounts } from "./accounts";
 import { MAX_IMPORT_BYTES, createApi } from "./api";
 import { openDatabase, recordStart } from "./db";
 import { PIN_LENGTH } from "../shared/protocol";
+import type { GoogleConfig } from "./google";
 import { Games, type SocketData } from "./games";
 import { clientAddress, isCrossSite } from "./http";
 import { Quizzes } from "./quizzes";
@@ -17,8 +17,12 @@ export interface AppOptions {
   revision: string;
   /** Directory with the built client, or undefined when Vite serves it in dev. */
   staticDir?: string;
-  /** The admin account, created or updated at startup. */
-  admin?: Credentials;
+  /** Logging in with Google; nobody can log in without it. */
+  google?: GoogleConfig;
+  /** The Google account with this address is the admin. */
+  adminEmail?: string;
+  /** Shown on the page about personal data. */
+  contactEmail?: string;
   /** Clock in milliseconds; replaceable in tests. */
   now?: () => number;
   /** Overrides how long a question is shown before its answers; for tests. */
@@ -37,13 +41,12 @@ const noStore = { "Cache-Control": "no-store" };
 export async function startApp(options: AppOptions): Promise<App> {
   const db = openDatabase(options.dataDir);
   const status: Status = { revision: options.revision, starts: recordStart(db) };
-  const accounts = new Accounts(db);
-  if (options.admin) await accounts.ensureAdmin(options.admin.username, options.admin.password);
+  const accounts = new Accounts(db, options.adminEmail);
   const now = options.now ?? Date.now;
   const quizzes = new Quizzes(db, options.dataDir);
   quizzes.collectImages(now());
   const games = new Games({ now, introMs: options.introMs, randomInt: options.randomInt });
-  const api = createApi({ accounts, quizzes, games, status, now });
+  const api = createApi({ accounts, quizzes, games, status, now, google: options.google, contactEmail: options.contactEmail });
   const pinPattern = new RegExp(`^\\d{${PIN_LENGTH}}$`);
 
   const server = Bun.serve<SocketData>({
@@ -71,15 +74,18 @@ export async function startApp(options: AppOptions): Promise<App> {
         }
         // Browsers send Origin on WebSocket handshakes; another site's page is refused.
         if (isCrossSite(request)) return new Response("Forbidden", { status: 403 });
+        let loggedOut = false;
         if (role === "host") {
           // Only the account that opened the game may run it.
           const user = api.currentUser(request);
-          if (!user || !games.isHost(pin, user.id)) return new Response("Forbidden", { status: 403 });
+          // A refused handshake gives the browser no reason, and it would try for ever.
+          loggedOut = !user || games.hostGone(pin);
+          if (!loggedOut && games.exists(pin) && !games.isHost(pin, user!.id)) return new Response("Forbidden", { status: 403 });
         } else if (!api.allowPin(address, pin)) {
           return new Response("Too many requests", { status: 429 });
         }
         // An unknown PIN is still upgraded, then closed with a code the client understands.
-        return server.upgrade(request, { data: { pin, role } })
+        return server.upgrade(request, { data: { pin, role, loggedOut } })
           ? undefined
           : new Response("Expected a WebSocket upgrade", { status: 426 });
       }

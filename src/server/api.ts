@@ -2,7 +2,8 @@ import type { User } from "../shared/api";
 import type { Status } from "../shared/status";
 import type { Accounts } from "./accounts";
 import { SESSION_LIFETIME_MS } from "./accounts";
-import { HttpError, errorResponse, isCrossSite, json, readCookie, readJson, requireString } from "./http";
+import { type GoogleConfig, authorizationUrl, challengeFor, exchangeCode } from "./google";
+import { HttpError, errorResponse, isCrossSite, json, readCookie, readJson } from "./http";
 import { ADVANCE_SECONDS, type CreatedGame, DEFAULT_GAME_SETTINGS, type GameInfo, type GameSettings, READING_SECONDS } from "../shared/protocol";
 import { TIME_LIMITS_SECONDS } from "../shared/quiz";
 import { isThemeId } from "../shared/themes";
@@ -11,6 +12,10 @@ import type { Quizzes } from "./quizzes";
 import { RateLimiter } from "./rateLimit";
 
 const SESSION_COOKIE = "kohaat_session";
+/** Holds the state and PKCE verifier while the person is at Google. */
+const GOOGLE_COOKIE = "kohaat_google";
+const GOOGLE_PATH = "/api/auth";
+const GOOGLE_SECONDS = 10 * 60;
 const LOGIN_ATTEMPTS = 10;
 const LOGIN_WINDOW_MS = 5 * 60 * 1000;
 /** A quiz export embeds its images as base64, so imports are large. */
@@ -21,6 +26,21 @@ export const MAX_IMPORT_BYTES = 64 * 1024 * 1024;
  */
 const PIN_ATTEMPTS = 20;
 const PIN_WINDOW_MS = 5 * 60 * 1000;
+
+const secret = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64url");
+
+/** Caddy terminates TLS; plain HTTP only happens in local development. */
+const isHttps = (request: Request) => request.headers.get("X-Forwarded-Proto") === "https";
+
+/** Where Google is to send the person back: this same site. */
+const redirectUri = (request: Request) =>
+  `${isHttps(request) ? "https" : "http"}://${request.headers.get("Host")}/api/auth/google/callback`;
+
+function redirect(location: string, cookies: string[] = []): Response {
+  const headers = new Headers({ Location: location, "Cache-Control": "no-store" });
+  for (const cookie of cookies) headers.append("Set-Cookie", cookie);
+  return new Response(null, { status: 302, headers });
+}
 
 const isOneOf = (values: readonly number[], value: unknown): value is number => typeof value === "number" && values.includes(value);
 
@@ -53,6 +73,8 @@ export interface ApiContext {
   games: Games;
   status: Status;
   now: () => number;
+  google?: GoogleConfig;
+  contactEmail?: string;
 }
 
 export interface Api {
@@ -68,7 +90,7 @@ export interface Api {
 }
 
 export function createApi(context: ApiContext): Api {
-  const { accounts, quizzes, games, now } = context;
+  const { accounts, quizzes, games, now, google } = context;
   const pinLimiter = new RateLimiter(PIN_ATTEMPTS, PIN_WINDOW_MS);
   const allowPin = (address: string, pin: string) => {
     if (pinLimiter.exceeded(address, now())) return false;
@@ -96,11 +118,45 @@ export function createApi(context: ApiContext): Api {
     return user;
   };
 
-  const sessionCookie = (request: Request, value: string, maxAgeSeconds: number) => {
-    // Caddy terminates TLS; plain HTTP only happens in local development.
-    const secure = request.headers.get("X-Forwarded-Proto") === "https" ? "; Secure" : "";
-    return `${SESSION_COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSeconds}${secure}`;
+  const cookie = (request: Request, name: string, value: string, path: string, maxAgeSeconds: number) => {
+    const secure = isHttps(request) ? "; Secure" : "";
+    return `${name}=${value}; Path=${path}; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSeconds}${secure}`;
   };
+  const sessionCookie = (request: Request, value: string, maxAgeSeconds: number) =>
+    cookie(request, SESSION_COOKIE, value, "/", maxAgeSeconds);
+
+  /** The button on the login page: off to Google, which sends the person to the callback. */
+  function startGoogle(request: Request, address: string): Response {
+    if (loginLimiter.exceeded(address, now())) return redirect("/login?error=rate-limited");
+    if (!google) return redirect("/login?error=google");
+    const state = secret();
+    const verifier = secret();
+    const url = authorizationUrl(google, { redirectUri: redirectUri(request), state, challenge: challengeFor(verifier) });
+    return redirect(url, [cookie(request, GOOGLE_COOKIE, `${state}.${verifier}`, GOOGLE_PATH, GOOGLE_SECONDS)]);
+  }
+
+  async function returnFromGoogle(request: Request, address: string): Promise<Response> {
+    const params = new URL(request.url).searchParams;
+    const [state, verifier] = readCookie(request, GOOGLE_COOKIE)?.split(".") ?? [];
+    const done = cookie(request, GOOGLE_COOKIE, "", GOOGLE_PATH, 0);
+    // The person changed their mind at Google: nothing went wrong, so nothing is said.
+    if (params.get("error") === "access_denied") return redirect("/login", [done]);
+    if (!loginLimiter.attempt(address, now())) return redirect("/login?error=rate-limited", [done]);
+
+    const code = params.get("code");
+    if (!google || !code || !state || !verifier || params.get("state") !== state) return redirect("/login?error=google", [done]);
+    let profile;
+    try {
+      profile = await exchangeCode(google, { code, verifier, redirectUri: redirectUri(request), now: now() });
+    } catch (error) {
+      console.error(error);
+      return redirect("/login?error=google", [done]);
+    }
+    loginLimiter.reset(address);
+    const { user, created } = accounts.signIn(profile);
+    const token = accounts.createSession(user.id, now());
+    return redirect(created ? "/quizzes?welcome" : "/quizzes", [done, sessionCookie(request, token, SESSION_LIFETIME_MS / 1000)]);
+  }
 
   async function route(request: Request, address: string): Promise<Response> {
     const { pathname } = new URL(request.url);
@@ -115,15 +171,14 @@ export function createApi(context: ApiContext): Api {
       case "GET /api/me":
         return json({ user: currentUser(request) ?? null });
 
-      case "POST /api/login": {
-        if (!loginLimiter.attempt(address, now())) throw new HttpError(429, "rate-limited");
-        const body = await readJson(request);
-        const user = await accounts.verify(requireString(body, "username"), requireString(body, "password"));
-        if (!user) throw new HttpError(401, "invalid-credentials");
-        loginLimiter.reset(address);
-        const token = accounts.createSession(user.id, now());
-        return json({ user }, { headers: { "Set-Cookie": sessionCookie(request, token, SESSION_LIFETIME_MS / 1000) } });
-      }
+      case "GET /api/auth/google":
+        return startGoogle(request, address);
+
+      case "GET /api/auth/google/callback":
+        return returnFromGoogle(request, address);
+
+      case "GET /api/contact":
+        return json({ email: context.contactEmail ?? null });
 
       case "POST /api/logout": {
         const token = sessionToken(request);
@@ -133,14 +188,7 @@ export function createApi(context: ApiContext): Api {
 
       case "GET /api/users":
         requireAdmin(request);
-        return json({ users: accounts.list() });
-
-      case "POST /api/users": {
-        requireAdmin(request);
-        const body = await readJson(request);
-        const user = await accounts.create(requireString(body, "username"), requireString(body, "password"));
-        return json({ user }, { status: 201 });
-      }
+        return json({ accounts: accounts.list() });
 
       case "GET /api/quizzes":
         return json({ quizzes: quizzes.list(requireUser(request)) });
@@ -218,20 +266,14 @@ export function createApi(context: ApiContext): Api {
       }
     }
 
-    const userMatch = /^\/api\/users\/(\d+)(\/password)?$/.exec(pathname);
-    if (userMatch) {
+    const userMatch = /^\/api\/users\/(\d+)$/.exec(pathname);
+    if (userMatch && method === "DELETE") {
       const admin = requireAdmin(request);
       const userId = Number(userMatch[1]);
-      if (method === "PUT" && userMatch[2]) {
-        const body = await readJson(request);
-        await accounts.setPassword(userId, requireString(body, "password"));
-        return json({});
-      }
-      if (method === "DELETE" && !userMatch[2]) {
-        if (userId === admin.id) throw new HttpError(400, "cannot-delete-self");
-        accounts.delete(userId);
-        return json({});
-      }
+      if (userId === admin.id) throw new HttpError(400, "cannot-delete-self");
+      accounts.delete(userId);
+      games.logOutHost(userId);
+      return json({});
     }
 
     throw new HttpError(404, "not-found");

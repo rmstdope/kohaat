@@ -1,9 +1,12 @@
 import { resolve } from "node:path";
 import { startApp } from "./app";
+import { googleFromEnv } from "./google";
 
-const { ADMIN_USERNAME, ADMIN_PASSWORD } = process.env;
-const admin = ADMIN_USERNAME && ADMIN_PASSWORD ? { username: ADMIN_USERNAME, password: ADMIN_PASSWORD } : undefined;
-if (!admin) console.warn("ADMIN_USERNAME and ADMIN_PASSWORD are not both set: no admin account is managed.");
+const { ADMIN_EMAIL, CONTACT_EMAIL } = process.env;
+const google = googleFromEnv(process.env);
+if (!google) console.warn("GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are not both set: nobody can log in.");
+if (!ADMIN_EMAIL) console.warn("ADMIN_EMAIL is not set: there is no admin.");
+if (!CONTACT_EMAIL) console.warn("CONTACT_EMAIL is not set: the page about personal data gives no contact address.");
 
 const app = await startApp({
   port: Number(process.env.PORT ?? 8080),
@@ -11,7 +14,9 @@ const app = await startApp({
   revision: process.env.REVISION ?? "development",
   // Unset in development, where Vite serves the client.
   staticDir: process.env.STATIC_DIR ? resolve(process.env.STATIC_DIR) : undefined,
-  admin,
+  google,
+  adminEmail: ADMIN_EMAIL,
+  contactEmail: CONTACT_EMAIL,
 });
 
 console.log(`Kohaat listening on ${app.url}`);

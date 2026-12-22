@@ -30,7 +30,7 @@ interface QuizRow {
   shared: number;
 }
 
-const SELECT = `SELECT quizzes.*, users.username AS owner_name
+const SELECT = `SELECT quizzes.*, COALESCE(NULLIF(users.first_name, ''), users.full_name) AS owner_name
                 FROM quizzes LEFT JOIN users ON users.id = quizzes.owner_id`;
 
 const isJpeg = (bytes: Uint8Array) => bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
@@ -107,8 +107,7 @@ export class Quizzes {
   /** The admin may stop another creator's sharing, but not share what was kept private. */
   setShared(id: number, shared: boolean, user: User): void {
     const row = this.requireEditable(id, user);
-    const mayShare = row.owner_id === null || row.owner_id === user.id;
-    if (shared && row.shared === 0 && !mayShare) throw new HttpError(403, "forbidden");
+    if (shared && row.shared === 0 && row.owner_id !== user.id) throw new HttpError(403, "forbidden");
     this.db.query("UPDATE quizzes SET shared = ? WHERE id = ?").run(shared ? 1 : 0, id);
   }
 
