@@ -409,7 +409,8 @@ img.host-image {
   background: var(--surface);
 }
 
-/* Long winners' lines widen the list before they grow taller. */
+/* Long lines of names widen the list before they grow taller. */
+.standings,
 .podium {
   width: fit-content;
   min-width: min(100%, 26em);
@@ -459,8 +460,8 @@ img.host-image {
   font-size: 1.2em;
 }
 
-/* So many letters on one place that they have to be small to all be seen. */
-.podium li.crowded {
+/* So many letters that they have to be small to all be seen. */
+.podium.crowded li {
   font-size: 1em;
 }
 

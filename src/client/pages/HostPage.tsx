@@ -180,10 +180,10 @@ export function HostPhase({ pin, view, send, connected }: HostPhaseProps) {
         <main className="host-main scene-podium">
           <p className="host-meta">{view.quizTitle}</p>
           <h1 className="host-question">{texts.host.podium}</h1>
-          <ol className="podium">
+          <ol className={isCrowded(view.standings) ? "podium crowded" : "podium"}>
             {view.standings.map((standing, index) => (
               // The winner is revealed last.
-              <li key={standing.players[0]!.playerId} className={`place-${standing.rank}${isCrowded(standing.players) ? " crowded" : ""}`} style={stagger(view.standings.length - 1 - index)}>
+              <li key={standing.players[0]!.playerId} className={`place-${standing.rank}`} style={stagger(view.standings.length - 1 - index)}>
                 <span className="place">{standing.rank}</span>
                 <strong>
                   <Names players={standing.players} />
@@ -284,10 +284,11 @@ function Names({ players }: { players: Standing["players"] }) {
   ));
 }
 
-/** Past this many letters of names, a winners' line no longer fits the screen in large letters. */
+/** Past this many letters of names, the winners no longer fit the screen in large letters. */
 const CROWDED_LETTERS = 90;
 
-const isCrowded = (players: Standing["players"]) => players.reduce((letters, { nickname }) => letters + nickname.length, 0) > CROWDED_LETTERS;
+const isCrowded = (standings: Standing[]) =>
+  standings.flatMap((standing) => standing.players).reduce((letters, { nickname }) => letters + nickname.length, 0) > CROWDED_LETTERS;
 
 const ON_FROM_REVEAL = {
   scoreboard: texts.host.showScoreboard,

@@ -85,11 +85,10 @@ test("every name is unbreakable and keeps its comma, so lines break only between
   }
 });
 
-test("a winners' line too long for large letters is marked as crowded", () => {
-  const long = ["Kusin Alexandra", "Moster Margaret", "Farbror Torsten", "Farmor Ingeborg", "Morfar Valdemar", "Bartholomeusson", "Wilhelminasdott"];
-  const podium = (standings: Standing[]) => render({ phase: "podium", quizTitle: "Midsommar", standings, playerCount: 11 });
-  expect(podium([line(1, 3000, ...long)])).toContain('class="place-1 crowded"');
-  expect(podium([line(1, 3000, "Elsa"), line(2, 2000, ...long)])).toContain('class="place-2 crowded"');
+test("winners with too many letters for large ones are marked as crowded, however they are spread over the places", () => {
+  const five = ["Kusin Alexandra", "Moster Margaret", "Farbror Torsten", "Farmor Ingeborg", "Morfar Valdemar"];
   const ordinary = ["Elsa", "Olle", "Farmor", "Kusin Vera", "Bosse", "Mamma", "Pappa", "Liv", "Nils", "Stora Syster"];
-  expect(podium([line(1, 3000, ...ordinary)])).not.toContain("crowded");
+  const podium = (standings: Standing[]) => render({ phase: "podium", quizTitle: "Midsommar", standings, playerCount: 15 });
+  expect(podium([line(1, 3000, ...five), line(6, 2000, ...five.map((name) => `${name.slice(0, 13)} 2`))])).toContain('<ol class="podium crowded">');
+  expect(podium([line(1, 3000, ...ordinary)])).toContain('<ol class="podium">');
 });
