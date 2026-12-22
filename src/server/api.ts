@@ -3,7 +3,7 @@ import type { Status } from "../shared/status";
 import type { Accounts } from "./accounts";
 import { SESSION_LIFETIME_MS } from "./accounts";
 import { type GoogleConfig, authorizationUrl, challengeFor, exchangeCode } from "./google";
-import { HttpError, errorResponse, isCrossSite, json, readCookie, readJson, requireString } from "./http";
+import { HttpError, errorResponse, isCrossSite, json, readCookie, readJson } from "./http";
 import { ADVANCE_SECONDS, type CreatedGame, DEFAULT_GAME_SETTINGS, type GameInfo, type GameSettings, READING_SECONDS } from "../shared/protocol";
 import { TIME_LIMITS_SECONDS } from "../shared/quiz";
 import { isThemeId } from "../shared/themes";

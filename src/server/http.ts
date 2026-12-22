@@ -41,12 +41,6 @@ export async function readJson(request: Request, maxBytes = MAX_JSON_BYTES): Pro
   return value as Record<string, unknown>;
 }
 
-export function requireString(body: Record<string, unknown>, key: string): string {
-  const value = body[key];
-  if (typeof value !== "string") throw new HttpError(400, "bad-request");
-  return value;
-}
-
 export function readCookie(request: Request, name: string): string | undefined {
   const header = request.headers.get("Cookie");
   if (!header) return undefined;

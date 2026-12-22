@@ -23,6 +23,8 @@ export interface SocketData {
   role: "host" | "player";
   /** Set once a player connection has joined or rejoined. */
   playerId?: string;
+  /** A shared screen with no account behind it any more: told so, and turned away. */
+  loggedOut?: boolean;
 }
 
 export type GameSocket = ServerWebSocket<SocketData>;
@@ -91,6 +93,12 @@ export class Games {
     return this.sessions.has(pin);
   }
 
+  /** Whether the game's host has had their account deleted. */
+  hostGone(pin: string): boolean {
+    const session = this.sessions.get(pin);
+    return session !== undefined && session.hostUserId === undefined;
+  }
+
   quizTitle(pin: string): string | undefined {
     return this.sessions.get(pin)?.quizTitle;
   }
@@ -119,6 +127,11 @@ export class Games {
   // WebSocket events
 
   opened(socket: GameSocket): void {
+    // The handshake is accepted only so that the reason reaches the browser.
+    if (socket.data.loggedOut) {
+      socket.close(CLOSE_LOGGED_OUT, "logged out");
+      return;
+    }
     const session = this.sessions.get(socket.data.pin);
     if (!session) {
       socket.close(CLOSE_GAME_NOT_FOUND, "game not found");

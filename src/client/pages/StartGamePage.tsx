@@ -1,10 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import type { CreatedGame } from "../../shared/protocol";
 import type { Quiz } from "../../shared/quiz";
 import { THEMES } from "../../shared/themes";
 import { ApiError, api } from "../api";
-import { useAuth } from "../auth";
 import { ThemePicture } from "../game/theme";
 import { type StartChoices, gameSettings, lastGameSettings } from "../gameSettings";
 import { texts } from "../texts";
@@ -23,7 +22,6 @@ const errorCode = (caught: unknown) => (caught instanceof ApiError ? caught.code
 /** Asks how the game is to be played before it is opened. */
 export function StartGamePage() {
   const quizId = useParams().quizId ?? "";
-  const { logout } = useAuth();
   const navigate = useNavigate();
   const [quiz, setQuiz] = useState<QuizState>({ name: "loading" });
   const [choices, setChoices] = useState(lastGameSettings.get);
@@ -39,11 +37,6 @@ export function StartGamePage() {
     };
   }, []);
 
-  // An expired session: logging out leads to the login page.
-  const leave = useCallback(() => {
-    logout().catch(() => setQuiz({ name: "unavailable", message: texts.unknownError }));
-  }, [logout]);
-
   useEffect(() => {
     let current = true;
     api<{ quiz: Quiz }>("GET", `/api/quizzes/${quizId}`)
@@ -52,13 +45,13 @@ export function StartGamePage() {
       })
       .catch((caught) => {
         if (!current) return;
-        if (errorCode(caught) === "unauthorized") leave();
-        else setQuiz({ name: "unavailable", message: errorCode(caught) === "not-found" ? texts.quizzes.gone : texts.unknownError });
+        // `api` has already logged the client out, which leads to the login page.
+        if (errorCode(caught) !== "unauthorized") setQuiz({ name: "unavailable", message: errorCode(caught) === "not-found" ? texts.quizzes.gone : texts.unknownError });
       });
     return () => {
       current = false;
     };
-  }, [quizId, leave]);
+  }, [quizId]);
 
   const open = () => {
     if (quiz.name !== "ready") return;
@@ -74,8 +67,8 @@ export function StartGamePage() {
       .catch((caught) => {
         if (!present.current) return;
         const code = errorCode(caught);
-        if (code === "unauthorized") leave();
-        else if (code === "not-found") setQuiz({ name: "unavailable", message: texts.quizzes.gone });
+        if (code === "unauthorized") return;
+        if (code === "not-found") setQuiz({ name: "unavailable", message: texts.quizzes.gone });
         else if (code === "quiz-empty") setQuiz((previous) => (previous.name === "ready" ? { ...previous, questionCount: 0 } : previous));
         else setError(texts.unknownError);
         setOpening(false);

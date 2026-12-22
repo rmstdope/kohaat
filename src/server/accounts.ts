@@ -50,8 +50,11 @@ export class Accounts {
              VALUES (?, '', ?, ?, ?, ?) RETURNING *`,
           )
           .get(`google:${sub}`, sub, email, fullName, firstName) as UserRow);
+    const user = this.toUser(row);
+    // The admin's address may have moved here from another Google account.
+    if (user.isAdmin) this.db.query("UPDATE users SET email = '' WHERE lower(email) = ? AND id <> ?").run(this.adminEmail, user.id);
     this.adoptQuizzes();
-    return { user: this.toUser(row), created: !existing };
+    return { user, created: !existing };
   }
 
   /** Returns the secret token to put in the session cookie. */

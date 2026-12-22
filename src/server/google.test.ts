@@ -67,16 +67,16 @@ describe("a login is refused", () => {
     ["no address", { email: "" }],
     ["no name at all", { name: "", given_name: "" }],
   ])("for %s", async (_, wrong) => {
-    expect(exchange(await codeFor({ ...eva, ...wrong }))).rejects.toThrow();
+    await expect(exchange(await codeFor({ ...eva, ...wrong }))).rejects.toThrow();
   });
 
   test("with the wrong PKCE verifier", async () => {
-    expect(exchange(await codeFor(eva), { verifier: "another" })).rejects.toThrow();
+    await expect(exchange(await codeFor(eva), { verifier: "another" })).rejects.toThrow();
   });
 
   test("when Google does not answer", async () => {
     const code = await codeFor(eva);
-    expect(exchange(code, { config: { ...config, tokenUrl: "http://127.0.0.1:1/token" } })).rejects.toThrow();
+    await expect(exchange(code, { config: { ...config, tokenUrl: "http://127.0.0.1:1/token" } })).rejects.toThrow();
   });
 });
 

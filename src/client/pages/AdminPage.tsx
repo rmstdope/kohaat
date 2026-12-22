@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Navigate } from "react-router";
 import type { AccountSummary } from "../../shared/api";
-import { api, errorMessage } from "../api";
+import { ApiError, api, errorMessage } from "../api";
 import { useAuth } from "../auth";
 import { texts } from "../texts";
 import { AccountsView } from "./AccountsView";
@@ -15,7 +15,8 @@ export function AdminPage() {
   const [error, setError] = useState<string>();
   const [notice, setNotice] = useState<string>();
   const [asking, setAsking] = useState<number>();
-  const [failed, setFailed] = useState(false);
+  /** The account that could not be deleted. */
+  const [failed, setFailed] = useState<number>();
   const [focus, setFocus] = useState<Focus>();
   const noticeRef = useRef<HTMLDivElement>(null);
   /** A second press while a deletion is under way does nothing. */
@@ -41,15 +42,18 @@ export function AdminPage() {
   const remove = async (account: AccountSummary) => {
     if (deleting.current) return;
     deleting.current = true;
-    setFailed(false);
+    setFailed(undefined);
     try {
-      await api("DELETE", `/api/users/${account.id}`);
+      await api("DELETE", `/api/users/${account.id}`).catch((caught) => {
+        // Already deleted, for example in another tab, is as good as deleted now.
+        if (!(caught instanceof ApiError && caught.code === "not-found")) throw caught;
+      });
       setAccounts((previous) => previous?.filter((other) => other.id !== account.id));
-      setAsking(undefined);
+      setAsking((open) => (open === account.id ? undefined : open));
       setNotice(texts.admin.deleted(account.fullName));
       setFocus("notice");
     } catch {
-      setFailed(true);
+      setFailed(account.id);
     }
     deleting.current = false;
   };
@@ -62,16 +66,16 @@ export function AdminPage() {
       notice={notice}
       noticeRef={noticeRef}
       asking={asking}
-      failed={failed}
+      failed={failed !== undefined && failed === asking}
       onAsk={(account) => {
         setNotice(undefined);
-        setFailed(false);
+        setFailed(undefined);
         setAsking(account.id);
         setFocus({ accountId: account.id, selector: ".confirm-delete" });
       }}
       onDelete={(account) => void remove(account)}
       onCancel={(account) => {
-        setFailed(false);
+        setFailed(undefined);
         setAsking(undefined);
         setFocus({ accountId: account.id, selector: ".ask-delete" });
       }}

@@ -12,13 +12,18 @@ export function loginError(code: string | null): string | undefined {
 
 export function LoginPage() {
   const { user } = useAuth();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const code = params.get("error");
 
-  // Filled in after the first drawing, so that a screen reader reads it out.
-  useEffect(() => setError(loginError(code)), [code]);
+  // Filled in after the first drawing, so that a screen reader reads it out. The
+  // address does not keep it, so a reload or coming back shows the page as usual.
+  useEffect(() => {
+    if (code === null) return;
+    setError(loginError(code));
+    setParams({}, { replace: true });
+  }, [code, setParams]);
 
   // Coming back with the browser's back button shows the page as it was left.
   useEffect(() => {

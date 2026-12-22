@@ -74,15 +74,18 @@ export async function startApp(options: AppOptions): Promise<App> {
         }
         // Browsers send Origin on WebSocket handshakes; another site's page is refused.
         if (isCrossSite(request)) return new Response("Forbidden", { status: 403 });
+        let loggedOut = false;
         if (role === "host") {
           // Only the account that opened the game may run it.
           const user = api.currentUser(request);
-          if (!user || !games.isHost(pin, user.id)) return new Response("Forbidden", { status: 403 });
+          // A refused handshake gives the browser no reason, and it would try for ever.
+          loggedOut = !user || games.hostGone(pin);
+          if (!loggedOut && !games.isHost(pin, user!.id)) return new Response("Forbidden", { status: 403 });
         } else if (!api.allowPin(address, pin)) {
           return new Response("Too many requests", { status: 429 });
         }
         // An unknown PIN is still upgraded, then closed with a code the client understands.
-        return server.upgrade(request, { data: { pin, role } })
+        return server.upgrade(request, { data: { pin, role, loggedOut } })
           ? undefined
           : new Response("Expected a WebSocket upgrade", { status: 426 });
       }

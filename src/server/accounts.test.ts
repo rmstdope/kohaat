@@ -1,9 +1,11 @@
 import { Database } from "bun:sqlite";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Browser, type Person, admin, loggedIn, maja, testGoogle } from "../dev/signIn";
+import type { AccountSummary, User } from "../shared/api";
+import type { Quiz, QuizSummary } from "../shared/quiz";
 import { SESSION_LIFETIME_MS } from "./accounts";
 import { type App, type AppOptions, startApp } from "./app";
 
@@ -27,14 +29,17 @@ afterEach(async () => {
 
 const browser = (address?: string) => new Browser(app.url, address);
 const as = (person: Person) => loggedIn(app.url, person);
-const me = async (who: Browser) => ((await (await who.fetch("/api/me")).json()) as any).user;
-const accounts = async (who: Browser) => ((await (await who.fetch("/api/users")).json()) as any).accounts;
-const quizzes = async (who: Browser) => ((await (await who.fetch("/api/quizzes")).json()) as any).quizzes;
+async function read<Body>(who: Browser, path: string): Promise<Body> {
+  return (await (await who.fetch(path)).json()) as Body;
+}
+const me = async (who: Browser) => (await read<{ user: User | null }>(who, "/api/me")).user;
+const accounts = async (who: Browser) => (await read<{ accounts: AccountSummary[] }>(who, "/api/users")).accounts;
+const quizzes = async (who: Browser) => (await read<{ quizzes: QuizSummary[] }>(who, "/api/quizzes")).quizzes;
 const location = (response: Response) => response.headers.get("Location");
 
 async function makeQuiz(who: Browser, title: string, shared = false): Promise<number> {
   const created = await who.fetch("/api/quizzes", { method: "POST", body: { title, description: "", questions: [] } });
-  const { quiz } = (await created.json()) as any;
+  const { quiz } = (await created.json()) as { quiz: Quiz };
   if (shared) await who.fetch(`/api/quizzes/${quiz.id}/shared`, { method: "PUT", body: { shared: true } });
   return quiz.id;
 }
@@ -48,7 +53,7 @@ describe("logging in with Google", () => {
 
     const second = browser();
     expect(location(await second.logIn(maja))).toBe("/quizzes");
-    expect((await me(second)).id).toBe((await me(first)).id);
+    expect((await me(second))?.id).toBe((await me(first))?.id);
   });
 
   test("the session cookie is closed to scripts, lasts 30 days and is Secure behind the proxy", async () => {
@@ -81,6 +86,14 @@ describe("logging in with Google", () => {
   test("the admin is the account with the address from the settings, whatever its case", async () => {
     const who = await as({ ...admin, email: "Sam.Berg@Example.com" });
     expect(await me(who)).toMatchObject({ isAdmin: true });
+  });
+
+  test("there is only one admin, also when the address moves to another Google account", async () => {
+    const before = await as({ ...admin, sub: "old" });
+    const now = await as({ ...admin, sub: "new" });
+    expect(await me(now)).toMatchObject({ isAdmin: true });
+    expect(await me(before)).toMatchObject({ isAdmin: false });
+    expect((await accounts(now)).filter((account) => account.isAdmin)).toHaveLength(1);
   });
 
   test("changing one's mind at Google says nothing and makes no account", async () => {
@@ -140,13 +153,25 @@ describe("the old username and password accounts", () => {
   async function startOnOldData() {
     await app.stop();
     rmSync(dataDir, { recursive: true, force: true });
-    app = await start();
-    await app.stop();
-    const db = new Database(join(dataDir, "kohaat.sqlite"));
-    db.run("PRAGMA foreign_keys = ON");
-    db.run("INSERT INTO users (id, username, password_hash, is_admin) VALUES (1, 'Henrik', 'x', 1), (2, 'Olle', 'x', 0)");
-    db.run("INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ('t', 1, 9999999999999)");
-    db.run("INSERT INTO quizzes (owner_id, title, shared) VALUES (1, 'Delat', 1), (2, 'Privat', 0)");
+    mkdirSync(dataDir);
+    const db = new Database(join(dataDir, "kohaat.sqlite"), { create: true });
+    for (const statement of [
+      "CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT",
+      `CREATE TABLE users (id INTEGER PRIMARY KEY, username TEXT NOT NULL UNIQUE COLLATE NOCASE, password_hash TEXT NOT NULL,
+         is_admin INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP) STRICT`,
+      `CREATE TABLE sessions (token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+         expires_at INTEGER NOT NULL) STRICT`,
+      `CREATE TABLE quizzes (id INTEGER PRIMARY KEY, owner_id INTEGER REFERENCES users (id) ON DELETE SET NULL,
+         title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', questions TEXT NOT NULL DEFAULT '[]',
+         created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+         shared INTEGER NOT NULL DEFAULT 0) STRICT`,
+      "INSERT INTO users (id, username, password_hash, is_admin) VALUES (1, 'Henrik', 'x', 1), (2, 'Olle', 'x', 0)",
+      "INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ('t', 1, 9999999999999)",
+      "INSERT INTO quizzes (owner_id, title, shared) VALUES (1, 'Delat', 1), (2, 'Privat', 0)",
+      "PRAGMA user_version = 4",
+    ]) {
+      db.run(statement);
+    }
     db.close();
     app = await start();
   }
@@ -161,7 +186,7 @@ describe("the old username and password accounts", () => {
       expect.objectContaining({ title: "Delat", ownerName: "Sam", shared: true, own: true }),
       expect.objectContaining({ title: "Privat", ownerName: "Sam", shared: false, own: true }),
     ]);
-    expect((await accounts(boss)).map((account: any) => account.fullName)).toEqual(["Sam Berg", "Maja Ek"]);
+    expect((await accounts(boss)).map((account) => account.fullName)).toEqual(["Sam Berg", "Maja Ek"]);
   });
 
   test("go to an admin who already has an account", async () => {
@@ -185,7 +210,7 @@ describe("account administration", () => {
     const boss = await as(admin);
 
     const list = await accounts(boss);
-    expect(list.map((account: any) => account.fullName)).toEqual(["Sam Berg", "Eva Lind", "Åke Ek", "Örjan Ås"]);
+    expect(list.map((account) => account.fullName)).toEqual(["Sam Berg", "Eva Lind", "Åke Ek", "Örjan Ås"]);
     expect(list[1]).toEqual({
       id: expect.any(Number),
       name: "Eva",
@@ -203,7 +228,7 @@ describe("account administration", () => {
     await makeQuiz(who, "Delat", true);
     await makeQuiz(who, "Privat");
     const boss = await as(admin);
-    const id = (await me(who)).id;
+    const id = (await me(who))!.id;
 
     expect((await boss.fetch(`/api/users/${id}`, { method: "DELETE" })).status).toBe(200);
     expect(await me(who)).toBeNull();
@@ -218,7 +243,7 @@ describe("account administration", () => {
 
   test("the admin cannot delete themselves", async () => {
     const boss = await as(admin);
-    const response = await boss.fetch(`/api/users/${(await me(boss)).id}`, { method: "DELETE" });
+    const response = await boss.fetch(`/api/users/${(await me(boss))!.id}`, { method: "DELETE" });
     expect(await response.json()).toEqual({ error: "cannot-delete-self" });
   });
 

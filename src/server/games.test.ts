@@ -393,6 +393,21 @@ test("a deleted account's shared screen is logged out at its next action; the pl
   expect(await (await api("GET", `/api/games/${pin}`)).json()).toMatchObject({ isHost: false });
 });
 
+test("a deleted account's shared screen that lost its connection is told so when it returns", async () => {
+  const bossCookie = cookie;
+  const majaCookie = (await loggedIn(app.url, maja)).cookie;
+  cookie = majaCookie;
+  const pin = await createGame();
+  const id = ((await (await api("GET", "/api/me")).json()) as { user: { id: number } }).user.id;
+  cookie = bossCookie;
+  await api("DELETE", `/api/users/${id}`);
+
+  expect((await connect<HostMessage>(pin, "host", { Cookie: majaCookie }).closed).code).toBe(CLOSE_LOGGED_OUT);
+  // Also when the same person has already logged in again, as a new account.
+  const again = (await loggedIn(app.url, maja)).cookie;
+  expect((await connect<HostMessage>(pin, "host", { Cookie: again }).closed).code).toBe(CLOSE_LOGGED_OUT);
+});
+
 test("players cannot send host commands", async () => {
   const pin = await createGame();
   const screen = host(pin);
