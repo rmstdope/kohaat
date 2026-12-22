@@ -1,0 +1,138 @@
+<!doctype html>
+<!--
+  The house frame of a detailed drawing (cb-buko; the agreed look is docs/ui/cb-buko-tabs.html and
+  cb-buko-states.html). scripts/ux-sheet fills the two marker lines below; nothing else writes here.
+  Every class starts with `ux-' and only `body' is styled by element, so what is drawn inside a tab
+  keeps the product's own look.
+-->
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Is there a page about how personal data is used? · Creators log in and get an account with Google</title>
+<style>
+  body{margin:0;padding:1px 8px;background:#f4f4f5}
+  .ux-page{max-width:980px;margin:14px auto 30px;background:#fff;border:1px solid #e4e4e7;border-radius:10px}
+  .ux-head,.ux-tabs,.ux-intro{font-family:system-ui,-apple-system,sans-serif;line-height:normal;text-align:left;color:#18181b}
+  .ux-head{padding:14px 16px 0}
+  .ux-work{font-size:12px;color:#71717a;text-transform:uppercase;letter-spacing:.04em}
+  .ux-heading{margin:2px 0 10px;font-size:19px}
+  .ux-tabrow{position:relative}
+  .ux-tabrow::before,.ux-tabrow::after{content:"";position:absolute;top:0;bottom:1px;width:44px;pointer-events:none;opacity:0}
+  .ux-tabrow::before{left:0;background:linear-gradient(to left,rgba(255,255,255,0),#fff)}
+  .ux-tabrow::after{right:0;background:linear-gradient(to right,rgba(255,255,255,0),#fff)}
+  .ux-tabrow.ux-more-left::before,.ux-tabrow.ux-more-right::after{opacity:1}
+  .ux-tabs{display:flex;gap:4px;border-bottom:1px solid #e4e4e7;padding:0 16px;overflow-x:auto}
+  .ux-tab{flex:none;border:0;border-radius:0;background:none;margin:0;font:inherit;font-size:14px;padding:8px 12px;color:#52525b;border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap}
+  .ux-tab[aria-selected="true"]{color:#18181b;border-bottom-color:#7c3aed;font-weight:600}
+  .ux-tag{display:inline-block;font-size:11px;border-radius:999px;padding:1px 7px;margin-left:6px;font-weight:600}
+  .ux-rec{background:#ede9fe;color:#5b21b6}
+  .ux-agreed{background:#dcfce7;color:#166534}
+  .ux-panel[hidden]{display:none!important}
+  .ux-intro{padding:12px 16px 4px}
+  .ux-name{margin:0;font-size:16px}
+  .ux-cost{margin:3px 0 0;font-size:13px;color:#52525b}
+  .ux-why{margin:3px 0 0;font-size:13px;color:#5b21b6}
+  .ux-draw{padding:12px 16px 16px}
+</style></head><body>
+
+<style>
+.app{font-family:system-ui,sans-serif;font-size:16px;line-height:1.4;background:#10243e;color:#fff;border-radius:8px;overflow:hidden;padding-bottom:24px;text-align:left}
+.app *{box-sizing:border-box}
+.app .top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:12px 16px;background:rgb(0 0 0/.25)}
+.app .top b{font-size:20px}.app .top .nav{flex:1;display:flex;gap:16px}.app .top .nav span{opacity:.75}.app .top .nav span.on{opacity:1;border-bottom:2px solid #ffb703}
+.app .top .who{opacity:.75;overflow-wrap:anywhere}
+.app .pg{width:min(704px,100% - 32px);margin:24px auto 0;display:flex;flex-direction:column;gap:16px}
+.app .cen{width:min(448px,100% - 32px);margin:0 auto;padding:40px 0 16px;text-align:center}
+.app .cen .card{text-align:left;margin:20px 0 16px}
+.app .logo{font-size:56px;font-weight:700;line-height:1.2}
+.app h1,.app h2{margin:0;color:#fff;font-weight:700}.app h1{font-size:32px;line-height:1.4}.app h2{font-size:24px;line-height:1.4}
+.app p{margin:0;font-size:16px}
+.app .r{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px}.app .g{flex:1;overflow-wrap:anywhere}.app .g.w{min-width:180px}
+.app .rows{display:flex;flex-direction:column;gap:8px}
+.app .card{background:rgb(255 255 255/.1);border-radius:12px;padding:16px 20px;display:flex;flex-direction:column;gap:12px}
+.app .m{opacity:.7}.app .sm{font-size:14.4px}
+.app .b{font:600 16px/1.4 system-ui,sans-serif;padding:9.6px 16px;border-radius:8px;border:1px solid transparent;background:#ffb703;color:#10243e;white-space:nowrap}
+.app .b.q{background:transparent;border-color:rgb(255 255 255/.25);color:#fff;font-weight:400}.app .b.q.d{color:#ff8a80}.app .b.red{background:#ff8a80;color:#3b0a05}.app .b.off{opacity:.5}
+.app .bad{font-size:12px;padding:1.6px 8px;border-radius:16px;border:1px solid rgb(255 255 255/.25);white-space:nowrap}
+.app .seg{display:flex}.app .seg span{padding:6px 14px;border:1px solid rgb(255 255 255/.25)}
+.app .seg span:first-child{border-radius:8px 0 0 8px}.app .seg span:last-child{border-radius:0 8px 8px 0;border-left:0}
+.app .seg span.on{background:#ffb703;border-color:#ffb703;color:#10243e;font-weight:700}
+.app .foc{outline:3px solid #ffb703;outline-offset:2px}
+.app .err,.app .ok{padding:8px 12px;border-radius:8px;background:rgb(0 0 0/.25)}.app .err{color:#ff8a80}.app .ok{color:#7dffa0}
+.app .lk{color:#ffb703;text-decoration:underline}
+.app .goo{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:44px;padding:10px 16px;border-radius:8px;border:1px solid #747775;background:#fff;color:#1f1f1f;font:500 16px/1.4 Roboto,system-ui,sans-serif}
+.app .goo svg{width:20px;height:20px;flex:none}.app .goo.off{opacity:.5}
+.cap{font:600 14px/1.4 system-ui,sans-serif;color:#3f3f46;margin:20px 0 6px}.cap:first-child{margin-top:0}
+</style>
+<div class="ux-page">
+<header class="ux-head">
+<div class="ux-work">Creators log in and get an account with Google</div>
+<h1 class="ux-heading">Is there a page about how personal data is used?</h1>
+</header>
+<div class="ux-tabrow"><div class="ux-tabs" role="tablist">
+<button type="button" class="ux-tab" role="tab" data-ux-tab="A" id="ux-tab-A" aria-controls="ux-panel-A" aria-selected="true" tabindex="0">A — yes, linked from the start and login pages<span class="ux-tag ux-rec">Recommended</span><span class="ux-tag ux-agreed">Agreed</span></button>
+<button type="button" class="ux-tab" role="tab" data-ux-tab="B" id="ux-tab-B" aria-controls="ux-panel-B" aria-selected="false" tabindex="-1">B — no</button>
+</div></div>
+<section class="ux-panel" role="tabpanel" id="ux-panel-A" aria-labelledby="ux-tab-A">
+<div class="ux-intro">
+<h2 class="ux-name">A — yes, linked from the start and login pages<span class="ux-tag ux-rec">Recommended</span><span class="ux-tag ux-agreed">Agreed</span></h2>
+<p class="ux-cost">one more page to keep true, and a contact address you choose</p>
+<p class="ux-why">Recommended: Google wants such a page before it shows the name Kohaat when people log in, and now anyone can sign up</p>
+</div>
+<div class="ux-draw">
+<div class="cap">1. The login page, with a link under the text</div><div class="app"><div class="cen"><div class="logo">Kohaat</div><div class="card"><h2>Logga in eller skapa konto</h2><span class="goo "><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>Fortsätt med Google</span><p class="m sm">Har du inget konto får du ett när du fortsätter. Andra som skapar quiz ser ditt namn när du delar ett quiz.</p><p class="sm"><span class="lk">Så används dina uppgifter</span></p></div><p><span class="lk">Tillbaka</span></p></div></div><div class="cap">2. The start page, with the same link at the very bottom</div><div class="app"><div class="cen"><div class="logo">Kohaat</div><p class="m">Familjens frågesport</p><div class="card"><span class="sm">Spelkod</span><span style="border:1px solid rgb(255 255 255/.25);background:rgb(0 0 0/.25);border-radius:8px;text-align:center;font-size:32px;letter-spacing:.3em;padding:6px;color:rgb(255 255 255/.5)">123456</span><span class="b off" style="text-align:center">Gå med</span></div><p><span class="lk">Logga in för att skapa quiz</span></p><p class="m" style="font-size:12.8px;margin-top:20px">Version 9f451db</p><p style="font-size:12.8px;margin-top:6px"><span class="lk">Så används dina uppgifter</span></p></div></div><div class="cap">3. The page itself</div><div class="app"><div class="pg"><p><span class="lk">← Till startsidan</span></p><h1>Så används dina uppgifter</h1><div><h2 style="font-size:20px">När du spelar</h2><p style="margin-top:4px">Du behöver inget konto. Namnet du spelar med försvinner när spelet är slut.</p></div><div><h2 style="font-size:20px">När du loggar in med Google</h2><p style="margin-top:4px">Kohaat får ditt namn och din e-postadress. Kohaat får aldrig ditt lösenord och ser inget annat i ditt Google-konto.</p></div><div><h2 style="font-size:20px">Vad de används till</h2><p style="margin-top:4px">Uppgifterna används för att logga in dig och för att visa vem som har gjort ett quiz. De lämnas inte vidare. En kaka håller dig inloggad i högst 30 dagar.</p></div><div><h2 style="font-size:20px">Vem som ser dem</h2><p style="margin-top:4px">Andra som skapar quiz ser ditt förnamn när du delar ett quiz. Administratören ser hela ditt namn, din e-postadress och alla dina quiz.</p></div><div><h2 style="font-size:20px">Ta bort dem</h2><p style="margin-top:4px">Skriv till <span class="lk">kontakt@example.com</span> så tas ditt konto bort, med alla dina quiz.</p></div></div></div>
+</div>
+</section>
+<section class="ux-panel" role="tabpanel" id="ux-panel-B" aria-labelledby="ux-tab-B" hidden>
+<div class="ux-intro">
+<h2 class="ux-name">B — no</h2>
+<p class="ux-cost">Google says rmstdope.eu instead of Kohaat, and nobody is told what is kept</p>
+</div>
+<div class="ux-draw">
+<div class="cap">1. The login page, as agreed</div><div class="app"><div class="cen"><div class="logo">Kohaat</div><div class="card"><h2>Logga in eller skapa konto</h2><span class="goo "><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>Fortsätt med Google</span><p class="m sm">Har du inget konto får du ett när du fortsätter. Andra som skapar quiz ser ditt namn när du delar ett quiz.</p></div><p><span class="lk">Tillbaka</span></p></div></div><div class="cap">2. The start page, as today</div><div class="app"><div class="cen"><div class="logo">Kohaat</div><p class="m">Familjens frågesport</p><div class="card"><span class="sm">Spelkod</span><span style="border:1px solid rgb(255 255 255/.25);background:rgb(0 0 0/.25);border-radius:8px;text-align:center;font-size:32px;letter-spacing:.3em;padding:6px;color:rgb(255 255 255/.5)">123456</span><span class="b off" style="text-align:center">Gå med</span></div><p><span class="lk">Logga in för att skapa quiz</span></p><p class="m" style="font-size:12.8px;margin-top:20px">Version 9f451db</p></div></div>
+</div>
+</section>
+</div>
+<script>
+// Tabs: one panel on screen, the left and right arrow keys move between them, nothing persists.
+(function(){
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('.ux-tabs > .ux-tab'));
+  if (!tabs.length) return;
+  var row = tabs[0].parentNode, wrap = row.parentNode;
+  function selected(){ return tabs.findIndex(function(t){ return t.getAttribute('aria-selected') === 'true'; }); }
+  // A faded edge on whichever side has tabs out of view.
+  function fade(){
+    wrap.classList.toggle('ux-more-left', row.scrollLeft > 1);
+    wrap.classList.toggle('ux-more-right', row.scrollLeft + row.clientWidth < row.scrollWidth - 1);
+  }
+  // Scrolls the row alone: scrollIntoView would move the page too.
+  function reveal(tab){
+    var t = tab.getBoundingClientRect(), r = row.getBoundingClientRect();
+    if (t.left < r.left) row.scrollLeft -= r.left - t.left + 16;
+    else if (t.right > r.right) row.scrollLeft += t.right - r.right + 16;
+    fade();
+  }
+  function select(i){
+    tabs.forEach(function(t, n){
+      t.setAttribute('aria-selected', n === i ? 'true' : 'false');
+      t.tabIndex = n === i ? 0 : -1;
+      document.getElementById(t.getAttribute('aria-controls')).hidden = n !== i;
+    });
+    reveal(tabs[i]);
+  }
+  tabs.forEach(function(t, i){ t.addEventListener('click', function(){ select(i); }); });
+  document.addEventListener('keydown', function(e){
+    var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (!step || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    // A control a drawing carries (a field, a button, a slider) keeps its own arrows.
+    if (e.target.closest && e.target.closest('.ux-draw')) return;
+    e.preventDefault();
+    var focused = tabs.indexOf(document.activeElement) >= 0;
+    var i = (selected() + step + tabs.length) % tabs.length;
+    select(i);
+    if (focused) tabs[i].focus({preventScroll: true});
+  });
+  row.addEventListener('scroll', fade);
+  window.addEventListener('resize', fade);
+  window.addEventListener('load', function(){ reveal(tabs[selected()]); });
+  reveal(tabs[selected()]);
+})();
+</script></body></html>
