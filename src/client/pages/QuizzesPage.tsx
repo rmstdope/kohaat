@@ -30,10 +30,12 @@ export function QuizzesPage() {
   const [welcome, setWelcome] = useState<string>();
   const [params, setParams] = useSearchParams();
 
-  // A new account lands on ?welcome. The line stays until the page is left; the address does not keep it.
+  // A new account lands on ?welcome, and signing up to one there was on ?had-account.
+  // The line stays until the page is left; the address does not keep it.
   useEffect(() => {
-    if (!params.has("welcome") || !user) return;
-    setWelcome(texts.quizzes.welcome(user.name));
+    const had = params.has("had-account");
+    if ((!had && !params.has("welcome")) || !user) return;
+    setWelcome((had ? texts.quizzes.hadAccount : texts.quizzes.welcome)(user.name));
     setParams({}, { replace: true });
   }, [params, setParams, user]);
 

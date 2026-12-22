@@ -93,7 +93,7 @@ export function createEmailApi(context: EmailApiContext) {
         return code(request);
       case "POST /api/email/resend":
         await readJson(request);
-        return json({ sent: await signups.resend(token(request), address) });
+        return json(await signups.resend(token(request), address));
     }
     return undefined;
   };

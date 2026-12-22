@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { Link, Navigate, useSearchParams } from "react-router";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { useAuth } from "../auth";
+import { draft } from "../signupDraft";
 import { texts } from "../texts";
 
 /** What the server said when it sent the person back without logging in. */
@@ -11,7 +12,8 @@ export function loginError(code: string | null): string | undefined {
 }
 
 export function LoginPage() {
-  const { user } = useAuth();
+  const { user, emailLogin } = useAuth();
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -43,6 +45,14 @@ export function LoginPage() {
         setError(undefined);
         window.location.assign("/api/auth/google");
       }}
+      onEmail={
+        emailLogin
+          ? () => {
+              draft.password = "";
+              void navigate("/login/email");
+            }
+          : undefined
+      }
     />
   );
 }
@@ -51,13 +61,14 @@ interface LoginViewProps {
   busy: boolean;
   error?: string;
   onContinue(): void;
+  /** Left out where no mail can be sent, and then email is not offered. */
+  onEmail?(): void;
 }
 
-export function LoginView({ busy, error, onContinue }: LoginViewProps) {
+export function LoginView({ busy, error, onContinue, onEmail }: LoginViewProps) {
   return (
     <main className="centered">
       <h1 className="logo">Kohaat</h1>
-      {/* More ways to log in go in this box, beneath the Google button. */}
       <div className="card stack login">
         <h2>{texts.login.title}</h2>
         <div className="row-status" role="alert">
@@ -67,6 +78,11 @@ export function LoginView({ busy, error, onContinue }: LoginViewProps) {
           <GoogleMark />
           {busy ? texts.login.opening : texts.login.google}
         </button>
+        {onEmail && (
+          <button type="button" className="quiet wide" onClick={onEmail}>
+            {texts.email.continue}
+          </button>
+        )}
         <p className="muted small-text">{texts.login.explanation}</p>
         <p className="small-text">
           <Link to="/privacy">{texts.privacy.title}</Link>

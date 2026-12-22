@@ -7,9 +7,11 @@ answers on their phone. Runs at <https://kohaat.rmstdope.eu>.
 
 - **Players** open the site, enter the six-digit game code (or scan the QR
   code on the shared screen) and pick a name. No account is needed.
-- **Creators** log in with Google to write quizzes and start games. The first
-  login makes the account. Others see the creator's first name.
-- The **admin** is the Google account whose address is in `ADMIN_EMAIL`. It can
+- **Creators** log in to write quizzes and start games, with Google (the first
+  login makes the account) or with an email address and a password, after
+  typing the six-digit code mailed to that address. One confirmed address is
+  one account. Others see the creator's first name, or the name they chose.
+- The **admin** is the account whose address is in `ADMIN_EMAIL`. It can
   delete accounts, together with all their quizzes.
 - `/privacy` says how personal data is used.
 - A quiz is private, seen only by its creator and the admin, until its creator
@@ -29,7 +31,7 @@ bun run dev            # server :8080, client with hot reload :5173, stand-in fo
 
 Open <http://localhost:5173>. Logging in goes to a stand-in for Google where you
 type any address and name; `admin@example.com` is the admin with the example
-settings. `bun run start` does not start it: run `bun run dev:google` beside it.
+settings. The code for an email account is written to the server's log. `bun run start` does not start it: run `bun run dev:google` beside it.
 
 | Command | Purpose |
 |---|---|
@@ -84,7 +86,9 @@ A merge to `main` deploys to production, so the fleet's merges do too.
 | Variable | Default | Purpose |
 |---|---|---|
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | none | The Google app; without them nobody can log in |
-| `ADMIN_EMAIL` | none | The address of the admin's Google account |
+| `SMTP_URL`, `MAIL_FROM` | none | The mail service (`smtps://user:password@host:465`) and the sender; without them email accounts are not offered |
+| `MAIL_FAKE` | none | Writes the codes to the log instead; ignored when `NODE_ENV` is `production` |
+| `ADMIN_EMAIL` | none | The address of the admin's account |
 | `CONTACT_EMAIL` | none | Contact address on `/privacy` |
 | `GOOGLE_FAKE_URL` | none | A local stand-in for Google; ignored when `NODE_ENV` is `production` |
 | `DATA_DIR` | `./data` | SQLite database and uploaded images |
@@ -103,6 +107,10 @@ In production the settings live in the server's environment file. The Google
 app is an OAuth client of type "Web application" with the redirect URI
 `https://kohaat.rmstdope.eu/api/auth/google/callback` and the privacy policy
 `https://kohaat.rmstdope.eu/privacy`.
+
+To offer accounts with email, put `SMTP_URL` and `MAIL_FROM` of a mail service
+in the same environment file; any service that speaks SMTP will do. The
+password in `SMTP_URL` must be percent-encoded.
 
 Database migrations in `src/server/db.ts` must stay backward-compatible,
 because a rollback restores the previous image against the migrated database.

@@ -152,7 +152,7 @@ describe("the code", () => {
     expect(await errorOf(await type(who, wrongCode()))).toBe("code-locked");
     expect(await errorOf(await type(who, lastCode()))).toBe("code-locked");
     clock += MINUTE;
-    expect(await (await post(who, "resend")).json()).toEqual({ sent: true });
+    expect(await (await post(who, "resend")).json()).toEqual({ sent: true, waitMs: MINUTE });
     expect((await type(who, lastCode())).status).toBe(200);
   });
 
@@ -161,10 +161,10 @@ describe("the code", () => {
     await signUp(who);
     const first = lastCode();
     clock += MINUTE - 1;
-    expect(await (await post(who, "resend")).json()).toEqual({ sent: false });
+    expect(await (await post(who, "resend")).json()).toEqual({ sent: false, waitMs: 1 });
     expect(mails).toHaveLength(1);
     clock += 1;
-    expect(await (await post(who, "resend")).json()).toEqual({ sent: true });
+    expect(await (await post(who, "resend")).json()).toEqual({ sent: true, waitMs: MINUTE });
     if (first !== lastCode()) expect(await errorOf(await type(who, first))).toBe("code-expired");
     expect((await type(who, lastCode())).status).toBe(200);
   });

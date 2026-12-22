@@ -2,6 +2,8 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import { AuthProvider } from "./auth";
 import { CreatorLayout } from "./pages/CreatorLayout";
 import { AdminPage } from "./pages/AdminPage";
+import { CodePage } from "./pages/CodePage";
+import { EmailLoginPage } from "./pages/EmailLoginPage";
 import { HomePage } from "./pages/HomePage";
 import { HostPage } from "./pages/HostPage";
 import { LoginPage } from "./pages/LoginPage";
@@ -9,6 +11,7 @@ import { PlayPage } from "./pages/PlayPage";
 import { PrivacyPage } from "./pages/PrivacyPage";
 import { QuizEditorPage } from "./pages/QuizEditorPage";
 import { QuizzesPage } from "./pages/QuizzesPage";
+import { SignupPage } from "./pages/SignupPage";
 import { StartGamePage } from "./pages/StartGamePage";
 
 export function App() {
@@ -18,6 +21,9 @@ export function App() {
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/login/email" element={<EmailLoginPage />} />
+          <Route path="/login/email/new" element={<SignupPage />} />
+          <Route path="/login/email/code" element={<CodePage />} />
           <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="/play/:pin" element={<PlayPage />} />
           <Route path="/host/:pin" element={<HostPage />} />

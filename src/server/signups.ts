@@ -113,15 +113,18 @@ export class Signups {
     return { token: this.attach(row.id, token), sent };
   }
 
-  /** A new code on request; false when the last one is less than a minute old. */
-  async resend(token: string | undefined, place: string): Promise<boolean> {
+  /**
+   * A new code on request, unless the last one is less than a minute old. `waitMs` is
+   * how long it is until another may be asked for.
+   */
+  async resend(token: string | undefined, place: string): Promise<{ sent: boolean; waitMs: number }> {
     const row = this.require(token);
-    if (this.now() - row.sent_at < MINUTE_MS && row.wrong_tries < WRONG_TRIES) return false;
+    if (this.justSent(row)) return { sent: false, waitMs: MINUTE_MS - (this.now() - row.sent_at) };
     const booking = this.limit.book(row.email, place, this.now());
-    if (booking === "too-soon") return false;
+    if (booking === "too-soon") return { sent: false, waitMs: MINUTE_MS };
     if (booking === "too-many") throw new HttpError(429, "too-many-codes");
     this.replaceCode(row, await this.send(row.email, booking));
-    return true;
+    return { sent: true, waitMs: MINUTE_MS };
   }
 
   /** The right code makes the account, or gives the one there was its new password. */
