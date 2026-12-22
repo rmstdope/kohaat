@@ -27,6 +27,7 @@ interface QuizRow {
   description: string;
   questions: string;
   updated_at: string;
+  shared: number;
 }
 
 const SELECT = `SELECT quizzes.*, users.username AS owner_name
@@ -34,7 +35,12 @@ const SELECT = `SELECT quizzes.*, users.username AS owner_name
 
 const isJpeg = (bytes: Uint8Array) => bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
 
-/** Quizzes and their images. Everyone logged in may read; owner and admin may change. */
+const byTitle = new Intl.Collator("sv");
+
+/**
+ * Quizzes and their images. A private quiz exists only for its owner and the
+ * admin; a shared one everyone logged in may read. Owner and admin may change.
+ */
 export class Quizzes {
   private readonly imageDir: string;
 
@@ -47,7 +53,9 @@ export class Quizzes {
   }
 
   list(user: User): QuizSummary[] {
-    const rows = this.db.query(`${SELECT} ORDER BY quizzes.title COLLATE NOCASE`).all() as QuizRow[];
+    const rows = (this.db.query(SELECT).all() as QuizRow[])
+      .filter((row) => canSee(row, user))
+      .sort((a, b) => byTitle.compare(a.title, b.title));
     return rows.map((row) => ({
       id: row.id,
       title: row.title,
@@ -56,11 +64,13 @@ export class Quizzes {
       ownerName: row.owner_name,
       canEdit: canEdit(row, user),
       updatedAt: row.updated_at,
+      shared: row.shared === 1,
+      own: row.owner_id === user.id,
     }));
   }
 
   get(id: number, user: User): Quiz {
-    const row = this.row(id);
+    const row = this.row(id, user);
     return {
       id: row.id,
       title: row.title,
@@ -92,6 +102,14 @@ export class Quizzes {
   delete(id: number, user: User): void {
     this.requireEditable(id, user);
     this.db.query("DELETE FROM quizzes WHERE id = ?").run(id);
+  }
+
+  /** The admin may stop another creator's sharing, but not share what was kept private. */
+  setShared(id: number, shared: boolean, user: User): void {
+    const row = this.requireEditable(id, user);
+    const mayShare = row.owner_id === null || row.owner_id === user.id;
+    if (shared && row.shared === 0 && !mayShare) throw new HttpError(403, "forbidden");
+    this.db.query("UPDATE quizzes SET shared = ? WHERE id = ?").run(shared ? 1 : 0, id);
   }
 
   // Images
@@ -178,14 +196,17 @@ export class Quizzes {
     return join(this.imageDir, `${id}.jpg`);
   }
 
-  private row(id: number): QuizRow {
+  /** A quiz the user may not see is answered like one that does not exist. */
+  private row(id: number, user: User): QuizRow {
     const row = this.db.query(`${SELECT} WHERE quizzes.id = ?`).get(id) as QuizRow | null;
-    if (!row) throw new HttpError(404, "not-found");
+    if (!row || !canSee(row, user)) throw new HttpError(404, "not-found");
     return row;
   }
 
-  private requireEditable(id: number, user: User): void {
-    if (!canEdit(this.row(id), user)) throw new HttpError(403, "forbidden");
+  private requireEditable(id: number, user: User): QuizRow {
+    const row = this.row(id, user);
+    if (!canEdit(row, user)) throw new HttpError(403, "forbidden");
+    return row;
   }
 
   private validated(input: unknown): QuizInput {
@@ -197,4 +218,8 @@ export class Quizzes {
 
 function canEdit(row: QuizRow, user: User): boolean {
   return user.isAdmin || row.owner_id === user.id;
+}
+
+function canSee(row: QuizRow, user: User): boolean {
+  return row.shared === 1 || canEdit(row, user);
 }

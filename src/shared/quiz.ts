@@ -50,6 +50,9 @@ export interface QuizSummary {
   ownerName: string | null;
   canEdit: boolean;
   updatedAt: string;
+  shared: boolean;
+  /** Whether the person asking created it. */
+  own: boolean;
 }
 
 export const EXPORT_FORMAT = "kohaat-quiz";

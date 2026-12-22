@@ -49,6 +49,8 @@ async function login(credentials: { username: string; password: string }) {
   };
 }
 
+type Client = Awaited<ReturnType<typeof login>>;
+
 async function userClient(username: string) {
   const adminClient = await login(admin);
   const created = await adminClient.request("POST", "/api/users", { username, password: `${username}-password` });
@@ -83,11 +85,12 @@ describe("quizzes", () => {
     expect((await maja.request("GET", `/api/quizzes/${id}`)).status).toBe(404);
   });
 
-  test("everyone sees and reads all quizzes, but only the owner and the admin change them", async () => {
+  test("everyone sees and reads shared quizzes, but only the owner and the admin change them", async () => {
     const maja = await userClient("Maja");
     const olle = await userClient("Olle");
     const henrik = await login(admin);
     const id = (await maja.request("POST", "/api/quizzes", sample())).body.quiz.id;
+    expect((await maja.request("PUT", `/api/quizzes/${id}/shared`, { shared: true })).status).toBe(200);
 
     expect((await olle.request("GET", "/api/quizzes")).body.quizzes).toEqual([expect.objectContaining({ id, canEdit: false })]);
     expect((await olle.request("GET", `/api/quizzes/${id}`)).body.quiz).toMatchObject({ title: "Djur", canEdit: false });
@@ -131,6 +134,110 @@ describe("quizzes", () => {
   test("quizzes require a login", async () => {
     const response = await fetch(new URL("/api/quizzes", app.url));
     expect(response.status).toBe(401);
+  });
+});
+
+describe("private and shared quizzes", () => {
+  const list = async (client: Client) => (await client.request("GET", "/api/quizzes")).body.quizzes;
+  const share = (client: Client, id: number, shared: unknown) => client.request("PUT", `/api/quizzes/${id}/shared`, { shared });
+  const create = async (client: Client, overrides: Partial<QuizInput> = {}) =>
+    (await client.request("POST", "/api/quizzes", sample(overrides))).body.quiz.id as number;
+  const notFound = { status: 404, body: { error: "not-found" } };
+
+  test("a new quiz is private: only its owner and the admin see it", async () => {
+    const maja = await userClient("Maja");
+    const olle = await userClient("Olle");
+    const henrik = await login(admin);
+    const id = await create(maja);
+
+    expect(await list(maja)).toEqual([expect.objectContaining({ id, shared: false, own: true })]);
+    expect(await list(henrik)).toEqual([expect.objectContaining({ id, shared: false, own: false, canEdit: true })]);
+    expect(await list(olle)).toEqual([]);
+    expect(await olle.request("GET", `/api/quizzes/${id}`)).toMatchObject(notFound);
+    expect(await olle.request("GET", `/api/quizzes/${id}/export`)).toMatchObject(notFound);
+    expect(await olle.request("PUT", `/api/quizzes/${id}`, sample())).toMatchObject(notFound);
+    expect(await olle.request("DELETE", `/api/quizzes/${id}`)).toMatchObject(notFound);
+    expect(await share(olle, id, true)).toMatchObject(notFound);
+    expect(await olle.request("POST", "/api/games", { quizId: id })).toMatchObject(notFound);
+    expect((await henrik.request("GET", `/api/quizzes/${id}/export`)).status).toBe(200);
+  });
+
+  test("the owner shares a quiz and makes it private again", async () => {
+    const maja = await userClient("Maja");
+    const olle = await userClient("Olle");
+    const id = await create(maja);
+
+    expect((await share(maja, id, true)).status).toBe(200);
+    expect(await list(olle)).toEqual([expect.objectContaining({ id, shared: true, own: false, canEdit: false })]);
+    expect((await olle.request("POST", "/api/games", { quizId: id })).status).toBe(201);
+    expect((await share(olle, id, false)).status).toBe(403);
+
+    expect((await share(maja, id, false)).status).toBe(200);
+    expect(await list(olle)).toEqual([]);
+  });
+
+  test("the admin can stop another's sharing but not share what its creator kept private", async () => {
+    const maja = await userClient("Maja");
+    const henrik = await login(admin);
+    const id = await create(maja);
+    expect((await share(henrik, id, true)).status).toBe(403);
+
+    await share(maja, id, true);
+    expect((await share(henrik, id, false)).status).toBe(200);
+    expect((await share(henrik, id, true)).status).toBe(403);
+
+    const own = await create(henrik);
+    expect((await share(henrik, own, true)).status).toBe(200);
+    expect((await share(henrik, own, false)).status).toBe(200);
+  });
+
+  test("the admin decides both ways for a quiz whose creator has no account", async () => {
+    const maja = await userClient("Maja");
+    const henrik = await login(admin);
+    const id = await create(maja);
+    const users = (await henrik.request("GET", "/api/users")).body.users;
+    await henrik.request("DELETE", `/api/users/${users.find((user: any) => user.username === "Maja").id}`);
+
+    expect((await share(henrik, id, true)).status).toBe(200);
+    expect((await share(henrik, id, false)).status).toBe(200);
+  });
+
+  test("sharing needs a yes or a no", async () => {
+    const maja = await userClient("Maja");
+    const id = await create(maja);
+    expect(await share(maja, id, "yes")).toMatchObject({ status: 400, body: { error: "bad-request" } });
+  });
+
+  test("saving a quiz leaves its sharing as it was", async () => {
+    const maja = await userClient("Maja");
+    const id = await create(maja);
+    await share(maja, id, true);
+    await maja.request("PUT", `/api/quizzes/${id}`, { ...sample(), shared: false });
+    expect(await list(maja)).toEqual([expect.objectContaining({ shared: true })]);
+  });
+
+  test("an imported quiz is private", async () => {
+    const maja = await userClient("Maja");
+    const olle = await userClient("Olle");
+    await maja.request("POST", "/api/quizzes/import", { format: "kohaat-quiz", version: 1, shared: true, ...sample() });
+    expect(await list(maja)).toEqual([expect.objectContaining({ shared: false })]);
+    expect(await list(olle)).toEqual([]);
+  });
+
+  test("a game in progress keeps its quiz when it is made private", async () => {
+    const maja = await userClient("Maja");
+    const olle = await userClient("Olle");
+    const id = await create(maja);
+    await share(maja, id, true);
+    const { pin } = (await olle.request("POST", "/api/games", { quizId: id })).body;
+    await share(maja, id, false);
+    expect((await olle.request("GET", `/api/games/${pin}`)).body).toEqual({ quizTitle: "Djur", isHost: true });
+  });
+
+  test("quizzes are listed in Swedish A–Ö order", async () => {
+    const maja = await userClient("Maja");
+    for (const title of ["Örter", "ängar", "Zebror", "Åar", "bin"]) await create(maja, { title });
+    expect((await list(maja)).map((quiz: any) => quiz.title)).toEqual(["bin", "Zebror", "Åar", "ängar", "Örter"]);
   });
 });
 
@@ -190,6 +297,7 @@ describe("export and import", () => {
     const imageId = (await maja.upload(jpeg)).body.imageId as string;
     const questions = [{ ...sample().questions[0]!, imageId }, { ...sample().questions[0]!, text: "Utan bild?" }];
     const id = (await maja.request("POST", "/api/quizzes", sample({ questions }))).body.quiz.id;
+    await maja.request("PUT", `/api/quizzes/${id}/shared`, { shared: true });
 
     const exported = (await maja.request("GET", `/api/quizzes/${id}/export`)).body;
     expect(exported).toMatchObject({ format: "kohaat-quiz", version: 1, title: "Djur" });
