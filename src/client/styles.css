@@ -311,6 +311,51 @@ button.quiet.danger {
   outline-offset: 2px;
 }
 
+/* The list of quizzes */
+
+.page-title {
+  flex: 1 0 auto;
+}
+
+.group-title {
+  margin-top: 0.75rem;
+}
+
+.quiz-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+/* The title wraps beside the choice; the choice moves beneath only when there is no room. */
+.quiz-title {
+  flex: 1 1 12rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sharing-choice {
+  display: flex;
+}
+
+/* Two parts of one control. */
+.sharing-choice .segment {
+  min-width: 0;
+  padding: 0.35rem 0.9rem;
+  border-radius: 0.5rem 0 0 0.5rem;
+}
+
+.sharing-choice .segment + .segment {
+  border-left: 0;
+  border-radius: 0 0.5rem 0.5rem 0;
+}
+
+/* Empty, it takes no room but stays in place so that what appears in it is read out. */
+.row-status:empty {
+  position: absolute;
+}
+
 /* Opening a game */
 
 .long-title {

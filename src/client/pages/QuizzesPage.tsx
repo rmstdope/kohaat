@@ -1,26 +1,45 @@
-import { type ChangeEvent, useCallback, useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router";
 import type { Quiz, QuizSummary } from "../../shared/quiz";
-import { api, errorMessage } from "../api";
+import { ApiError, api, errorMessage } from "../api";
+import { useAuth } from "../auth";
 import { downloadJson } from "../image";
+import { type Row, asksFirst, placeRows, sharingLine } from "../quizList";
 import { texts } from "../texts";
+import { type Line, QuizzesView } from "./QuizzesView";
+
+/** Where in a row the keyboard focus is to go once the row has been drawn again. */
+const FOCUS = {
+  question: ".sharing-question button",
+  choice: ".sharing-choice input:checked",
+  firstAction: ".row-actions :is(a, button:not(:disabled))",
+};
 
 export function QuizzesPage() {
-  const [quizzes, setQuizzes] = useState<QuizSummary[]>();
+  const { user } = useAuth();
+  const [rows, setRows] = useState<Row[]>();
   const [error, setError] = useState<string>();
   const [notice, setNotice] = useState<string>();
+  const [line, setLine] = useState<Line>();
+  const [asking, setAsking] = useState<number>();
   const [deleting, setDeleting] = useState<number>();
-  const fileInput = useRef<HTMLInputElement>(null);
+  const [focus, setFocus] = useState<{ quizId: number; selector: string }>();
+  /** Only the latest choice gets to say something in its row. */
+  const latestChoice = useRef(0);
   const navigate = useNavigate();
 
   const load = useCallback(async () => {
     const result = await api<{ quizzes: QuizSummary[] }>("GET", "/api/quizzes");
-    setQuizzes(result.quizzes);
+    setRows((previous) => placeRows(previous, result.quizzes));
   }, []);
 
   useEffect(() => {
     load().catch((caught) => setError(errorMessage(caught)));
   }, [load]);
+
+  useEffect(() => {
+    if (focus) document.querySelector<HTMLElement>(`[data-quiz="${focus.quizId}"] ${focus.selector}`)?.focus();
+  }, [focus]);
 
   /** Runs a change, then reloads the list and shows the outcome. */
   const perform = async (change: () => Promise<string>) => {
@@ -36,10 +55,7 @@ export function QuizzesPage() {
     setDeleting(undefined);
   };
 
-  const importFile = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
+  const importFile = (file: File) => {
     void perform(async () => {
       let content: unknown;
       try {
@@ -52,92 +68,76 @@ export function QuizzesPage() {
     });
   };
 
-  const exportQuiz = (quiz: QuizSummary) => {
+  const exportQuiz = (quiz: Row) => {
     setError(undefined);
     const fileName = `${quiz.title.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "quiz"}.kohaat.json`;
-    downloadJson(`/api/quizzes/${quiz.id}/export`, fileName).catch((caught) => setError(errorMessage(caught)));
+    downloadJson(`/api/quizzes/${quiz.id}/export`, fileName).catch((caught) => {
+      if (caught instanceof ApiError && caught.code === "not-found") setLine({ quizId: quiz.id, kind: "failed", text: texts.quizzes.gone });
+      else setError(errorMessage(caught));
+    });
+  };
+
+  const update = (id: number, change: Partial<Row>) => setRows((previous) => previous?.map((row) => (row.id === id ? { ...row, ...change } : row)));
+
+  const share = async (row: Row, shared: boolean) => {
+    const choice = latestChoice.current;
+    const say = (said: Omit<Line, "quizId">) => {
+      if (choice === latestChoice.current) setLine({ quizId: row.id, ...said });
+    };
+    update(row.id, { shared, pending: true });
+    try {
+      await api("PUT", `/api/quizzes/${row.id}/shared`, { shared });
+      update(row.id, { pending: false });
+      say({ kind: "sharing", text: sharingLine(row, shared, user?.isAdmin ?? false) });
+    } catch {
+      update(row.id, { shared: row.shared, pending: false });
+      say({ kind: "failed", text: texts.quizzes.changeFailed });
+    }
+  };
+
+  const newChoice = () => {
+    latestChoice.current++;
+    setLine(undefined);
+    setAsking(undefined);
   };
 
   return (
-    <>
-      <div className="row">
-        <h1>{texts.quizzes.title}</h1>
-        <span className="spacer" />
-        <button type="button" className="quiet" onClick={() => fileInput.current?.click()}>
-          {texts.quizzes.import}
-        </button>
-        <input ref={fileInput} type="file" accept=".json,application/json" hidden onChange={importFile} />
-        <Link to="/quizzes/new" className="button">
-          {texts.quizzes.create}
-        </Link>
-      </div>
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-      {notice && (
-        <p className="notice" role="status">
-          {notice}
-        </p>
-      )}
-
-      {quizzes === undefined ? (
-        <p>{texts.loading}</p>
-      ) : quizzes.length === 0 ? (
-        <p>{texts.quizzes.empty}</p>
-      ) : (
-        <ul className="rows">
-          {quizzes.map((quiz) => (
-            <li key={quiz.id} className="card">
-              <div className="row">
-                <div className="grow">
-                  <strong>{quiz.title}</strong>
-                  <div className="muted">
-                    {texts.quizzes.questionCount(quiz.questionCount)}
-                    {quiz.ownerName && ` · ${texts.quizzes.by(quiz.ownerName)}`}
-                  </div>
-                  {quiz.description && <div>{quiz.description}</div>}
-                </div>
-                <button type="button" disabled={quiz.questionCount === 0} onClick={() => navigate(`/quizzes/${quiz.id}/start`)}>
-                  {texts.quizzes.start}
-                </button>
-                <Link to={`/quizzes/${quiz.id}`} className="button quiet">
-                  {quiz.canEdit ? texts.quizzes.edit : texts.quizzes.view}
-                </Link>
-                <button type="button" className="quiet" onClick={() => exportQuiz(quiz)}>
-                  {texts.quizzes.export}
-                </button>
-                {quiz.canEdit && (
-                  <button type="button" className="quiet danger" onClick={() => setDeleting(quiz.id)}>
-                    {texts.quizzes.delete}
-                  </button>
-                )}
-              </div>
-              {deleting === quiz.id && (
-                <div className="row">
-                  <span className="grow">{texts.quizzes.confirmDelete(quiz.title)}</span>
-                  <button
-                    type="button"
-                    className="danger"
-                    onClick={() =>
-                      void perform(async () => {
-                        await api("DELETE", `/api/quizzes/${quiz.id}`);
-                        return texts.quizzes.deleted(quiz.title);
-                      })
-                    }
-                  >
-                    {texts.quizzes.confirmYes}
-                  </button>
-                  <button type="button" className="quiet" onClick={() => setDeleting(undefined)}>
-                    {texts.quizzes.cancel}
-                  </button>
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-    </>
+    <QuizzesView
+      rows={rows}
+      error={error}
+      notice={notice}
+      line={line}
+      asking={asking}
+      deleting={deleting}
+      onImport={importFile}
+      onStart={(row) => void navigate(`/quizzes/${row.id}/start`)}
+      onExport={exportQuiz}
+      onChoose={(row, shared) => {
+        newChoice();
+        if (asksFirst(row, shared)) {
+          setAsking(row.id);
+          setFocus({ quizId: row.id, selector: FOCUS.question });
+        } else {
+          void share(row, shared);
+        }
+      }}
+      onStopSharing={(row) => {
+        newChoice();
+        setFocus({ quizId: row.id, selector: FOCUS.firstAction });
+        void share(row, false);
+      }}
+      onKeepSharing={(row) => {
+        setAsking(undefined);
+        setFocus({ quizId: row.id, selector: FOCUS.choice });
+      }}
+      onAskDelete={(row) => setDeleting(row.id)}
+      onDelete={(row) =>
+        void perform(async () => {
+          await api("DELETE", `/api/quizzes/${row.id}`);
+          return texts.quizzes.deleted(row.title);
+        })
+      }
+      onCancelDelete={() => setDeleting(undefined)}
+    />
   );
 }

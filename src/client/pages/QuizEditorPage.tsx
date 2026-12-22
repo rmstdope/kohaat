@@ -16,9 +16,10 @@ import {
   newQuestion,
   validateQuiz,
 } from "../../shared/quiz";
-import { api, errorMessage } from "../api";
+import { ApiError, api, errorMessage } from "../api";
 import { imageUrl, uploadImage } from "../image";
 import { texts } from "../texts";
+import { QuizGone } from "./QuizGone";
 
 /** A question being edited; the key keeps React's list items stable while reordering. */
 type DraftQuestion = Question & { key: number };
@@ -50,6 +51,7 @@ export function QuizEditorPage() {
   const [readOnly, setReadOnly] = useState(false);
   const [error, setError] = useState<string>();
   const [saving, setSaving] = useState(false);
+  const [gone, setGone] = useState(false);
 
   useEffect(() => {
     if (quizId === undefined) {
@@ -65,7 +67,10 @@ export function QuizEditorPage() {
         setSavedState(serialize(loaded));
         setReadOnly(!quiz.canEdit);
       })
-      .catch((caught) => setError(errorMessage(caught)));
+      .catch((caught) => {
+        if (caught instanceof ApiError && caught.code === "not-found") setGone(true);
+        else setError(errorMessage(caught));
+      });
   }, [quizId]);
 
   const dirty = draft !== undefined && serialize(draft) !== savedState;
@@ -76,6 +81,8 @@ export function QuizEditorPage() {
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
+
+  if (gone) return <QuizGone />;
 
   if (!draft) {
     return error ? (
