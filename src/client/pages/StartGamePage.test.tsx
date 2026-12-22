@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import type { StartChoices } from "../gameSettings";
+import { texts } from "../texts";
 import { StartGameView, type StartGameViewProps } from "./StartGamePage";
 
 const choices: StartChoices = {
@@ -136,7 +137,7 @@ test("a failed open keeps the choices and says so in the strip with the button",
 });
 
 test("a quiz that is gone or cannot be loaded shows a message and no settings", () => {
-  for (const message of ["Quizet finns inte längre.", "Något gick fel. Försök igen."]) {
+  for (const message of [texts.quizzes.gone, "Något gick fel. Försök igen."]) {
     const html = render({ quiz: { name: "unavailable", message } });
     expect(html).toContain("← Tillbaka till alla quiz");
     expect(html).toContain(message);

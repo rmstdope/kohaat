@@ -24,7 +24,7 @@ export function QuizzesPage() {
   const [asking, setAsking] = useState<number>();
   const [deleting, setDeleting] = useState<number>();
   const [focus, setFocus] = useState<{ quizId: number; selector: string }>();
-  /** Only the latest choice gets to say something in its row. */
+  /** Only the latest choice says who sees its quiz; a failure is always said. */
   const latestChoice = useRef(0);
   const navigate = useNavigate();
 
@@ -81,22 +81,21 @@ export function QuizzesPage() {
 
   const share = async (row: Row, shared: boolean) => {
     const choice = latestChoice.current;
-    const say = (said: Omit<Line, "quizId">) => {
-      if (choice === latestChoice.current) setLine({ quizId: row.id, ...said });
-    };
     update(row.id, { shared, pending: true });
     try {
       await api("PUT", `/api/quizzes/${row.id}/shared`, { shared });
       update(row.id, { pending: false });
-      say({ kind: "sharing", text: sharingLine(row, shared, user?.isAdmin ?? false) });
+      if (choice === latestChoice.current) setLine({ quizId: row.id, kind: "sharing", text: sharingLine(row, shared, user?.isAdmin ?? false) });
     } catch {
       update(row.id, { shared: row.shared, pending: false });
-      say({ kind: "failed", text: texts.quizzes.changeFailed });
+      setLine({ quizId: row.id, kind: "failed", text: texts.quizzes.changeFailed });
     }
   };
 
   const newChoice = () => {
     latestChoice.current++;
+    // The message above the list may say what this choice makes untrue ("Det är privat.").
+    setNotice(undefined);
     setLine(undefined);
     setAsking(undefined);
   };
