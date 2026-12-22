@@ -193,6 +193,15 @@ export function createApi(context: ApiContext): Api {
       });
     }
 
+    const sharedMatch = /^\/api\/quizzes\/(\d+)\/shared$/.exec(pathname);
+    if (sharedMatch && method === "PUT") {
+      const user = requireUser(request);
+      const { shared } = await readJson(request);
+      if (typeof shared !== "boolean") throw new HttpError(400, "bad-request");
+      quizzes.setShared(Number(sharedMatch[1]), shared, user);
+      return json({});
+    }
+
     const quizMatch = /^\/api\/quizzes\/(\d+)(\/export)?$/.exec(pathname);
     if (quizMatch) {
       const user = requireUser(request);

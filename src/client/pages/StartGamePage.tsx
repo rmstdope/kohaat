@@ -53,7 +53,7 @@ export function StartGamePage() {
       .catch((caught) => {
         if (!current) return;
         if (errorCode(caught) === "unauthorized") leave();
-        else setQuiz({ name: "unavailable", message: errorCode(caught) === "not-found" ? texts.start.gone : texts.unknownError });
+        else setQuiz({ name: "unavailable", message: errorCode(caught) === "not-found" ? texts.quizzes.gone : texts.unknownError });
       });
     return () => {
       current = false;
@@ -75,7 +75,7 @@ export function StartGamePage() {
         if (!present.current) return;
         const code = errorCode(caught);
         if (code === "unauthorized") leave();
-        else if (code === "not-found") setQuiz({ name: "unavailable", message: texts.start.gone });
+        else if (code === "not-found") setQuiz({ name: "unavailable", message: texts.quizzes.gone });
         else if (code === "quiz-empty") setQuiz((previous) => (previous.name === "ready" ? { ...previous, questionCount: 0 } : previous));
         else setError(texts.unknownError);
         setOpening(false);

@@ -36,6 +36,11 @@ const migrations: string[][] = [
        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
      ) STRICT`,
   ],
+  [
+    // A new quiz is private. Those from before sharing existed stay visible to everyone.
+    `ALTER TABLE quizzes ADD COLUMN shared INTEGER NOT NULL DEFAULT 0`,
+    `UPDATE quizzes SET shared = 1`,
+  ],
 ];
 
 export function openDatabase(dataDir: string): Database {
