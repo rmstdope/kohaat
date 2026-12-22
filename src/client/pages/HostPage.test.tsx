@@ -29,6 +29,9 @@ const render = (view: HostView, connected = true) =>
 /** The buttons' words, in Tab order. */
 const buttons = (html: string) => [...html.matchAll(/<button[^>]*>([^<]*)<\/button>/g)].map(([, words]) => words);
 
+/** The markup without what only says where a line may break. */
+const words = (html: string) => html.replace(/<span class="unbroken">([^<]*)<\/span>/g, "$1").replaceAll("<!-- -->", "");
+
 test("a screen that waits for the creator has only the button to go on", () => {
   const html = render(reveal);
   expect(buttons(html)).toEqual(["Visa ställningen"]);
@@ -61,9 +64,37 @@ test("a shared place is one line with everyone named and the points once", () =>
   const standings = [line(1, 3000, "Elsa", "Olle"), line(3, 2000, "Farmor")];
   const scoreboard = render({ phase: "scoreboard", question, standings });
   expect(scoreboard.match(/<li/g)).toHaveLength(2);
-  expect(scoreboard).toContain("<strong>Elsa, Olle</strong><span>3000</span>");
+  expect(words(scoreboard)).toContain("<strong>Elsa, Olle</strong><span>3000</span>");
   const podium = render({ phase: "podium", quizTitle: "Midsommar", standings, playerCount: 3 });
   expect(podium.match(/<li/g)).toHaveLength(2);
-  expect(podium).toContain("<strong>Elsa, Olle</strong><span>3000 poäng</span>");
+  expect(words(podium)).toContain("<strong>Elsa, Olle</strong><span>3000 poäng</span>");
   expect(podium).toContain('class="place-3"');
+});
+
+test("a comma is held to the name before it, so no line can start with one", () => {
+  const standings = [line(1, 3000, "Elsa", "Kusin Vera", "Bo 🇸🇪", "Olle")];
+  for (const view of [
+    { phase: "scoreboard", question, standings },
+    { phase: "podium", quizTitle: "Midsommar", standings, playerCount: 4 },
+  ] satisfies HostView[]) {
+    const html = render(view);
+    expect([...html.matchAll(/<span class="unbroken">([^<]*)<\/span>/g)].map(([, held]) => held)).toEqual(["a,", "a,", "🇸🇪,"]);
+    expect(words(html)).toContain("<strong>Elsa, Kusin Vera, Bo 🇸🇪, Olle</strong>");
+  }
+});
+
+// Firefox before 125 is within what the build targets, and every page loads this module.
+test("a browser without Intl.Segmenter loads the page and holds the commas", async () => {
+  const segmenter = Intl.Segmenter;
+  Reflect.deleteProperty(Intl, "Segmenter");
+  try {
+    // A query makes this a fresh copy of the module, loaded without the segmenter.
+    const fresh: string = "./HostPage.tsx?without-segmenter";
+    const page: typeof import("./HostPage") = await import(fresh);
+    const view: HostView = { phase: "scoreboard", question, standings: [line(1, 3000, "Elsa", "Olle")] };
+    const html = renderToStaticMarkup(<page.HostPhase pin="123456" view={view} send={() => {}} connected />);
+    expect(html).toContain('<span class="unbroken">a,</span>');
+  } finally {
+    Reflect.set(Intl, "Segmenter", segmenter);
+  }
 });

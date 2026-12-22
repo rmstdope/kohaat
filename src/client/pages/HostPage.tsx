@@ -1,5 +1,5 @@
 import QRCode from "qrcode";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useParams } from "react-router";
 import type { GameInfo, HostMessage, ScreenRef } from "../../shared/protocol";
 import { DEFAULT_THEME, type ThemeId } from "../../shared/themes";
@@ -185,7 +185,9 @@ export function HostPhase({ pin, view, send, connected }: HostPhaseProps) {
               // The winner is revealed last.
               <li key={standing.players[0]!.playerId} className={`place-${standing.rank}`} style={stagger(view.standings.length - 1 - index)}>
                 <span className="place">{standing.rank}</span>
-                <strong>{names(standing)}</strong>
+                <strong>
+                  <Names players={standing.players} />
+                </strong>
                 <span>{texts.play.points(standing.score)}</span>
               </li>
             ))}
@@ -269,8 +271,33 @@ function QuestionImage({ question }: { question: QuestionView }) {
   return question.imageId ? <img className="host-image" src={imageUrl(question.imageId)} alt="" /> : <div className="host-image" />;
 }
 
-/** Everyone on one line of the standings. */
-const names = (line: Standing) => line.players.map((player) => player.nickname).join(", ");
+/**
+ * The last character as a person counts them, so that a flag is not cut in two.
+ * A browser without Intl.Segmenter gets the last code point; asked for here and
+ * not when the module loads, since that would leave every page blank there.
+ */
+function lastCharacter(text: string): string {
+  const characters = typeof Intl.Segmenter === "function" ? Array.from(new Intl.Segmenter().segment(text), (part) => part.segment) : Array.from(text);
+  return characters.at(-1) ?? "";
+}
+
+/**
+ * Everyone on one line of the standings. A comma is held to the last character
+ * of its name, so that even a name too wide for the line cannot leave it to
+ * start the next one.
+ */
+function Names({ players }: { players: Standing["players"] }) {
+  return players.map(({ playerId, nickname }, index) => {
+    if (index === players.length - 1) return <Fragment key={playerId}>{nickname}</Fragment>;
+    const last = lastCharacter(nickname);
+    return (
+      <Fragment key={playerId}>
+        {nickname.slice(0, nickname.length - last.length)}
+        <span className="unbroken">{`${last},`}</span>{" "}
+      </Fragment>
+    );
+  });
+}
 
 const ON_FROM_REVEAL = {
   scoreboard: texts.host.showScoreboard,
@@ -344,7 +371,9 @@ function StandingsList({ standings }: { standings: Standing[] }) {
       {standings.map((standing, index) => (
         <li key={standing.players[0]!.playerId} style={stagger(index)}>
           <span className="place">{standing.rank}</span>
-          <strong>{names(standing)}</strong>
+          <strong>
+            <Names players={standing.players} />
+          </strong>
           <span>{standing.score}</span>
         </li>
       ))}

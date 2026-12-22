@@ -417,6 +417,11 @@ img.host-image {
   overflow-wrap: anywhere;
 }
 
+/* The end of a name and the comma after it. */
+.unbroken {
+  white-space: nowrap;
+}
+
 .standings li > :last-child,
 .podium li > :last-child {
   white-space: nowrap;
