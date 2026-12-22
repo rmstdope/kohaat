@@ -28,6 +28,12 @@ export class RateLimiter {
     return window !== undefined && now - window.startedAt < this.windowMs && window.count >= this.limit;
   }
 
+  /** Takes back one attempt, for one that turned out to be right. */
+  forgive(key: string): void {
+    const window = this.windows.get(key);
+    if (window && window.count > 0) window.count -= 1;
+  }
+
   reset(key: string): void {
     this.windows.delete(key);
   }

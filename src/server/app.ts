@@ -8,7 +8,9 @@ import { PIN_LENGTH } from "../shared/protocol";
 import type { GoogleConfig } from "./google";
 import { Games, type SocketData } from "./games";
 import { clientAddress, isCrossSite } from "./http";
+import type { Mailer } from "./mail";
 import { Quizzes } from "./quizzes";
+import { Signups } from "./signups";
 
 export interface AppOptions {
   port: number;
@@ -19,7 +21,9 @@ export interface AppOptions {
   staticDir?: string;
   /** Logging in with Google; nobody can log in without it. */
   google?: GoogleConfig;
-  /** The Google account with this address is the admin. */
+  /** Sends the codes; without it nobody can make an account with email. */
+  mailer?: Mailer;
+  /** The account with this address is the admin. */
   adminEmail?: string;
   /** Shown on the page about personal data. */
   contactEmail?: string;
@@ -37,6 +41,8 @@ export interface App {
 }
 
 const noStore = { "Cache-Control": "no-store" };
+/** How often day-old sign-ups are deleted. */
+const SWEEP_MS = 10 * 60 * 1000;
 
 export async function startApp(options: AppOptions): Promise<App> {
   const db = openDatabase(options.dataDir);
@@ -46,7 +52,20 @@ export async function startApp(options: AppOptions): Promise<App> {
   const quizzes = new Quizzes(db, options.dataDir);
   quizzes.collectImages(now());
   const games = new Games({ now, introMs: options.introMs, randomInt: options.randomInt });
-  const api = createApi({ accounts, quizzes, games, status, now, google: options.google, contactEmail: options.contactEmail });
+  const signups = new Signups(db, accounts, options.mailer, now);
+  signups.sweep();
+  const sweeping = setInterval(() => signups.sweep(), SWEEP_MS);
+  const api = createApi({
+    accounts,
+    quizzes,
+    games,
+    status,
+    now,
+    google: options.google,
+    contactEmail: options.contactEmail,
+    signups,
+    emailLogin: options.mailer !== undefined,
+  });
   const pinPattern = new RegExp(`^\\d{${PIN_LENGTH}}$`);
 
   const server = Bun.serve<SocketData>({
@@ -107,6 +126,7 @@ export async function startApp(options: AppOptions): Promise<App> {
   return {
     url: server.url,
     async stop() {
+      clearInterval(sweeping);
       games.stop();
       await server.stop(true);
       db.close();

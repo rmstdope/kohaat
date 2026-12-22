@@ -28,7 +28,32 @@ export type ApiErrorCode =
   | "image-too-large"
   | "import-invalid"
   | "quiz-empty"
-  | "game-not-found";
+  | "game-not-found"
+  | "login-failed"
+  | "mail-failed"
+  | "too-many-codes"
+  | "code-wrong"
+  | "code-locked"
+  | "code-expired"
+  | "signup-gone";
+
+/** Who is logged in, and whether an account can be made with email here. */
+export interface MeResponse {
+  user: User | null;
+  /** A service that sends the codes is set up. */
+  emailLogin: boolean;
+}
+
+/** A password logs in, or the address first has to be confirmed with the code. */
+export type EmailLoginResponse =
+  | { next: "quizzes" }
+  | { next: "code"; email: string; unconfirmed: boolean };
+
+/** A sign-up waiting for its code, as far as the browser that started it may know it. */
+export interface PendingSignup {
+  email: string;
+  name: string;
+}
 
 export interface ApiErrorBody {
   error: ApiErrorCode;
