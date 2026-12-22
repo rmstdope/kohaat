@@ -9,6 +9,8 @@ answers on their phone. Runs at <https://kohaat.rmstdope.eu>.
   code on the shared screen) and pick a name. No account is needed.
 - **Creators** log in to write quizzes and start games. The admin account
   comes from the server's environment and creates all other accounts.
+- A quiz is private, seen only by its creator and the admin, until its creator
+  shares it with every creator. Only the creator and the admin can change it.
 - A game lives in the server's memory. Quizzes, accounts and images are stored
   in SQLite and on disk under the data directory.
 
