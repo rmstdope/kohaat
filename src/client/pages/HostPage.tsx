@@ -271,7 +271,15 @@ function QuestionImage({ question }: { question: QuestionView }) {
   return question.imageId ? <img className="host-image" src={imageUrl(question.imageId)} alt="" /> : <div className="host-image" />;
 }
 
-const graphemes = new Intl.Segmenter();
+/**
+ * The last character as a person counts them, so that a flag is not cut in two.
+ * A browser without Intl.Segmenter gets the last code point; asked for here and
+ * not when the module loads, since that would leave every page blank there.
+ */
+function lastCharacter(text: string): string {
+  const characters = typeof Intl.Segmenter === "function" ? Array.from(new Intl.Segmenter().segment(text), (part) => part.segment) : Array.from(text);
+  return characters.at(-1) ?? "";
+}
 
 /**
  * Everyone on one line of the standings. A comma is held to the last character
@@ -281,7 +289,7 @@ const graphemes = new Intl.Segmenter();
 function Names({ players }: { players: Standing["players"] }) {
   return players.map(({ playerId, nickname }, index) => {
     if (index === players.length - 1) return <Fragment key={playerId}>{nickname}</Fragment>;
-    const last = [...graphemes.segment(nickname)].at(-1)?.segment ?? "";
+    const last = lastCharacter(nickname);
     return (
       <Fragment key={playerId}>
         {nickname.slice(0, nickname.length - last.length)}

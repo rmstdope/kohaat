@@ -82,3 +82,19 @@ test("a comma is held to the name before it, so no line can start with one", () 
     expect(words(html)).toContain("<strong>Elsa, Kusin Vera, Bo 🇸🇪, Olle</strong>");
   }
 });
+
+// Firefox before 125 is within what the build targets, and every page loads this module.
+test("a browser without Intl.Segmenter loads the page and holds the commas", async () => {
+  const segmenter = Intl.Segmenter;
+  Reflect.deleteProperty(Intl, "Segmenter");
+  try {
+    // A query makes this a fresh copy of the module, loaded without the segmenter.
+    const fresh: string = "./HostPage.tsx?without-segmenter";
+    const page: typeof import("./HostPage") = await import(fresh);
+    const view: HostView = { phase: "scoreboard", question, standings: [line(1, 3000, "Elsa", "Olle")] };
+    const html = renderToStaticMarkup(<page.HostPhase pin="123456" view={view} send={() => {}} connected />);
+    expect(html).toContain('<span class="unbroken">a,</span>');
+  } finally {
+    Reflect.set(Intl, "Segmenter", segmenter);
+  }
+});
