@@ -91,8 +91,8 @@ test("the stand-in shows a page to choose an account, and only returns to this m
 });
 
 test("the stand-in is never used in production", () => {
-  const env = { GOOGLE_FAKE_URL: "http://127.0.0.1:8090", GOOGLE_CLIENT_ID: "id", GOOGLE_CLIENT_SECRET: "s" };
-  expect(googleFromEnv(env)?.authUrl).toBe("http://127.0.0.1:8090/auth");
+  const env = { GOOGLE_FAKE_URL: "http://127.0.0.1:8790", GOOGLE_CLIENT_ID: "id", GOOGLE_CLIENT_SECRET: "s" };
+  expect(googleFromEnv(env)?.authUrl).toBe("http://127.0.0.1:8790/auth");
   expect(googleFromEnv({ ...env, NODE_ENV: "production" })).toEqual({ clientId: "id", clientSecret: "s", ...GOOGLE_ENDPOINTS });
   expect(googleFromEnv({ GOOGLE_FAKE_URL: env.GOOGLE_FAKE_URL, NODE_ENV: "production" })).toBeUndefined();
   expect(googleFromEnv({ GOOGLE_CLIENT_ID: "id" })).toBeUndefined();

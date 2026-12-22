@@ -76,7 +76,7 @@ there.
    creator, new the first time. **Never open `kohaat.rmstdope.eu`, and never use, ask for or type a
    real person's Google password or a production secret.** Everything is verified on this machine.
 2. **Three ports.** `bun run dev` starts the client on 5173, the server on 8080 and the stand-in
-   on 8090. Check them with `lsof -nP -iTCP:<port> -sTCP:LISTEN` before starting. With
+   on 8790. Check them with `lsof -nP -iTCP:<port> -sTCP:LISTEN` before starting. With
    `bun run start` (below), run `bun run dev:google` beside it.
 3. **Start** `bun run dev` as declared, and wait for both `Kohaat listening on` and Vite's `Local:`
    line.

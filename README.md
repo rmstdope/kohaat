@@ -24,7 +24,7 @@ Requires [Bun](https://bun.sh) 1.4.
 ```sh
 bun install
 cp .env.example .env   # local settings
-bun run dev            # server :8080, client with hot reload :5173, stand-in for Google :8090
+bun run dev            # server :8080, client with hot reload :5173, stand-in for Google :8790
 ```
 
 Open <http://localhost:5173>. Logging in goes to a stand-in for Google where you

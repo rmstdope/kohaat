@@ -99,7 +99,7 @@ export function startFakeGoogle(port: number): FakeGoogle {
 }
 
 if (import.meta.main) {
-  const url = new URL(process.env.GOOGLE_FAKE_URL ?? "http://127.0.0.1:8090");
-  startFakeGoogle(Number(url.port || 8090));
+  const url = new URL(process.env.GOOGLE_FAKE_URL ?? "http://127.0.0.1:8790");
+  startFakeGoogle(Number(url.port || 8790));
   console.log(`Stand-in for Google listening on ${url.origin}`);
 }
