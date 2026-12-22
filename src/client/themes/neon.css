@@ -664,13 +664,6 @@
   box-shadow: -0.4em 0 1.2em -0.4em rgb(0 240 255 / 0.7);
 }
 
-/* These letters are wide: long winners' lines widen the list before they grow taller. */
-.game[data-theme="neon"] .podium {
-  width: fit-content;
-  min-width: min(100%, 26em);
-  max-width: min(100%, 40em);
-}
-
 .game[data-theme="neon"] .standings li {
   animation: neon-slide-in 550ms var(--snap) backwards;
   animation-delay: calc(var(--i) * 130ms + 200ms);
