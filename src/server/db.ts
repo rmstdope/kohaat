@@ -50,6 +50,29 @@ const migrations: string[][] = [
     `ALTER TABLE users ADD COLUMN first_name TEXT NOT NULL DEFAULT ''`,
     `CREATE UNIQUE INDEX users_google_sub ON users (google_sub)`,
   ],
+  [
+    // Accounts with email and password. The password goes in users.password_hash, and an
+    // account without Google has google_sub 'none:…': the previous release deletes those
+    // without one. A name the person chose is not overwritten by Google's.
+    `ALTER TABLE users ADD COLUMN own_name INTEGER NOT NULL DEFAULT 0`,
+    // Sign-ups waiting for their code. One for each attempt, not for each address, so
+    // that a code only confirms the name and password it was sent for.
+    `CREATE TABLE signups (
+       id INTEGER PRIMARY KEY,
+       email TEXT NOT NULL,
+       name TEXT NOT NULL,
+       password_hash TEXT NOT NULL,
+       code_hash TEXT NOT NULL,
+       old_code_hashes TEXT NOT NULL DEFAULT '[]',
+       wrong_tries INTEGER NOT NULL DEFAULT 0,
+       sent_at INTEGER NOT NULL,
+       created_at INTEGER NOT NULL
+     ) STRICT`,
+    `CREATE TABLE signup_browsers (
+       token_hash TEXT PRIMARY KEY,
+       signup_id INTEGER NOT NULL REFERENCES signups (id) ON DELETE CASCADE
+     ) STRICT`,
+  ],
 ];
 
 export function openDatabase(dataDir: string): Database {

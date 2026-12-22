@@ -43,7 +43,7 @@ test.each([
   expect(texts.admin.count(quizzes, shared)).toBe(words);
 });
 
-const END = "Det går inte att ångra. Eva kan logga in igen och får då ett nytt, tomt konto.";
+const END = "Det går inte att ångra. Eva kan skapa ett nytt konto, men det blir tomt.";
 
 test.each([
   [7, 3, "7 quiz försvinner med kontot, och 3 av dem är delade."],

@@ -127,6 +127,56 @@ export const texts = {
     back: "Tillbaka",
   },
 
+  /** Making an account and logging in with email. */
+  email: {
+    continue: "Fortsätt med e\u2011post",
+    loginTitle: "Logga in med e\u2011post",
+    signupTitle: "Skapa konto med e\u2011post",
+    name: "Ditt namn",
+    nameHint: "Så ser andra vem som har gjort ett quiz du delar.",
+    email: "E-post",
+    emailHint: "Du får en kod dit.",
+    password: "Lösenord",
+    passwordHint: "Minst 8 tecken.",
+    show: "Visa",
+    hide: "Dölj",
+    login: "Logga in",
+    loggingIn: "Loggar in …",
+    noAccount: "Inget konto än?",
+    createLink: "Skapa konto",
+    create: "Skapa konto",
+    sending: "Skickar koden …",
+    back: "Tillbaka",
+    problems: {
+      name: { missing: "Skriv ditt namn.", long: "Namnet får vara högst 30 tecken." },
+      email: { invalid: "Skriv en giltig e-postadress." },
+      password: { short: "Lösenordet måste vara minst 8 tecken." },
+    },
+    codeTitle: "Skriv koden från mejlet",
+    /** The address stands between the two halves. */
+    codeSent: ["Vi har skickat en kod till ", ". Den gäller i 30 minuter."],
+    codeUnconfirmed: [
+      "Du behöver bekräfta din adress innan du kan logga in. Vi har skickat en ny kod till ",
+      ". Den gäller i 30 minuter.",
+    ],
+    code: "Kod",
+    proceed: "Fortsätt",
+    noMail: "Inget mejl? Titta i skräpposten, eller ",
+    resend: "skicka en ny kod",
+    noMailWait: "Inget mejl? Titta i skräpposten. Du kan skicka en ny kod om en minut.",
+    wrongAddress: "Fel adress? ",
+    changeAddress: "Ändra den",
+    resent: "Vi har skickat en ny kod. Den gamla gäller inte längre.",
+  },
+
+  /** The mail with the code. */
+  mail: {
+    subject: (code: string) => `${code} är din kod till Kohaat`,
+    intro: "Skriv koden på Kohaat:",
+    valid: "Koden gäller i 30 minuter.",
+    ignore: "Har du inte försökt skapa ett konto på Kohaat? Då behöver du inte göra något. Ge inte koden till någon.",
+  },
+
   /** The page about personal data. What it says has to stay true. */
   privacy: {
     title: "Så används dina uppgifter",
@@ -138,12 +188,16 @@ export const texts = {
         body: "Kohaat får ditt namn och din e-postadress. Kohaat får aldrig ditt lösenord och ser inget annat i ditt Google-konto.",
       },
       {
+        title: "När du skapar konto med e\u2011post",
+        body: "Kohaat sparar namnet du väljer och din e-postadress. Lösenordet sparas så att ingen kan läsa det. Blir du inte klar med att skapa kontot tas uppgifterna bort efter ett dygn.",
+      },
+      {
         title: "Vad de används till",
-        body: "Uppgifterna används för att logga in dig och för att visa vem som har gjort ett quiz. De lämnas inte vidare. En kaka håller dig inloggad i högst 30 dagar.",
+        body: "Uppgifterna används för att logga in dig, för att skicka koder till dig och för att visa vem som har gjort ett quiz. De lämnas inte vidare, utom att tjänsten som skickar våra mejl får din e-postadress. En kaka håller dig inloggad i högst 30 dagar.",
       },
       {
         title: "Vem som ser dem",
-        body: "Andra som skapar quiz ser ditt förnamn när du delar ett quiz. Administratören ser hela ditt namn, din e-postadress och alla dina quiz.",
+        body: "Andra som skapar quiz ser ditt förnamn, eller namnet du har valt, när du delar ett quiz. Administratören ser hela ditt namn, din e-postadress och alla dina quiz.",
       },
     ],
     removalTitle: "Ta bort dem",
@@ -181,6 +235,7 @@ export const texts = {
     cancel: "Avbryt",
     deleted: (title: string) => `Quizet ${title} har tagits bort.`,
     welcome: (name: string) => `Välkommen, ${name}! Nu har du ett konto.`,
+    hadAccount: (name: string) => `Du hade redan ett konto, ${name}. Nu är du inloggad, och lösenordet du valde gäller.`,
   },
 
   editor: {
@@ -248,7 +303,7 @@ export const texts = {
         else sharedPart = `, och ${shared} av dem är ${shared === 1 ? "delat" : "delade"}`;
       }
       const gone = quizzes === 0 ? "Kontot har inga quiz." : `${quizzes} quiz försvinner med kontot${sharedPart}.`;
-      return `Ta bort ${fullName}? ${gone} Det går inte att ångra. ${name} kan logga in igen och får då ett nytt, tomt konto.`;
+      return `Ta bort ${fullName}? ${gone} Det går inte att ångra. ${name} kan skapa ett nytt konto, men det blir tomt.`;
     },
     deleted: (fullName: string) => `Kontot ${fullName} har tagits bort.`,
     alone: "Ingen annan har något konto än.",
@@ -267,5 +322,12 @@ export const texts = {
     "import-invalid": "Filen är inte ett giltigt Kohaat-quiz.",
     "quiz-empty": "Quizet har inga frågor än.",
     "game-not-found": "Det finns inget spel med den koden.",
+    "login-failed": "Fel e-postadress eller lösenord. Brukar du logga in med Google? Gå tillbaka och välj det.",
+    "mail-failed": "Det gick inte att skicka mejlet. Försök igen.",
+    "too-many-codes": "Vi har redan skickat flera koder. Vänta en timme och försök igen.",
+    "code-wrong": "Fel kod. Försök igen.",
+    "code-locked": "För många fel. Skicka en ny kod.",
+    "code-expired": "Koden gäller inte längre. Skicka en ny kod.",
+    "signup-gone": "Koden gäller inte längre. Skicka en ny kod.",
   } satisfies Record<ApiErrorCode, string>,
 };

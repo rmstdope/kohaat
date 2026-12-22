@@ -1,4 +1,4 @@
-import type { User } from "../shared/api";
+import type { MeResponse, User } from "../shared/api";
 import type { Status } from "../shared/status";
 import type { Accounts } from "./accounts";
 import { SESSION_LIFETIME_MS } from "./accounts";
@@ -7,9 +7,11 @@ import { HttpError, errorResponse, isCrossSite, json, readCookie, readJson } fro
 import { ADVANCE_SECONDS, type CreatedGame, DEFAULT_GAME_SETTINGS, type GameInfo, type GameSettings, READING_SECONDS } from "../shared/protocol";
 import { TIME_LIMITS_SECONDS } from "../shared/quiz";
 import { isThemeId } from "../shared/themes";
+import { createEmailApi } from "./emailApi";
 import type { Games } from "./games";
 import type { Quizzes } from "./quizzes";
 import { RateLimiter } from "./rateLimit";
+import type { Signups } from "./signups";
 
 const SESSION_COOKIE = "kohaat_session";
 /** Holds the state and PKCE verifier while the person is at Google. */
@@ -75,6 +77,9 @@ export interface ApiContext {
   now: () => number;
   google?: GoogleConfig;
   contactEmail?: string;
+  signups: Signups;
+  /** Whether a mail service is set up, so that an account can be made with email. */
+  emailLogin: boolean;
 }
 
 export interface Api {
@@ -124,6 +129,16 @@ export function createApi(context: ApiContext): Api {
   };
   const sessionCookie = (request: Request, value: string, maxAgeSeconds: number) =>
     cookie(request, SESSION_COOKIE, value, "/", maxAgeSeconds);
+  const startSession = (request: Request, user: User) =>
+    sessionCookie(request, accounts.createSession(user.id, now()), SESSION_LIFETIME_MS / 1000);
+  const email = createEmailApi({
+    accounts,
+    signups: context.signups,
+    now,
+    loginLimiter: new RateLimiter(LOGIN_ATTEMPTS, LOGIN_WINDOW_MS),
+    cookie,
+    startSession,
+  });
 
   /** The button on the login page: off to Google, which sends the person to the callback. */
   function startGoogle(request: Request, address: string): Response {
@@ -154,8 +169,7 @@ export function createApi(context: ApiContext): Api {
     }
     loginLimiter.reset(address);
     const { user, created } = accounts.signIn(profile);
-    const token = accounts.createSession(user.id, now());
-    return redirect(created ? "/quizzes?welcome" : "/quizzes", [done, sessionCookie(request, token, SESSION_LIFETIME_MS / 1000)]);
+    return redirect(created ? "/quizzes?welcome" : "/quizzes", [done, startSession(request, user)]);
   }
 
   async function route(request: Request, address: string): Promise<Response> {
@@ -169,7 +183,7 @@ export function createApi(context: ApiContext): Api {
         return json(context.status);
 
       case "GET /api/me":
-        return json({ user: currentUser(request) ?? null });
+        return json({ user: currentUser(request) ?? null, emailLogin: context.emailLogin } satisfies MeResponse);
 
       case "GET /api/auth/google":
         return startGoogle(request, address);
@@ -220,6 +234,9 @@ export function createApi(context: ApiContext): Api {
         return json({ imageId: await quizzes.saveImage(await request.bytes()) }, { status: 201 });
       }
     }
+
+    const emailResponse = await email(request, address);
+    if (emailResponse) return emailResponse;
 
     const gameMatch = /^\/api\/games\/(\d+)$/.exec(pathname);
     if (gameMatch && method === "GET") {

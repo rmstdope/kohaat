@@ -55,8 +55,9 @@ test("the data page says what is kept, and who to write to", () => {
     "|← Till startsidan|Så används dina uppgifter|" +
       "När du spelar|Du behöver inget konto. Namnet du spelar med försvinner när spelet är slut.|" +
       "När du loggar in med Google|Kohaat får ditt namn och din e-postadress. Kohaat får aldrig ditt lösenord och ser inget annat i ditt Google-konto.|" +
-      "Vad de används till|Uppgifterna används för att logga in dig och för att visa vem som har gjort ett quiz. De lämnas inte vidare. En kaka håller dig inloggad i högst 30 dagar.|" +
-      "Vem som ser dem|Andra som skapar quiz ser ditt förnamn när du delar ett quiz. Administratören ser hela ditt namn, din e-postadress och alla dina quiz.|" +
+      "När du skapar konto med e\u2011post|Kohaat sparar namnet du väljer och din e-postadress. Lösenordet sparas så att ingen kan läsa det. Blir du inte klar med att skapa kontot tas uppgifterna bort efter ett dygn.|" +
+      "Vad de används till|Uppgifterna används för att logga in dig, för att skicka koder till dig och för att visa vem som har gjort ett quiz. De lämnas inte vidare, utom att tjänsten som skickar våra mejl får din e-postadress. En kaka håller dig inloggad i högst 30 dagar.|" +
+      "Vem som ser dem|Andra som skapar quiz ser ditt förnamn, eller namnet du har valt, när du delar ett quiz. Administratören ser hela ditt namn, din e-postadress och alla dina quiz.|" +
       "Ta bort dem|Skriv till kontakt@example.com så tas ditt konto bort, med alla dina quiz.|",
   );
 });

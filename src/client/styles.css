@@ -343,6 +343,72 @@ button.google-button {
   font-size: 0.9rem;
 }
 
+/* Logging in with email */
+
+button.wide {
+  width: 100%;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.field > label,
+.hint,
+.problem {
+  font-size: 0.9rem;
+}
+
+.hint {
+  opacity: 0.7;
+}
+
+.problem {
+  margin: 0;
+  color: var(--danger);
+}
+
+/* "Visa" sits inside the password field, at its end. */
+.password {
+  position: relative;
+}
+
+.password input:not([type="radio"]) {
+  padding-right: 4rem;
+}
+
+.password button.linkish {
+  position: absolute;
+  inset: 0 0.75rem 0 auto;
+  font-size: 0.9rem;
+}
+
+/* A button that reads as a link, for what stands within a sentence. */
+button.linkish {
+  padding: 0;
+  border: 0;
+  border-radius: 0.25rem;
+  background: none;
+  color: var(--accent);
+  font-weight: 400;
+  text-decoration: underline;
+}
+
+.address {
+  overflow-wrap: anywhere;
+}
+
+input.code-input:not([type="radio"]) {
+  min-height: 4rem;
+  font-size: 2rem;
+  text-align: center;
+  letter-spacing: 0.3em;
+  padding-left: 0.3em;
+  font-variant-numeric: tabular-nums;
+}
+
 /* The page about personal data */
 
 .privacy h2 {

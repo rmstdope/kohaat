@@ -1,5 +1,6 @@
 import type { Database } from "bun:sqlite";
 import type { AccountSummary, User } from "../shared/api";
+import { normalizeEmail } from "../shared/signup";
 import type { GoogleProfile } from "./google";
 import { HttpError } from "./http";
 
@@ -17,12 +18,20 @@ interface SummaryRow extends UserRow {
   shared_count: number;
 }
 
-/** Only a hash of the session token is stored, so a leaked database opens no sessions. */
-const hashToken = (token: string) => new Bun.CryptoHasher("sha256").update(token).digest("hex");
+/** Only a hash of a token is stored, so a leaked database opens no sessions. */
+export const hashToken = (token: string) => new Bun.CryptoHasher("sha256").update(token).digest("hex");
+
+export const newToken = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64url");
+
+/** An account made with email has no Google id; this stands in its place. */
+const NO_GOOGLE = "none:";
+
+/** Compared against when there is no account, so that the answer takes as long. */
+const dummyHash = Bun.password.hashSync(newToken());
 
 const byName = new Intl.Collator("sv");
 
-/** Accounts, which come from Google, and login sessions. */
+/** Accounts, made with Google or with email, and login sessions. */
 export class Accounts {
   private readonly adminEmail: string;
 
@@ -32,35 +41,74 @@ export class Accounts {
     adminEmail = "",
   ) {
     this.adminEmail = adminEmail.trim().toLowerCase();
-    // Usernames and passwords are no more. Their quizzes lose their owner and go to the admin.
+    // The accounts from before Google are no more. Their quizzes lose their owner and go to the admin.
     this.db.query("DELETE FROM users WHERE google_sub IS NULL").run();
     this.adoptQuizzes();
   }
 
-  /** Logs in who Google says it is, making the account the first time. */
+  /**
+   * Logs in who Google says it is, making the account the first time. An account made
+   * with email for the same address is the same person's.
+   */
   signIn({ sub, email, fullName, firstName }: GoogleProfile): { user: User; created: boolean } {
-    const existing = this.db.query("SELECT id FROM users WHERE google_sub = ?").get(sub) as { id: number } | null;
+    const address = normalizeEmail(email);
+    const existing = (this.db.query("SELECT id FROM users WHERE google_sub = ?").get(sub) ??
+      this.db.query("SELECT id FROM users WHERE lower(email) = ? AND google_sub LIKE ? || '%'").get(address, NO_GOOGLE)) as {
+      id: number;
+    } | null;
     const row = existing
       ? (this.db
-          .query("UPDATE users SET email = ?, full_name = ?, first_name = ? WHERE id = ? RETURNING *")
-          .get(email, fullName, firstName, existing.id) as UserRow)
+          .query(
+            `UPDATE users SET google_sub = ?, email = ?,
+               full_name = CASE own_name WHEN 1 THEN full_name ELSE ? END,
+               first_name = CASE own_name WHEN 1 THEN first_name ELSE ? END
+             WHERE id = ? RETURNING *`,
+          )
+          .get(sub, email, fullName, firstName, existing.id) as UserRow)
       : (this.db
           .query(
             `INSERT INTO users (username, password_hash, google_sub, email, full_name, first_name)
              VALUES (?, '', ?, ?, ?, ?) RETURNING *`,
           )
           .get(`google:${sub}`, sub, email, fullName, firstName) as UserRow);
-    const user = this.toUser(row);
-    // The admin's address may have moved here from another Google account.
-    if (user.isAdmin) this.db.query("UPDATE users SET email = '' WHERE lower(email) = ? AND id <> ?").run(this.adminEmail, user.id);
-    this.adoptQuizzes();
-    return { user, created: !existing };
+    // Google has confirmed the address, so a sign-up nobody finished for it is thrown away.
+    this.db.query("DELETE FROM signups WHERE email = ?").run(address);
+    return { user: this.settle(row), created: !existing };
+  }
+
+  /**
+   * The address has been confirmed with its code: the password now logs in to the account
+   * with that address, which is made with the chosen name if there was none.
+   */
+  confirm(email: string, name: string, passwordHash: string): { user: User; created: boolean } {
+    const existing = this.db
+      .query("SELECT id FROM users WHERE lower(email) = ? ORDER BY password_hash <> '' DESC, id DESC LIMIT 1")
+      .get(email) as { id: number } | null;
+    const row = existing
+      ? (this.db.query("UPDATE users SET password_hash = ? WHERE id = ? RETURNING *").get(passwordHash, existing.id) as UserRow)
+      : (this.db
+          .query(
+            `INSERT INTO users (username, password_hash, google_sub, email, full_name, own_name)
+             VALUES (?1, ?2, ?1, ?3, ?4, 1) RETURNING *`,
+          )
+          .get(`${NO_GOOGLE}${newToken()}`, passwordHash, email, name) as UserRow);
+    this.db.query("UPDATE users SET password_hash = '' WHERE lower(email) = ? AND id <> ?").run(email, row.id);
+    return { user: this.settle(row), created: !existing };
+  }
+
+  /** The account this address and password log in to. */
+  async checkPassword(email: string, password: string): Promise<User | undefined> {
+    const row = this.db.query("SELECT * FROM users WHERE lower(email) = ? AND password_hash <> ''").get(email) as
+      | (UserRow & { password_hash: string })
+      | null;
+    const right = await Bun.password.verify(password, row?.password_hash ?? dummyHash);
+    return row && right ? this.toUser(row) : undefined;
   }
 
   /** Returns the secret token to put in the session cookie. */
   createSession(userId: number, now: number): string {
     this.db.query("DELETE FROM sessions WHERE expires_at <= ?").run(now);
-    const token = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64url");
+    const token = newToken();
     this.db
       .query("INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)")
       .run(hashToken(token), userId, now + SESSION_LIFETIME_MS);
@@ -107,6 +155,15 @@ export class Accounts {
       const { changes } = this.db.query("DELETE FROM users WHERE id = ?").run(userId);
       if (changes === 0) throw new HttpError(404, "not-found");
     })();
+  }
+
+  /** What follows when an account has been logged in to with a confirmed address. */
+  private settle(row: UserRow): User {
+    const user = this.toUser(row);
+    // The admin's address may have moved here from another account.
+    if (user.isAdmin) this.db.query("UPDATE users SET email = '' WHERE lower(email) = ? AND id <> ?").run(this.adminEmail, user.id);
+    this.adoptQuizzes();
+    return user;
   }
 
   /** A quiz without an owner is the admin's, as soon as the admin has an account. */
