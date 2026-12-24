@@ -97,9 +97,9 @@ so keep that log in a file in your scratch directory:
 bun run dev > <scratch>/server.log 2>&1      # in the background
 ```
 
-The same goes for `bun run start:local` and `bun run dev:server`, in the workarounds below.
-From `/login`, choose email and make an account with any
-address and a made-up password of at least 8 characters. The code is in the log, on the line
+The same goes for `bun run start:local` and `bun run dev:server`, in the workarounds below. From
+`/login`, choose email and make an account with any address and a made-up password of at least 8
+characters. The code is in the log, on the line
 `To <address>: 123 456 är din kod till Kohaat`; take the last such line for that address, since a
 new code replaces the old one. Codes are limited, and the server keeps count until it restarts: one
 a minute and five an hour to one address, twenty an hour from this machine.
@@ -112,8 +112,8 @@ and say so in the report.
 - **The development page is blank.** If `http://localhost:5173` renders nothing and
   `curl -i http://localhost:5173/api.ts` answers 404, the development proxy is swallowing the
   client's own module (bead kh-ecf). Stop what you started and look at the production build
-  instead, from the same tree: `bun run build`, then `bun run start:local`, which serves the application
-  and the API together on `http://localhost:8080`. Say in the report "verified on the production
+  instead, from the same tree: `bun run build`, then `bun run start:local`, which serves the
+  application and the API together on `http://localhost:8080`. Say in the report "verified on the production
   build at http://localhost:8080 because the development page was blank". When the development
   page shows the application, this snag is over: use `bun run dev`.
 - **5173 is taken.** Never stop, signal or reuse whatever holds it. Pick the first free port from
