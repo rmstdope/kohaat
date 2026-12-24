@@ -79,8 +79,7 @@ there.
    on 8790. Check them with `lsof -nP -iTCP:<port> -sTCP:LISTEN` before starting. With
    `bun run start` (below), run `bun run dev:google` beside it.
 3. **Start** `bun run dev` as declared, with `MAIL_FAKE=console` in front (*Accounts with email*,
-   below), and wait for both `Kohaat listening on` and Vite's `Local:`
-   line.
+   below), and wait for both `Kohaat listening on` and Vite's `Local:` line.
 4. **Stop** with the process ids `lsof` prints for the ports you started on. `bun run dev` starts
    three processes in the background, and stopping the shell alone leaves them serving.
 
