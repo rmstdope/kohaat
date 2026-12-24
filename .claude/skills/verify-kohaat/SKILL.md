@@ -69,17 +69,17 @@ answers split a batch, record each bead by its own recipe.
 All of this happens in the verification tree, `.cerebro/worktrees/<name lowercased>`. Never commit
 there.
 
-1. **Local settings.** The tree is a fresh checkout with no settings file, and without one nobody
-   can log in. Copy `.env.example` to the local settings file that file's first line names, if it is
-   missing; it is ignored by git. Logging in then goes to a stand-in for Google: type any address
-   and name there. `ADMIN_EMAIL` in the example is the admin; any other address is an ordinary
-   creator, new the first time. **Never open `kohaat.rmstdope.eu`, and never use, ask for or type a
-   real person's Google password or a production secret.** Everything is verified on this machine.
+1. **Local settings.** There is nothing to set up: `bun run dev` and `bun run start:local` supply
+   them (`src/dev/localSettings.ts`). Never read, copy or write a `.env` file. Logging in goes to a
+   stand-in for Google: type any address and name there. `admin@example.com` is the admin; any
+   other address is an ordinary creator, new the first time. **Never open `kohaat.rmstdope.eu`, and
+   never use, ask for or type a real person's Google password or a production secret.** Everything
+   is verified on this machine.
 2. **Three ports.** `bun run dev` starts the client on 5173, the server on 8080 and the stand-in
    on 8790. Check them with `lsof -nP -iTCP:<port> -sTCP:LISTEN` before starting. With
-   `bun run start` (below), run `bun run dev:google` beside it.
-3. **Start** `bun run dev` as declared, with `MAIL_FAKE=console` in front (*Accounts with email*,
-   below), and wait for both `Kohaat listening on` and Vite's `Local:` line.
+   `bun run start:local` (below), run `bun run dev:google` beside it.
+3. **Start** `bun run dev` as declared, keeping its log in a file (*Accounts with email*, below),
+   and wait for both `Kohaat listening on` and Vite's `Local:` line.
 4. **Stop** with the process ids `lsof` prints for the ports you started on. `bun run dev` starts
    three processes in the background, and stopping the shell alone leaves them serving.
 
@@ -90,17 +90,16 @@ file under `src/server`, `src/game` or `src/shared` changes, which in this tree 
 
 ### Accounts with email, and the mailed codes
 
-No mail is sent from this machine. Start the server with `MAIL_FAKE=console` in the command, so
-that each code is written to the server's log instead, and keep that log in a file in your scratch
-directory:
+No mail is sent from this machine: the local commands write each code to the server's log instead,
+so keep that log in a file in your scratch directory:
 
 ```sh
-MAIL_FAKE=console bun run dev > <scratch>/server.log 2>&1      # in the background
+bun run dev > <scratch>/server.log 2>&1      # in the background
 ```
 
-The same goes for the workarounds below: `MAIL_FAKE=console bun run start`, or
-`MAIL_FAKE=console bun run dev:server`. From `/login`, choose email and make an account with any
-address and a made-up password of at least 8 characters. The code is in the log, on the line
+The same goes for `bun run start:local` and `bun run dev:server`, in the workarounds below. From
+`/login`, choose email and make an account with any address and a made-up password of at least 8
+characters. The code is in the log, on the line
 `To <address>: 123 456 är din kod till Kohaat`; take the last such line for that address, since a
 new code replaces the old one. Codes are limited, and the server keeps count until it restarts: one
 a minute and five an hour to one address, twenty an hour from this machine.
@@ -113,8 +112,8 @@ and say so in the report.
 - **The development page is blank.** If `http://localhost:5173` renders nothing and
   `curl -i http://localhost:5173/api.ts` answers 404, the development proxy is swallowing the
   client's own module (bead kh-ecf). Stop what you started and look at the production build
-  instead, from the same tree: `bun run build`, then `bun run start`, which serves the application
-  and the API together on `http://localhost:8080`. Say in the report "verified on the production
+  instead, from the same tree: `bun run build`, then `bun run start:local`, which serves the
+  application and the API together on `http://localhost:8080`. Say in the report "verified on the production
   build at http://localhost:8080 because the development page was blank". When the development
   page shows the application, this snag is over: use `bun run dev`.
 - **5173 is taken.** Never stop, signal or reuse whatever holds it. Pick the first free port from
@@ -124,7 +123,7 @@ and say so in the report.
 - **A local file Chrome cannot open as `file://`** (a mockup under `docs/ui/`, or evidence in your
   scratch directory): serve that directory and open the URL instead:
   `python3 -m http.server <free port from 5174-5199> --bind 127.0.0.1 --directory <dir>`. Serve
-  `docs/ui` or a scratch directory only, never the tree's root: it holds the settings file and `data/`.
+  `docs/ui` or a scratch directory only, never the tree's root: it holds `data/`.
 
 **8080 taken stays a refusal**, as verify-bead says: the client's proxy is written to 8080, so the
 server cannot move. Ask the navigator to stop what holds it, and wait.
@@ -333,5 +332,4 @@ This applies per batch. Log the creator out, restore the `localStorage` snapshot
 you used, close
 the tabs and any window you opened, switch off device emulation, and stop every server you started
 (both halves of the development command, any extra client, the production build, any
-`http.server`), and only those. Leave `.env` and `data/` in the verification tree for the next
-pass.
+`http.server`), and only those. Leave `data/` in the verification tree for the next pass.
