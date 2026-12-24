@@ -78,7 +78,8 @@ there.
 2. **Three ports.** `bun run dev` starts the client on 5173, the server on 8080 and the stand-in
    on 8790. Check them with `lsof -nP -iTCP:<port> -sTCP:LISTEN` before starting. With
    `bun run start` (below), run `bun run dev:google` beside it.
-3. **Start** `bun run dev` as declared, and wait for both `Kohaat listening on` and Vite's `Local:`
+3. **Start** `bun run dev` as declared, with `MAIL_FAKE=console` in front (*Accounts with email*,
+   below), and wait for both `Kohaat listening on` and Vite's `Local:`
    line.
 4. **Stop** with the process ids `lsof` prints for the ports you started on. `bun run dev` starts
    three processes in the background, and stopping the shell alone leaves them serving.
@@ -87,6 +88,23 @@ The data directory is `data/` in the verification tree (SQLite and uploaded imag
 git. It may survive from an earlier pass, quizzes included, and that is fine to reuse. Games live
 in memory only: restarting the server ends every game, and `bun --watch` restarts it whenever a
 file under `src/server`, `src/game` or `src/shared` changes, which in this tree should be never.
+
+### Accounts with email, and the mailed codes
+
+No mail is sent from this machine. Start the server with `MAIL_FAKE=console` in the command, so
+that each code is written to the server's log instead, and keep that log in a file in your scratch
+directory:
+
+```sh
+MAIL_FAKE=console bun run dev > <scratch>/server.log 2>&1      # in the background
+```
+
+The same goes for the workarounds below: `MAIL_FAKE=console bun run start`, or
+`MAIL_FAKE=console bun run dev:server`. From `/login`, choose email and make an account with any
+address and a made-up password of at least 8 characters. The code is in the log, on the line
+`To <address>: 123 456 är din kod till Kohaat`; take the last such line for that address, since a
+new code replaces the old one. Codes are limited, and the server keeps count until it restarts: one
+a minute and five an hour to one address, twenty an hour from this machine.
 
 ### Three snags, none of them a question for the navigator
 
@@ -215,8 +233,10 @@ On top of verify-bead's *Look*, check what the acceptance touches:
 - **The words.** Everything a person reads is Swedish and comes from `src/client/texts.ts`. Quote
   changed text in the log next to its screenshot. A string in another language, a raw error code,
   or `undefined` on screen is a finding. Whether a line reads *well* is a human check.
-- **What is not there.** Players have no accounts and creators log in with Google only: a username
-  or password field appearing anywhere is a finding.
+- **What is not there.** Players have no accounts and there are no usernames: a username field
+  anywhere, or a login or password field on a player's screen, is a finding. Creators log in with
+  Google or with email and a password, so the password fields on `/login/email` and
+  `/login/email/new` are expected; a password field anywhere else is a finding.
 - **The console.** Read the console messages of the host tab and one player tab after the journey
   (filtered by a pattern, not dumped whole). A new error or warning during the journey is a
   finding.
