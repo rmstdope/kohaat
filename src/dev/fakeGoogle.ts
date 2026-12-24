@@ -98,8 +98,11 @@ export function startFakeGoogle(port: number): FakeGoogle {
   return { authUrl: `${origin}/auth`, tokenUrl: `${origin}/token`, stop: () => server.stop(true) };
 }
 
+/** Where the stand-in listens when run by itself; an empty value counts as unset, as the server has it. */
+export const standInUrl = (value: string | undefined) => new URL(value || "http://127.0.0.1:8790");
+
 if (import.meta.main) {
-  const url = new URL(process.env.GOOGLE_FAKE_URL ?? "http://127.0.0.1:8790");
+  const url = standInUrl(process.env.GOOGLE_FAKE_URL);
   startFakeGoogle(Number(url.port || 8790));
   console.log(`Stand-in for Google listening on ${url.origin}`);
 }
