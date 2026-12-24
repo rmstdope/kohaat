@@ -113,8 +113,8 @@ tests yet; what only a browser shows is checked by hand.
 ## Running it for a look
 
 `bun run dev` serves the interface on `http://localhost:5173` with the server behind it on 8080.
-Copy `.env.example` to `.env` for local values. Logging in locally goes to a stand-in for Google
-(`src/dev/fakeGoogle.ts`), where the address `ADMIN_EMAIL` is the admin. With `MAIL_FAKE` set, the
+No `.env` file is needed: `src/dev/localSettings.ts` supplies what is unset. Logging in locally goes
+to a stand-in for Google (`src/dev/fakeGoogle.ts`), where `admin@example.com` is the admin, and the
 code for an email account is written to the server's log instead of being mailed. Never use, ask for or type
 a production secret or a real person's Google password.
 

@@ -4,13 +4,14 @@
   "type": "module",
   "scripts": {
     "dev": "bun run dev:server & bun run dev:client & bun run dev:google; wait",
-    "dev:server": "DATA_DIR=./data bun --watch src/server/main.ts",
+    "dev:server": "DATA_DIR=./data bun --preload ./src/dev/localEnv.ts --watch src/server/main.ts",
     "dev:client": "vite",
     "dev:google": "bun src/dev/fakeGoogle.ts",
     "build": "bun run build:client && bun run build:server",
     "build:client": "vite build",
     "build:server": "bun build src/server/main.ts src/server/healthcheck.ts --target=bun --outdir dist/server",
     "start": "STATIC_DIR=dist/client bun dist/server/main.js",
+    "start:local": "STATIC_DIR=dist/client bun --preload ./src/dev/localEnv.ts dist/server/main.js",
     "test": "bun test",
     "typecheck": "tsc --noEmit"
   },

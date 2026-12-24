@@ -25,13 +25,16 @@ Requires [Bun](https://bun.sh) 1.4.
 
 ```sh
 bun install
-cp .env.example .env   # local settings
 bun run dev            # server :8080, client with hot reload :5173, stand-in for Google :8790
 ```
 
 Open <http://localhost:5173>. Logging in goes to a stand-in for Google where you
-type any address and name; `admin@example.com` is the admin with the example
-settings. The code for an email account is written to the server's log. `bun run start` does not start it: run `bun run dev:google` beside it.
+type any address and name; `admin@example.com` is the admin. The code for an
+email account is written to the server's log. No settings file is needed; to
+change a local setting, copy `.env.example` to `.env` and edit it.
+
+To run the production build on your own machine, `bun run build`, then
+`bun run start:local`, with `bun run dev:google` beside it.
 
 | Command | Purpose |
 |---|---|
@@ -39,6 +42,7 @@ settings. The code for an email account is written to the server's log. `bun run
 | `bun run typecheck` | TypeScript check |
 | `bun run build` | Production build into `dist/` |
 | `bun run start` | Run the production build |
+| `bun run start:local` | The same on your own machine, with local settings |
 
 ## Layout
 
