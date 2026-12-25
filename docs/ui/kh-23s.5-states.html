@@ -1,0 +1,234 @@
+<!doctype html>
+<!--
+  The house frame of a detailed drawing (cb-buko; the agreed look is docs/ui/cb-buko-tabs.html and
+  cb-buko-states.html). scripts/ux-sheet fills the two marker lines below; nothing else writes here.
+  Every class starts with `ux-' and only `body' is styled by element, so what is drawn inside a tab
+  keeps the product's own look.
+-->
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The states: your own account · Creators look after their own account</title>
+<style>
+  body{margin:0;padding:1px 8px;background:#f4f4f5}
+  .ux-page{max-width:980px;margin:14px auto 30px;background:#fff;border:1px solid #e4e4e7;border-radius:10px}
+  .ux-head,.ux-tabs,.ux-intro{font-family:system-ui,-apple-system,sans-serif;line-height:normal;text-align:left;color:#18181b}
+  .ux-head{padding:14px 16px 0}
+  .ux-work{font-size:12px;color:#71717a;text-transform:uppercase;letter-spacing:.04em}
+  .ux-heading{margin:2px 0 10px;font-size:19px}
+  .ux-tabrow{position:relative}
+  .ux-tabrow::before,.ux-tabrow::after{content:"";position:absolute;top:0;bottom:1px;width:44px;pointer-events:none;opacity:0}
+  .ux-tabrow::before{left:0;background:linear-gradient(to left,rgba(255,255,255,0),#fff)}
+  .ux-tabrow::after{right:0;background:linear-gradient(to right,rgba(255,255,255,0),#fff)}
+  .ux-tabrow.ux-more-left::before,.ux-tabrow.ux-more-right::after{opacity:1}
+  .ux-tabs{display:flex;gap:4px;border-bottom:1px solid #e4e4e7;padding:0 16px;overflow-x:auto}
+  .ux-tab{flex:none;border:0;border-radius:0;background:none;margin:0;font:inherit;font-size:14px;padding:8px 12px;color:#52525b;border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap}
+  .ux-tab[aria-selected="true"]{color:#18181b;border-bottom-color:#7c3aed;font-weight:600}
+  .ux-tag{display:inline-block;font-size:11px;border-radius:999px;padding:1px 7px;margin-left:6px;font-weight:600}
+  .ux-rec{background:#ede9fe;color:#5b21b6}
+  .ux-agreed{background:#dcfce7;color:#166534}
+  .ux-panel[hidden]{display:none!important}
+  .ux-intro{padding:12px 16px 4px}
+  .ux-name{margin:0;font-size:16px}
+  .ux-cost{margin:3px 0 0;font-size:13px;color:#52525b}
+  .ux-why{margin:3px 0 0;font-size:13px;color:#5b21b6}
+  .ux-draw{padding:12px 16px 16px}
+</style></head><body>
+
+<style>
+.app{font-family:system-ui,sans-serif;font-size:16px;line-height:1.4;background:#10243e;color:#fff;border-radius:8px;overflow:hidden;padding-bottom:24px;text-align:left}
+.app *{box-sizing:border-box}
+.app .top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:12px 16px;background:rgb(0 0 0/.25)}
+.app .top b{font-size:20px}.app .top .nav{flex:1;display:flex;gap:16px}.app .top .nav span{opacity:.75}.app .top .nav span.on{opacity:1;border-bottom:2px solid #ffb703}
+.app .top .who{opacity:.75;overflow-wrap:anywhere}
+.app .pg{width:min(704px,100% - 32px);margin:24px auto 0;display:flex;flex-direction:column;gap:16px}
+.app .cen{width:min(448px,100% - 32px);margin:0 auto;padding:40px 0 16px;text-align:center}
+.app .cen .card{text-align:left;margin:20px 0 16px}
+.app .logo{font-size:56px;font-weight:700;line-height:1.2}
+.app h1,.app h2{margin:0;color:#fff;font-weight:700}.app h1{font-size:32px;line-height:1.4}.app h2{font-size:24px;line-height:1.4}
+.app p{margin:0;font-size:16px}
+.app .r{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px}.app .g{flex:1;overflow-wrap:anywhere}.app .g.w{min-width:180px}
+.app .rows{display:flex;flex-direction:column;gap:8px}
+.app .card{background:rgb(255 255 255/.1);border-radius:12px;padding:16px 20px;display:flex;flex-direction:column;gap:12px}
+.app .m{opacity:.7}.app .sm{font-size:14.4px}
+.app .b{font:600 16px/1.4 system-ui,sans-serif;padding:9.6px 16px;border-radius:8px;border:1px solid transparent;background:#ffb703;color:#10243e;white-space:nowrap}
+.app .b.q{background:transparent;border-color:rgb(255 255 255/.25);color:#fff;font-weight:400}.app .b.q.d{color:#ff8a80}.app .b.red{background:#ff8a80;color:#3b0a05}.app .b.off{opacity:.5}
+.app .bad{font-size:12px;padding:1.6px 8px;border-radius:16px;border:1px solid rgb(255 255 255/.25);white-space:nowrap}
+.app .seg{display:flex}.app .seg span{padding:6px 14px;border:1px solid rgb(255 255 255/.25)}
+.app .seg span:first-child{border-radius:8px 0 0 8px}.app .seg span:last-child{border-radius:0 8px 8px 0;border-left:0}
+.app .seg span.on{background:#ffb703;border-color:#ffb703;color:#10243e;font-weight:700}
+.app .foc{outline:3px solid #ffb703;outline-offset:2px}
+.app .err,.app .ok{padding:8px 12px;border-radius:8px;background:rgb(0 0 0/.25)}.app .err{color:#ff8a80}.app .ok{color:#7dffa0}
+.app .lk{color:#ffb703;text-decoration:underline}
+.app .goo{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:44px;padding:10px 16px;border-radius:8px;border:1px solid #747775;background:#fff;color:#1f1f1f;font:500 16px/1.4 Roboto,system-ui,sans-serif}
+.app .goo svg{width:20px;height:20px;flex:none}.app .goo.off{opacity:.5}
+.cap{font:600 14px/1.4 system-ui,sans-serif;color:#3f3f46;margin:20px 0 6px}.cap:first-child{margin-top:0}
+.app .f{display:flex;flex-direction:column;gap:4px;font-size:14.4px}
+.app .in{display:flex;align-items:center;gap:8px;min-height:44px;padding:9.6px 12px;border-radius:8px;border:1px solid rgb(255 255 255/.25);background:rgb(0 0 0/.25);font-size:16px;overflow-wrap:anywhere}
+.app .in .v{flex:1;min-width:0}.app .in.code{justify-content:center;font-size:32px;letter-spacing:.3em;padding-left:.7em;font-variant-numeric:tabular-nums;min-height:64px}
+.app .wide{display:block;width:100%;text-align:center}
+.app .or{display:flex;align-items:center;gap:12px;opacity:.7}.app .or::before,.app .or::after{content:"";flex:1;border-top:1px solid rgb(255 255 255/.35)}
+.app .hint{opacity:.7;font-size:14.4px}
+.app .bad2{color:#ff8a80;font-size:14.4px}
+.mail{font-family:system-ui,sans-serif;font-size:16px;line-height:1.5;background:#fff;color:#1f1f1f;border:1px solid #d4d4d8;border-radius:8px;max-width:520px;overflow:hidden;text-align:left}
+.mail .hd{background:#f4f4f5;padding:12px 16px;font-size:14px;border-bottom:1px solid #e4e4e7}.mail .hd b{display:block;font-size:16px}
+.mail .bd{padding:16px}.mail p{margin:0 0 12px}.mail .cd{font-size:32px;font-weight:700;letter-spacing:.12em;margin:4px 0 12px}
+
+.app .top .who.lkk{opacity:1;color:#ffb703;text-decoration:underline}
+.app .top .who.on{opacity:1;border-bottom:2px solid #ffb703}
+.app .ar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}.app .ar .t{flex:1 1 130px;min-width:0;overflow-wrap:anywhere}
+.app .ar .t strong{display:block}
+.ph{max-width:360px}
+.app .slim{max-width:416px;display:flex;flex-direction:column;gap:12px}
+.app .ico{width:18px;height:18px;vertical-align:-3px;margin-right:6px}
+</style>
+
+<div class="ux-page">
+<header class="ux-head">
+<div class="ux-work">Creators look after their own account</div>
+<h1 class="ux-heading">The states: your own account</h1>
+</header>
+<div class="ux-tabrow"><div class="ux-tabs" role="tablist">
+<button type="button" class="ux-tab" role="tab" data-ux-tab="1" id="ux-tab-1" aria-controls="ux-panel-1" aria-selected="true" tabindex="0">Mitt konto</button>
+<button type="button" class="ux-tab" role="tab" data-ux-tab="2" id="ux-tab-2" aria-controls="ux-panel-2" aria-selected="false" tabindex="-1">Loading</button>
+<button type="button" class="ux-tab" role="tab" data-ux-tab="3" id="ux-tab-3" aria-controls="ux-panel-3" aria-selected="false" tabindex="-1">Change name</button>
+<button type="button" class="ux-tab" role="tab" data-ux-tab="4" id="ux-tab-4" aria-controls="ux-panel-4" aria-selected="false" tabindex="-1">Name changed</button>
+<button type="button" class="ux-tab" role="tab" data-ux-tab="5" id="ux-tab-5" aria-controls="ux-panel-5" aria-selected="false" tabindex="-1">Change password</button>
+<button type="button" class="ux-tab" role="tab" data-ux-tab="6" id="ux-tab-6" aria-controls="ux-panel-6" aria-selected="false" tabindex="-1">Password to correct</button>
+<button type="button" class="ux-tab" role="tab" data-ux-tab="7" id="ux-tab-7" aria-controls="ux-panel-7" aria-selected="false" tabindex="-1">Password changed</button>
+<button type="button" class="ux-tab" role="tab" data-ux-tab="8" id="ux-tab-8" aria-controls="ux-panel-8" aria-selected="false" tabindex="-1">Deleting</button>
+<button type="button" class="ux-tab" role="tab" data-ux-tab="9" id="ux-tab-9" aria-controls="ux-panel-9" aria-selected="false" tabindex="-1">Couldn’t delete</button>
+<button type="button" class="ux-tab" role="tab" data-ux-tab="10" id="ux-tab-10" aria-controls="ux-panel-10" aria-selected="false" tabindex="-1">Deleted</button>
+</div></div>
+<section class="ux-panel" role="tabpanel" id="ux-panel-1" aria-labelledby="ux-tab-1">
+<div class="ux-intro">
+<h2 class="ux-name">Mitt konto</h2>
+<p class="ux-cost">Pressing your name, from any page you are logged in on, leads here. Only one row is open at a time.</p>
+</div>
+<div class="ux-draw">
+<div class="cap">With a password</div><div class="app"><div class="top"><b>Kohaat</b><div class="nav"><span class="">Quiz</span></div><span class="who on"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>Karin</span><span class="b q">Logga ut</span></div><div class="pg"><h1>Mitt konto</h1><div class="rows"><div class="card"><div class="ar"><div class="t"><strong>Namn</strong><span class="m">Karin</span></div><span class="b q">Ändra</span></div></div><div class="card"><div class="ar"><div class="t"><strong>Lösenord</strong><span class="m">••••••••</span></div><span class="b q">Ändra</span></div></div><div class="card"><div class="ar"><div class="t"><strong>Ta bort kontot</strong><span class="m">Alla dina quiz tas också bort.</span></div><span class="b q d">Ta bort</span></div></div></div></div></div><div class="cap">Only Google</div><div class="app"><div class="top"><b>Kohaat</b><div class="nav"><span class="">Quiz</span></div><span class="who on"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>Karin</span><span class="b q">Logga ut</span></div><div class="pg"><h1>Mitt konto</h1><div class="rows"><div class="card"><div class="ar"><div class="t"><strong>Namn</strong><span class="m">Karin</span></div><span class="b q">Ändra</span></div></div><div class="card"><div class="ar"><div class="t"><strong>Lösenord</strong><span class="m">Du har inget. Du loggar in med Google.</span></div></div></div><div class="card"><div class="ar"><div class="t"><strong>Ta bort kontot</strong><span class="m">Alla dina quiz tas också bort.</span></div><span class="b q d">Ta bort</span></div></div></div></div></div><div class="cap">The administrator</div><div class="app"><div class="top"><b>Kohaat</b><div class="nav"><span class="">Quiz</span><span>Konton</span></div><span class="who on"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>Henrik</span><span class="b q">Logga ut</span></div><div class="pg"><h1>Mitt konto</h1><div class="rows"><div class="card"><div class="ar"><div class="t"><strong>Namn</strong><span class="m">Henrik</span></div><span class="b q">Ändra</span></div></div><div class="card"><div class="ar"><div class="t"><strong>Lösenord</strong><span class="m">••••••••</span></div><span class="b q">Ändra</span></div></div><div class="card"><div class="ar"><div class="t"><strong>Ta bort kontot</strong><span class="m">Du är administratör. Ditt konto går inte att ta bort.</span></div></div></div></div></div></div><div class="cap">The longest name, on a phone</div><div class="app ph"><div class="top"><b>Kohaat</b><div class="nav"><span class="">Quiz</span></div><span class="who on"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>Karin-Margareta af Ugglas-Holm</span><span class="b q">Logga ut</span></div><div class="pg"><h1>Mitt konto</h1><div class="rows"><div class="card"><div class="ar"><div class="t"><strong>Namn</strong><span class="m">Karin-Margareta af Ugglas-Holm</span></div><span class="b q">Ändra</span></div></div><div class="card"><div class="ar"><div class="t"><strong>Lösenord</strong><span class="m">••••••••</span></div><span class="b q">Ändra</span></div></div><div class="card"><div class="ar"><div class="t"><strong>Ta bort kontot</strong><span class="m">Alla dina quiz tas också bort.</span></div><span class="b q d">Ta bort</span></div></div></div></div></div>
+</div>
+</section>
+<section class="ux-panel" role="tabpanel" id="ux-panel-2" aria-labelledby="ux-tab-2" hidden>
+<div class="ux-intro">
+<h2 class="ux-name">Loading</h2>
+</div>
+<div class="ux-draw">
+<div class="cap">While it is read</div><div class="app"><div class="top"><b>Kohaat</b><div class="nav"><span class="">Quiz</span></div><span class="who on"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>Karin</span><span class="b q">Logga ut</span></div><div class="pg"><h1>Mitt konto</h1><p>Laddar …</p></div></div><div class="cap">Couldn’t be read</div><div class="app"><div class="top"><b>Kohaat</b><div class="nav"><span class="">Quiz</span></div><span class="who on"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>Karin</span><span class="b q">Logga ut</span></div><div class="pg"><h1>Mitt konto</h1><div class="err">Något gick fel. Försök igen.</div></div></div>
+</div>
+</section>
+<section class="ux-panel" role="tabpanel" id="ux-panel-3" aria-labelledby="ux-tab-3" hidden>
+<div class="ux-intro">
+<h2 class="ux-name">Change name</h2>
+<p class="ux-cost">Your name is already in the field. Avbryt or Escape closes the row and changes nothing.</p>
+</div>
+<div class="ux-draw">
+<div class="cap">Opened</div><div class="app"><div class="top"><b>Kohaat</b><div class="nav"><span class="">Quiz</span></div><span class="who on"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>Karin</span><span class="b q">Logga ut</span></div><div class="pg"><h1>Mitt konto</h1><div class="rows"><div class="card"><strong>Namn</strong><div class="slim"><div class="f"><span>Ditt namn</span><span class="in foc"><span class="v">Karin</span></span><span class=hint>Så ser andra vem som har gjort ett quiz du delar.</span></div><div class="r"><span class="b ">Spara</span><span class="b q">Avbryt</span></div></div></div><div class="card"><div class="ar"><div class="t"><strong>Lösenord</strong><span class="m">••••••••</span></div><span class="b q">Ändra</span></div></div><div class="card"><div class="ar"><div class="t"><strong>Ta bort kontot</strong><span class="m">Alla dina quiz tas också bort.</span></div><span class="b q d">Ta bort</span></div></div></div></div></div><div class="cap">While saving: the button cannot be pressed again</div><div class="app"><div class="pg"><div class="rows"><div class="card"><strong>Namn</strong><div class="slim"><div class="f"><span>Ditt namn</span><span class="in "><span class="v">Karin H</span></span><span class=hint>Så ser andra vem som har gjort ett quiz du delar.</span></div><div class="r"><span class="b off">Sparar …</span><span class="b q">Avbryt</span></div></div></div></div></div></div><div class="cap">Nothing written</div><div class="app"><div class="pg"><div class="rows"><div class="card"><strong>Namn</strong><div class="slim"><div class="f"><span>Ditt namn</span><span class="in foc"><span class="v">&nbsp;</span></span><span class=hint>Så ser andra vem som har gjort ett quiz du delar.</span><span class=bad2>Skriv ditt namn.</span></div><div class="r"><span class="b ">Spara</span><span class="b q">Avbryt</span></div></div></div></div></div></div><div class="cap">More than 30 characters</div><div class="app"><div class="pg"><div class="rows"><div class="card"><strong>Namn</strong><div class="slim"><div class="f"><span>Ditt namn</span><span class="in foc"><span class="v">Karin-Margareta af Ugglas-Holmström</span></span><span class=hint>Så ser andra vem som har gjort ett quiz du delar.</span><span class=bad2>Namnet får vara högst 30 tecken.</span></div><div class="r"><span class="b ">Spara</span><span class="b q">Avbryt</span></div></div></div></div></div></div><div class="cap">Couldn’t be saved: what you wrote stays</div><div class="app"><div class="pg"><div class="rows"><div class="card"><strong>Namn</strong><div class="err">Något gick fel. Försök igen.</div><div class="slim"><div class="f"><span>Ditt namn</span><span class="in foc"><span class="v">Karin H</span></span><span class=hint>Så ser andra vem som har gjort ett quiz du delar.</span></div><div class="r"><span class="b ">Spara</span><span class="b q">Avbryt</span></div></div></div></div></div></div>
+</div>
+</section>
+<section class="ux-panel" role="tabpanel" id="ux-panel-4" aria-labelledby="ux-tab-4" hidden>
+<div class="ux-intro">
+<h2 class="ux-name">Name changed</h2>
+<p class="ux-cost">The bar at the top changes at once. The line is gone after a reload, or when another row is opened.</p>
+</div>
+<div class="ux-draw">
+<div class="app"><div class="top"><b>Kohaat</b><div class="nav"><span class="">Quiz</span></div><span class="who on"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>Karin H</span><span class="b q">Logga ut</span></div><div class="pg"><h1>Mitt konto</h1><div class="rows"><div class="card"><div class="ar"><div class="t"><strong>Namn</strong><span class="m">Karin H</span></div><span class="b q">Ändra</span></div><div class="ok">Nu ser andra dig som Karin H.</div></div><div class="card"><div class="ar"><div class="t"><strong>Lösenord</strong><span class="m">••••••••</span></div><span class="b q">Ändra</span></div></div><div class="card"><div class="ar"><div class="t"><strong>Ta bort kontot</strong><span class="m">Alla dina quiz tas också bort.</span></div><span class="b q d">Ta bort</span></div></div></div></div></div>
+</div>
+</section>
+<section class="ux-panel" role="tabpanel" id="ux-panel-5" aria-labelledby="ux-tab-5" hidden>
+<div class="ux-intro">
+<h2 class="ux-name">Change password</h2>
+<p class="ux-cost">The link logs you out and leads to “Glömt lösenordet?”, with your address filled in.</p>
+</div>
+<div class="ux-draw">
+<div class="cap">Opened</div><div class="app"><div class="top"><b>Kohaat</b><div class="nav"><span class="">Quiz</span></div><span class="who on"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>Karin</span><span class="b q">Logga ut</span></div><div class="pg"><h1>Mitt konto</h1><div class="rows"><div class="card"><div class="ar"><div class="t"><strong>Namn</strong><span class="m">Karin</span></div><span class="b q">Ändra</span></div></div><div class="card"><strong>Lösenord</strong><div class="slim"><div class="f"><span>Lösenordet du har nu</span><span class="in foc"><span class="v">&nbsp;</span><span class=lk style=font-size:14.4px>Visa</span></span></div><p class="sm">Glömt det? <span class="lk">Logga ut och välj ett nytt</span></p><div class="f"><span>Nytt lösenord</span><span class="in "><span class="v">&nbsp;</span><span class=lk style=font-size:14.4px>Visa</span></span><span class=hint>Minst 8 tecken.</span></div><div class="r"><span class="b ">Spara</span><span class="b q">Avbryt</span></div></div></div><div class="card"><div class="ar"><div class="t"><strong>Ta bort kontot</strong><span class="m">Alla dina quiz tas också bort.</span></div><span class="b q d">Ta bort</span></div></div></div></div></div><div class="cap">While saving</div><div class="app"><div class="pg"><div class="rows"><div class="card"><strong>Lösenord</strong><div class="slim"><div class="f"><span>Lösenordet du har nu</span><span class="in "><span class="v">••••••••</span><span class=lk style=font-size:14.4px>Visa</span></span></div><p class="sm">Glömt det? <span class="lk">Logga ut och välj ett nytt</span></p><div class="f"><span>Nytt lösenord</span><span class="in "><span class="v">••••••••••</span><span class=lk style=font-size:14.4px>Visa</span></span><span class=hint>Minst 8 tecken.</span></div><div class="r"><span class="b off">Sparar …</span><span class="b q">Avbryt</span></div></div></div></div></div></div>
+</div>
+</section>
+<section class="ux-panel" role="tabpanel" id="ux-panel-6" aria-labelledby="ux-tab-6" hidden>
+<div class="ux-intro">
+<h2 class="ux-name">Password to correct</h2>
+</div>
+<div class="ux-draw">
+<div class="cap">Nothing written</div><div class="app"><div class="pg"><div class="rows"><div class="card"><strong>Lösenord</strong><div class="slim"><div class="f"><span>Lösenordet du har nu</span><span class="in foc"><span class="v">&nbsp;</span><span class=lk style=font-size:14.4px>Visa</span></span><span class=bad2>Skriv lösenordet du har nu.</span></div><p class="sm">Glömt det? <span class="lk">Logga ut och välj ett nytt</span></p><div class="f"><span>Nytt lösenord</span><span class="in "><span class="v">&nbsp;</span><span class=lk style=font-size:14.4px>Visa</span></span><span class=hint>Minst 8 tecken.</span><span class=bad2>Lösenordet måste vara minst 8 tecken.</span></div><div class="r"><span class="b ">Spara</span><span class="b q">Avbryt</span></div></div></div></div></div></div><div class="cap">The old one is wrong: it is emptied, the new one stays</div><div class="app"><div class="pg"><div class="rows"><div class="card"><strong>Lösenord</strong><div class="slim"><div class="f"><span>Lösenordet du har nu</span><span class="in foc"><span class="v">&nbsp;</span><span class=lk style=font-size:14.4px>Visa</span></span><span class=bad2>Fel lösenord. Försök igen.</span></div><p class="sm">Glömt det? <span class="lk">Logga ut och välj ett nytt</span></p><div class="f"><span>Nytt lösenord</span><span class="in "><span class="v">••••••••••</span><span class=lk style=font-size:14.4px>Visa</span></span><span class=hint>Minst 8 tecken.</span></div><div class="r"><span class="b ">Spara</span><span class="b q">Avbryt</span></div></div></div></div></div></div><div class="cap">The new one is too short</div><div class="app"><div class="pg"><div class="rows"><div class="card"><strong>Lösenord</strong><div class="slim"><div class="f"><span>Lösenordet du har nu</span><span class="in "><span class="v">••••••••</span><span class=lk style=font-size:14.4px>Visa</span></span></div><p class="sm">Glömt det? <span class="lk">Logga ut och välj ett nytt</span></p><div class="f"><span>Nytt lösenord</span><span class="in foc"><span class="v">•••••</span><span class=lk style=font-size:14.4px>Visa</span></span><span class=hint>Minst 8 tecken.</span><span class=bad2>Lösenordet måste vara minst 8 tecken.</span></div><div class="r"><span class="b ">Spara</span><span class="b q">Avbryt</span></div></div></div></div></div></div><div class="cap">Too many wrong ones</div><div class="app"><div class="pg"><div class="rows"><div class="card"><strong>Lösenord</strong><div class="err">För många försök. Vänta några minuter och försök igen.</div><div class="slim"><div class="f"><span>Lösenordet du har nu</span><span class="in foc"><span class="v">&nbsp;</span><span class=lk style=font-size:14.4px>Visa</span></span></div><p class="sm">Glömt det? <span class="lk">Logga ut och välj ett nytt</span></p><div class="f"><span>Nytt lösenord</span><span class="in "><span class="v">••••••••••</span><span class=lk style=font-size:14.4px>Visa</span></span><span class=hint>Minst 8 tecken.</span></div><div class="r"><span class="b ">Spara</span><span class="b q">Avbryt</span></div></div></div></div></div></div><div class="cap">Couldn’t be saved</div><div class="app"><div class="pg"><div class="rows"><div class="card"><strong>Lösenord</strong><div class="err">Något gick fel. Försök igen.</div><div class="slim"><div class="f"><span>Lösenordet du har nu</span><span class="in "><span class="v">••••••••</span><span class=lk style=font-size:14.4px>Visa</span></span></div><p class="sm">Glömt det? <span class="lk">Logga ut och välj ett nytt</span></p><div class="f"><span>Nytt lösenord</span><span class="in foc"><span class="v">••••••••••</span><span class=lk style=font-size:14.4px>Visa</span></span><span class=hint>Minst 8 tecken.</span></div><div class="r"><span class="b ">Spara</span><span class="b q">Avbryt</span></div></div></div></div></div></div>
+</div>
+</section>
+<section class="ux-panel" role="tabpanel" id="ux-panel-7" aria-labelledby="ux-tab-7" hidden>
+<div class="ux-intro">
+<h2 class="ux-name">Password changed</h2>
+<p class="ux-cost">You stay logged in here. Everywhere else you are logged out, as when a forgotten password is changed.</p>
+</div>
+<div class="ux-draw">
+<div class="app"><div class="top"><b>Kohaat</b><div class="nav"><span class="">Quiz</span></div><span class="who on"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>Karin</span><span class="b q">Logga ut</span></div><div class="pg"><h1>Mitt konto</h1><div class="rows"><div class="card"><div class="ar"><div class="t"><strong>Namn</strong><span class="m">Karin</span></div><span class="b q">Ändra</span></div></div><div class="card"><div class="ar"><div class="t"><strong>Lösenord</strong><span class="m">••••••••</span></div><span class="b q">Ändra</span></div><div class="ok">Nu gäller ditt nya lösenord. Du har loggats ut på alla andra enheter.</div></div><div class="card"><div class="ar"><div class="t"><strong>Ta bort kontot</strong><span class="m">Alla dina quiz tas också bort.</span></div><span class="b q d">Ta bort</span></div></div></div></div></div>
+</div>
+</section>
+<section class="ux-panel" role="tabpanel" id="ux-panel-8" aria-labelledby="ux-tab-8" hidden>
+<div class="ux-intro">
+<h2 class="ux-name">Deleting</h2>
+<p class="ux-cost">Capital letters do not matter when you write your name.</p>
+</div>
+<div class="ux-draw">
+<div class="cap">Opened: the button cannot be pressed yet</div><div class="app"><div class="top"><b>Kohaat</b><div class="nav"><span class="">Quiz</span></div><span class="who on"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>Karin</span><span class="b q">Logga ut</span></div><div class="pg"><h1>Mitt konto</h1><div class="rows"><div class="card"><div class="ar"><div class="t"><strong>Namn</strong><span class="m">Karin</span></div><span class="b q">Ändra</span></div></div><div class="card"><div class="ar"><div class="t"><strong>Lösenord</strong><span class="m">••••••••</span></div><span class="b q">Ändra</span></div></div><div class="card"><strong>Ta bort kontot</strong><span>7 quiz försvinner med kontot, och 3 av dem är delade. Det går inte att ångra.</span><span>Vill du behålla något? Exportera det först från <span class="lk">Mina quiz</span>.</span><div class="slim"><div class="f"><span>Skriv Karin för att ta bort kontot</span><span class="in foc"><span class="v">&nbsp;</span></span></div><div class="r"><span class="b red off">Ja, ta bort</span><span class="b q">Avbryt</span></div></div></div></div></div></div><div class="cap">The name is written</div><div class="app"><div class="pg"><div class="rows"><div class="card"><strong>Ta bort kontot</strong><span>7 quiz försvinner med kontot, och 3 av dem är delade. Det går inte att ångra.</span><span>Vill du behålla något? Exportera det först från <span class="lk">Mina quiz</span>.</span><div class="slim"><div class="f"><span>Skriv Karin för att ta bort kontot</span><span class="in foc"><span class="v">Karin</span></span></div><div class="r"><span class="b red">Ja, ta bort</span><span class="b q">Avbryt</span></div></div></div></div></div></div><div class="cap">While it is deleted</div><div class="app"><div class="pg"><div class="rows"><div class="card"><strong>Ta bort kontot</strong><span>7 quiz försvinner med kontot, och 3 av dem är delade. Det går inte att ångra.</span><span>Vill du behålla något? Exportera det först från <span class="lk">Mina quiz</span>.</span><div class="slim"><div class="f"><span>Skriv Karin för att ta bort kontot</span><span class="in "><span class="v">Karin</span></span></div><div class="r"><span class="b red off">Tar bort …</span><span class="b q">Avbryt</span></div></div></div></div></div></div><div class="cap">Several quizzes, one of them shared</div><div class="app"><div class="pg"><div class="rows"><div class="card"><strong>Ta bort kontot</strong><span>7 quiz försvinner med kontot, och 1 av dem är delat. Det går inte att ångra.</span><span>Vill du behålla något? Exportera det först från <span class="lk">Mina quiz</span>.</span><div class="slim"><div class="f"><span>Skriv Karin för att ta bort kontot</span><span class="in foc"><span class="v">&nbsp;</span></span></div><div class="r"><span class="b red off">Ja, ta bort</span><span class="b q">Avbryt</span></div></div></div></div></div></div><div class="cap">Several, all shared</div><div class="app"><div class="pg"><div class="rows"><div class="card"><strong>Ta bort kontot</strong><span>7 quiz försvinner med kontot, och alla är delade. Det går inte att ångra.</span><span>Vill du behålla något? Exportera det först från <span class="lk">Mina quiz</span>.</span><div class="slim"><div class="f"><span>Skriv Karin för att ta bort kontot</span><span class="in foc"><span class="v">&nbsp;</span></span></div><div class="r"><span class="b red off">Ja, ta bort</span><span class="b q">Avbryt</span></div></div></div></div></div></div><div class="cap">Several, none shared</div><div class="app"><div class="pg"><div class="rows"><div class="card"><strong>Ta bort kontot</strong><span>7 quiz försvinner med kontot. Det går inte att ångra.</span><span>Vill du behålla något? Exportera det först från <span class="lk">Mina quiz</span>.</span><div class="slim"><div class="f"><span>Skriv Karin för att ta bort kontot</span><span class="in foc"><span class="v">&nbsp;</span></span></div><div class="r"><span class="b red off">Ja, ta bort</span><span class="b q">Avbryt</span></div></div></div></div></div></div><div class="cap">One quiz, shared</div><div class="app"><div class="pg"><div class="rows"><div class="card"><strong>Ta bort kontot</strong><span>1 quiz försvinner med kontot, och det är delat. Det går inte att ångra.</span><span>Vill du behålla något? Exportera det först från <span class="lk">Mina quiz</span>.</span><div class="slim"><div class="f"><span>Skriv Karin för att ta bort kontot</span><span class="in foc"><span class="v">&nbsp;</span></span></div><div class="r"><span class="b red off">Ja, ta bort</span><span class="b q">Avbryt</span></div></div></div></div></div></div><div class="cap">One quiz, not shared</div><div class="app"><div class="pg"><div class="rows"><div class="card"><strong>Ta bort kontot</strong><span>1 quiz försvinner med kontot. Det går inte att ångra.</span><span>Vill du behålla något? Exportera det först från <span class="lk">Mina quiz</span>.</span><div class="slim"><div class="f"><span>Skriv Karin för att ta bort kontot</span><span class="in foc"><span class="v">&nbsp;</span></span></div><div class="r"><span class="b red off">Ja, ta bort</span><span class="b q">Avbryt</span></div></div></div></div></div></div><div class="cap">No quizzes: nothing to export</div><div class="app"><div class="pg"><div class="rows"><div class="card"><strong>Ta bort kontot</strong><span>Du har inga quiz. Det går inte att ångra.</span><div class="slim"><div class="f"><span>Skriv Karin för att ta bort kontot</span><span class="in foc"><span class="v">&nbsp;</span></span></div><div class="r"><span class="b red off">Ja, ta bort</span><span class="b q">Avbryt</span></div></div></div></div></div></div>
+</div>
+</section>
+<section class="ux-panel" role="tabpanel" id="ux-panel-9" aria-labelledby="ux-tab-9" hidden>
+<div class="ux-intro">
+<h2 class="ux-name">Couldn’t delete</h2>
+<p class="ux-cost">Nothing has been deleted.</p>
+</div>
+<div class="ux-draw">
+<div class="app"><div class="top"><b>Kohaat</b><div class="nav"><span class="">Quiz</span></div><span class="who on"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>Karin</span><span class="b q">Logga ut</span></div><div class="pg"><h1>Mitt konto</h1><div class="rows"><div class="card"><div class="ar"><div class="t"><strong>Namn</strong><span class="m">Karin</span></div><span class="b q">Ändra</span></div></div><div class="card"><div class="ar"><div class="t"><strong>Lösenord</strong><span class="m">••••••••</span></div><span class="b q">Ändra</span></div></div><div class="card"><strong>Ta bort kontot</strong><span>7 quiz försvinner med kontot, och 3 av dem är delade. Det går inte att ångra.</span><span>Vill du behålla något? Exportera det först från <span class="lk">Mina quiz</span>.</span><div class="err">Något gick fel. Försök igen.</div><div class="slim"><div class="f"><span>Skriv Karin för att ta bort kontot</span><span class="in foc"><span class="v">Karin</span></span></div><div class="r"><span class="b red">Ja, ta bort</span><span class="b q">Avbryt</span></div></div></div></div></div></div>
+</div>
+</section>
+<section class="ux-panel" role="tabpanel" id="ux-panel-10" aria-labelledby="ux-tab-10" hidden>
+<div class="ux-intro">
+<h2 class="ux-name">Deleted</h2>
+<p class="ux-cost">The line is gone after a reload, or when the page is left.</p>
+</div>
+<div class="ux-draw">
+<div class="cap">With quizzes</div><div class="app"><div class="cen"><div class="logo">Kohaat</div><p class="m" style="margin-top:-6px">Familjens frågesport</p><div style="margin-top:16px;text-align:left"><div class="ok">Ditt konto har tagits bort, med alla dina quiz.</div></div><div class="card"><div class="f"><span>Spelkod</span><span class="in "><span class="v">&nbsp;</span></span></div><span class="b wide">Gå med</span></div><p><span class="lk">Logga in för att skapa quiz</span></p><p class="m sm" style="margin-top:28px">Version 3849061<br><span class="lk">Så används dina uppgifter</span></p></div></div><div class="cap">Without any</div><div class="app"><div class="cen"><div class="logo">Kohaat</div><p class="m" style="margin-top:-6px">Familjens frågesport</p><div style="margin-top:16px;text-align:left"><div class="ok">Ditt konto har tagits bort.</div></div><div class="card"><div class="f"><span>Spelkod</span><span class="in "><span class="v">&nbsp;</span></span></div><span class="b wide">Gå med</span></div><p><span class="lk">Logga in för att skapa quiz</span></p><p class="m sm" style="margin-top:28px">Version 3849061<br><span class="lk">Så används dina uppgifter</span></p></div></div>
+</div>
+</section>
+</div>
+<script>
+// Tabs: one panel on screen, the left and right arrow keys move between them, nothing persists.
+(function(){
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('.ux-tabs > .ux-tab'));
+  if (!tabs.length) return;
+  var row = tabs[0].parentNode, wrap = row.parentNode;
+  function selected(){ return tabs.findIndex(function(t){ return t.getAttribute('aria-selected') === 'true'; }); }
+  // A faded edge on whichever side has tabs out of view.
+  function fade(){
+    wrap.classList.toggle('ux-more-left', row.scrollLeft > 1);
+    wrap.classList.toggle('ux-more-right', row.scrollLeft + row.clientWidth < row.scrollWidth - 1);
+  }
+  // Scrolls the row alone: scrollIntoView would move the page too.
+  function reveal(tab){
+    var t = tab.getBoundingClientRect(), r = row.getBoundingClientRect();
+    if (t.left < r.left) row.scrollLeft -= r.left - t.left + 16;
+    else if (t.right > r.right) row.scrollLeft += t.right - r.right + 16;
+    fade();
+  }
+  function select(i){
+    tabs.forEach(function(t, n){
+      t.setAttribute('aria-selected', n === i ? 'true' : 'false');
+      t.tabIndex = n === i ? 0 : -1;
+      document.getElementById(t.getAttribute('aria-controls')).hidden = n !== i;
+    });
+    reveal(tabs[i]);
+  }
+  tabs.forEach(function(t, i){ t.addEventListener('click', function(){ select(i); }); });
+  document.addEventListener('keydown', function(e){
+    var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (!step || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    // A control a drawing carries (a field, a button, a slider) keeps its own arrows.
+    if (e.target.closest && e.target.closest('.ux-draw')) return;
+    e.preventDefault();
+    var focused = tabs.indexOf(document.activeElement) >= 0;
+    var i = (selected() + step + tabs.length) % tabs.length;
+    select(i);
+    if (focused) tabs[i].focus({preventScroll: true});
+  });
+  row.addEventListener('scroll', fade);
+  window.addEventListener('resize', fade);
+  window.addEventListener('load', function(){ reveal(tabs[selected()]); });
+  reveal(tabs[selected()]);
+})();
+</script></body></html>
