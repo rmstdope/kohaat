@@ -1,3 +1,4 @@
+import { useNavigate } from "react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type AccountDetails, type User } from "../../shared/api";
 import { isPassword, nameProblem } from "../../shared/signup";
@@ -15,7 +16,8 @@ const BUTTON: Record<AccountRow, Focus> = { name: "name-button", password: "pass
 
 /** "Mitt konto": the name others see, the password, and whether the account exists. */
 export function AccountPage() {
-  const { refresh } = useAuth();
+  const { refresh, logout } = useAuth();
+  const navigate = useNavigate();
   const [details, setDetails] = useState<AccountDetails>();
   const [loadError, setLoadError] = useState<string>();
   const [open, setOpen] = useState<AccountRow>();
@@ -152,10 +154,10 @@ export function AccountPage() {
     if (!details) return;
     void run(async () => {
       try {
-        await api("POST", "/api/logout", {});
+        await logout();
+        // Moving on inside the app keeps the address, which the page for a forgotten password fills in.
         draft.email = details.email;
-        // A full load: the page leads on to the one for a forgotten password, address filled in.
-        window.location.assign("/login/email/forgot");
+        await navigate("/login/email/forgot");
       } catch (caught) {
         setPasswordError(errorMessage(caught));
         setFocus("next-input");

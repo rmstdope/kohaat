@@ -124,7 +124,6 @@ export const texts = {
   nav: {
     quizzes: "Quiz",
     admin: "Konton",
-    account: "Mitt konto",
     logout: "Logga ut",
   },
 

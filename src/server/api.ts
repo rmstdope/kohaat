@@ -105,6 +105,8 @@ export function createApi(context: ApiContext): Api {
     if (!games.exists(pin)) pinLimiter.attempt(address, now());
     return true;
   };
+  const loginLimiter = new RateLimiter(LOGIN_ATTEMPTS, LOGIN_WINDOW_MS);
+
   const sessionToken = (request: Request) => readCookie(request, SESSION_COOKIE);
 
   const currentUser = (request: Request): User | undefined => {
@@ -132,11 +134,12 @@ export function createApi(context: ApiContext): Api {
     cookie(request, SESSION_COOKIE, value, "/", maxAgeSeconds);
   const startSession = (request: Request, user: User) =>
     sessionCookie(request, accounts.createSession(user.id, now()), SESSION_LIFETIME_MS / 1000);
-  const loginLimiter = new RateLimiter(LOGIN_ATTEMPTS, LOGIN_WINDOW_MS);
+  /** Wrong passwords, on the login page and on the page for the account; Google's limit is its own. */
+  const passwordLimiter = new RateLimiter(LOGIN_ATTEMPTS, LOGIN_WINDOW_MS);
   const account = createAccountApi({
     accounts,
     now,
-    loginLimiter,
+    loginLimiter: passwordLimiter,
     requireUser,
     sessionToken,
     endCookie: (request) => sessionCookie(request, "", 0),
@@ -149,7 +152,7 @@ export function createApi(context: ApiContext): Api {
     resets: context.resets,
     logOutScreens: (userId) => games.logOutScreens(userId),
     now,
-    loginLimiter,
+    loginLimiter: passwordLimiter,
     cookie,
     startSession,
   });

@@ -175,6 +175,20 @@ describe("changing the password", () => {
     expect((await change(here, current)).status).toBe(200);
   });
 
+  test("a login with Google does not forgive the wrong passwords, and they do not block Google", async () => {
+    const here = await withPassword("10.0.0.90");
+    for (let i = 0; i < 10; i++) await change(here, "fel-losen-1");
+    const google = browser("10.0.0.90");
+    expect((await google.logIn(maja)).headers.get("Location")).toMatch(/^\/quizzes/);
+    expect(await errorOf(await change(here, karin.password))).toBe("rate-limited");
+  });
+
+  test("a new password that is too short, or an account without one, costs no attempt", async () => {
+    const here = await withPassword("10.0.0.90");
+    for (let i = 0; i < 12; i++) expect(await errorOf(await change(here, karin.password, "kort"))).toBe("bad-request");
+    expect((await change(here, karin.password)).status).toBe(200);
+  });
+
   test("the login page's wrong passwords count here too", async () => {
     const here = await withPassword("10.0.0.90");
     for (let i = 0; i < 10; i++) await login("10.0.0.90", "fel-losen-1");
