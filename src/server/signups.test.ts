@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Accounts } from "./accounts";
 import { openDatabase } from "./db";
+import { SendLimit } from "./sendLimit";
 import { Signups } from "./signups";
 
 const karin = { name: "Karin", email: "karin.holm@example.com", password: "hemligt123" };
@@ -22,7 +23,8 @@ beforeEach(async () => {
   dataDir = mkdtempSync(join(tmpdir(), "kohaat-"));
   db = openDatabase(dataDir);
   accounts = new Accounts(db);
-  signups = new Signups(db, accounts, { sendCode: async () => {} }, Date.now);
+  const mailer = { sendCode: async () => {}, sendResetCode: async () => {}, sendNoAccount: async () => {} };
+  signups = new Signups(db, accounts, mailer, Date.now, new SendLimit());
   token = await signups.start(karin, undefined, "here");
 });
 

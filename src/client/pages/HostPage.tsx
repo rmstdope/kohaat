@@ -25,12 +25,15 @@ export function HostPage() {
   const [view, setView] = useState<HostView>();
   const [theme, setTheme] = useState<ThemeId>(DEFAULT_THEME);
 
+  /** Counts the times the server has turned this screen away, to ask again who may show it. */
+  const [turnedAway, setTurnedAway] = useState(0);
+
   useEffect(() => {
     if (!user) return;
     api<GameInfo>("GET", `/api/games/${pin}`)
       .then((info) => setAccess(info.isHost ? "allowed" : "not-host"))
       .catch((caught) => setAccess(caught instanceof ApiError && caught.code === "game-not-found" ? "not-found" : "not-host"));
-  }, [pin, user]);
+  }, [pin, user, turnedAway]);
 
   const { connected, send } = useGameSocket<HostMessage>(pin, "host", access === "allowed", {
     onMessage(message) {
@@ -39,8 +42,12 @@ export function HostPage() {
       else if (message.type === "closed") setAccess("not-found");
     },
     onGameNotFound: () => setAccess("not-found"),
-    // Finding nobody logged in leads to the login page.
-    onLoggedOut: () => void refresh(),
+    // Finding nobody logged in leads to the login page. Logged in again meanwhile, as after
+    // a new password, the host connects anew.
+    onLoggedOut: () => {
+      setAccess("checking");
+      void refresh().then(() => setTurnedAway((times) => times + 1));
+    },
   });
 
   if (user === null) return <Navigate to="/login" replace />;

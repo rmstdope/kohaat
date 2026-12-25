@@ -4,6 +4,9 @@ import { texts } from "../texts";
 interface PasswordFieldProps {
   value: string;
   autoComplete: "current-password" | "new-password";
+  /** "Lösenord" unless said otherwise. */
+  label?: string;
+  autoFocus?: boolean;
   hint?: string;
   problem?: string;
   inputRef?: Ref<HTMLInputElement>;
@@ -11,12 +14,12 @@ interface PasswordFieldProps {
 }
 
 /** A password, hidden until "Visa" is pressed. */
-export function PasswordField({ value, autoComplete, hint, problem, inputRef, onChange }: PasswordFieldProps) {
+export function PasswordField({ value, autoComplete, label, autoFocus, hint, problem, inputRef, onChange }: PasswordFieldProps) {
   const [shown, setShown] = useState(false);
   const id = useId();
   return (
     <div className="field">
-      <label htmlFor={id}>{texts.email.password}</label>
+      <label htmlFor={id}>{label ?? texts.email.password}</label>
       <div className="password">
         <input
           id={id}
@@ -24,6 +27,7 @@ export function PasswordField({ value, autoComplete, hint, problem, inputRef, on
           name="password"
           type={shown ? "text" : "password"}
           autoComplete={autoComplete}
+          autoFocus={autoFocus}
           autoCapitalize="none"
           spellCheck={false}
           value={value}

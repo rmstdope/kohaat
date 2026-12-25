@@ -27,6 +27,8 @@ const start = () =>
     adminEmail: admin.email,
     now: () => clock,
     mailer: {
+      sendResetCode: async () => {},
+      sendNoAccount: async () => {},
       async sendCode(to, code) {
         if (mailDown) throw new Error("The mail service is down");
         mails.push({ to, code });

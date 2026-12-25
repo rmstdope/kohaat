@@ -11,6 +11,7 @@ import { createEmailApi } from "./emailApi";
 import type { Games } from "./games";
 import type { Quizzes } from "./quizzes";
 import { RateLimiter } from "./rateLimit";
+import type { Resets } from "./resets";
 import type { Signups } from "./signups";
 
 const SESSION_COOKIE = "kohaat_session";
@@ -78,6 +79,7 @@ export interface ApiContext {
   google?: GoogleConfig;
   contactEmail?: string;
   signups: Signups;
+  resets: Resets;
   /** Whether a mail service is set up, so that an account can be made with email. */
   emailLogin: boolean;
 }
@@ -134,6 +136,8 @@ export function createApi(context: ApiContext): Api {
   const email = createEmailApi({
     accounts,
     signups: context.signups,
+    resets: context.resets,
+    logOutScreens: (userId) => games.logOutScreens(userId),
     now,
     loginLimiter: new RateLimiter(LOGIN_ATTEMPTS, LOGIN_WINDOW_MS),
     cookie,

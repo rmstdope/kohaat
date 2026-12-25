@@ -4,7 +4,7 @@ import type { Quiz, QuizSummary } from "../../shared/quiz";
 import { ApiError, api, errorMessage } from "../api";
 import { useAuth } from "../auth";
 import { downloadJson } from "../image";
-import { type Row, asksFirst, placeRows, sharingLine } from "../quizList";
+import { type Row, arrivalLine, asksFirst, placeRows, sharingLine } from "../quizList";
 import { texts } from "../texts";
 import { type Line, QuizzesView } from "./QuizzesView";
 
@@ -30,12 +30,13 @@ export function QuizzesPage() {
   const [welcome, setWelcome] = useState<string>();
   const [params, setParams] = useSearchParams();
 
-  // A new account lands on ?welcome, and signing up to one there was on ?had-account.
+  // A new account lands on ?welcome, signing up to one there was on ?had-account, and
+  // choosing a new password on ?new-password.
   // The line stays until the page is left; the address does not keep it.
   useEffect(() => {
-    const had = params.has("had-account");
-    if ((!had && !params.has("welcome")) || !user) return;
-    setWelcome((had ? texts.quizzes.hadAccount : texts.quizzes.welcome)(user.name));
+    const line = user && arrivalLine(params, user.name);
+    if (!line) return;
+    setWelcome(line);
     setParams({}, { replace: true });
   }, [params, setParams, user]);
 

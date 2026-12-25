@@ -5,7 +5,7 @@ import type { SignupInput } from "../shared/signup";
 import { type Accounts, hashToken, newToken } from "./accounts";
 import { HttpError } from "./http";
 import type { Mailer } from "./mail";
-import { type Booking, SendLimit } from "./sendLimit";
+import { type Booking, type SendLimit, sendBooked } from "./sendLimit";
 
 const MINUTE_MS = 60 * 1000;
 export const CODE_LIFETIME_MS = 30 * MINUTE_MS;
@@ -25,20 +25,20 @@ interface SignupRow {
   created_at: number;
 }
 
-const newCode = () => {
+export const newCode = () => {
   // 32 bits over a million codes: the leftover favours none of them noticeably.
   const [value = 0] = crypto.getRandomValues(new Uint32Array(1));
   return String(value % 1_000_000).padStart(6, "0");
 };
 
 export class Signups {
-  private readonly limit = new SendLimit();
-
   constructor(
     private readonly db: Database,
     private readonly accounts: Accounts,
     private readonly mailer: Mailer | undefined,
     private readonly now: () => number,
+    /** Shared with the codes for a new password, so that they count together. */
+    private readonly limit: SendLimit,
   ) {}
 
   /** Deletes the sign-ups that are a day old. */
@@ -215,16 +215,8 @@ export class Signups {
     this.db.query("UPDATE signups SET name = ?, password_hash = ? WHERE id = ?").run(name, passwordHash, id);
   }
 
-  /** A mail that could not be sent does not count against the limit. */
-  private async send(email: string, code: string, booking: Booking): Promise<void> {
-    try {
-      if (!this.mailer) throw new Error("No mail service is set up");
-      await this.mailer.sendCode(email, code);
-    } catch (error) {
-      booking.release();
-      console.error(error);
-      throw new HttpError(502, "mail-failed");
-    }
+  private send(email: string, code: string, booking: Booking): Promise<void> {
+    return sendBooked(booking, this.mailer, (mailer) => mailer.sendCode(email, code));
   }
 
   private replaceCode(id: number, code: string): void {

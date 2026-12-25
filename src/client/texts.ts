@@ -169,12 +169,43 @@ export const texts = {
     resent: "Vi har skickat en ny kod. Den gamla gäller inte längre.",
   },
 
+  /** Choosing a new password when the old one is forgotten. Other words are as in `email`. */
+  reset: {
+    forgot: "Glömt lösenordet?",
+    chooseNew: "Välj ett nytt",
+    emailHint: "Du får en kod dit. Sedan väljer du ett nytt lösenord.",
+    send: "Skicka kod",
+    /** The address stands between the two halves. */
+    codeSent: ["Vi har skickat ett mejl till ", ". Har adressen ett konto finns det en kod i mejlet. Den gäller i 30 minuter."],
+    resent: "Vi har skickat ett nytt mejl. Den gamla koden gäller inte längre.",
+    passwordTitle: "Välj ett nytt lösenord",
+    password: "Nytt lösenord",
+    save: "Spara",
+    saving: "Sparar …",
+  },
+
   /** The mail with the code. */
   mail: {
     subject: (code: string) => `${code} är din kod till Kohaat`,
     intro: "Skriv koden på Kohaat:",
     valid: "Koden gäller i 30 minuter.",
     ignore: "Har du inte försökt skapa ett konto på Kohaat? Då behöver du inte göra något. Ge inte koden till någon.",
+  },
+
+  /** The mail with the code for a new password; the subject and how long it holds are as above. */
+  resetMail: {
+    intro: "Skriv koden på Kohaat för att välja ett nytt lösenord:",
+    ignore: "Har du inte bett om ett nytt lösenord? Då behöver du inte göra något. Inget ändras. Ge inte koden till någon.",
+  },
+
+  /** To an address that asked for a new password but has no account. */
+  noAccountMail: {
+    subject: "Det finns inget konto med din adress på Kohaat",
+    body: [
+      "Någon har bett om ett nytt lösenord till Kohaat med den här adressen, men den har inget konto.",
+      "Var det du? Försök med en annan adress, eller skapa ett konto på Kohaat.",
+      "Var det inte du? Då behöver du inte göra något.",
+    ],
   },
 
   /** The page about personal data. What it says has to stay true. */
@@ -235,6 +266,7 @@ export const texts = {
     cancel: "Avbryt",
     deleted: (title: string) => `Quizet ${title} har tagits bort.`,
     welcome: (name: string) => `Välkommen, ${name}! Nu har du ett konto.`,
+    newPassword: "Nu gäller ditt nya lösenord. Du har loggats ut på alla andra enheter.",
     hadAccount: (name: string) => `Du hade redan ett konto, ${name}. Nu är du inloggad, och lösenordet du valde gäller.`,
   },
 
@@ -329,5 +361,7 @@ export const texts = {
     "code-locked": "För många fel. Skicka en ny kod.",
     "code-expired": "Koden gäller inte längre. Skicka en ny kod.",
     "signup-gone": "Koden gäller inte längre. Skicka en ny kod.",
+    "reset-gone": "Koden gäller inte längre. Skicka en ny kod.",
+    "reset-late": "Det tog för lång tid. Skicka en ny kod.",
   } satisfies Record<ApiErrorCode, string>,
 };

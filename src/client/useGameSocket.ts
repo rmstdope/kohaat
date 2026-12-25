@@ -9,7 +9,7 @@ interface Handlers<Message> {
   onMessage(message: Message, send: Send): void;
   /** The server says there is no such game; no further attempts are made. */
   onGameNotFound?(): void;
-  /** The server says the host's account is gone; no further attempts are made. */
+  /** The server says this screen's login has ended; no further attempts are made. */
   onLoggedOut?(): void;
 }
 

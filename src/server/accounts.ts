@@ -81,28 +81,50 @@ export class Accounts {
    * with that address, which is made with the chosen name if there was none.
    */
   confirm(email: string, name: string, passwordHash: string): { user: User; created: boolean } {
-    const existing = this.db
-      .query("SELECT id FROM users WHERE lower(email) = ? ORDER BY password_hash <> '' DESC, id DESC LIMIT 1")
-      .get(email) as { id: number } | null;
-    const row = existing
-      ? (this.db.query("UPDATE users SET password_hash = ? WHERE id = ? RETURNING *").get(passwordHash, existing.id) as UserRow)
-      : (this.db
+    const existing = this.withAddress(email);
+    const id =
+      existing ??
+      (
+        this.db
           .query(
             `INSERT INTO users (username, password_hash, google_sub, email, full_name, own_name)
-             VALUES (?1, ?2, ?1, ?3, ?4, 1) RETURNING *`,
+             VALUES (?1, '', ?1, ?2, ?3, 1) RETURNING id`,
           )
-          .get(`${NO_GOOGLE}${newToken()}`, passwordHash, email, name) as UserRow);
-    this.db.query("UPDATE users SET password_hash = '' WHERE lower(email) = ? AND id <> ?").run(email, row.id);
-    return { user: this.settle(row), created: !existing };
+          .get(`${NO_GOOGLE}${newToken()}`, email, name) as { id: number }
+      ).id;
+    return { user: this.settle(this.setPassword(id, email, passwordHash)), created: existing === undefined };
+  }
+
+  hasAccount(email: string): boolean {
+    return this.withAddress(email) !== undefined;
+  }
+
+  /**
+   * Gives the account with this address a new password and ends every login to it.
+   * Undefined when there is no such account: this never makes one.
+   */
+  resetPassword(email: string, passwordHash: string): User | undefined {
+    return this.db.transaction(() => {
+      const id = this.withAddress(email);
+      if (id === undefined) return undefined;
+      const row = this.setPassword(id, email, passwordHash);
+      this.db.query("DELETE FROM sessions WHERE user_id = ?").run(id);
+      // A password somebody else chose for the address while signing up is not to come back.
+      this.db.query("DELETE FROM signups WHERE email = ?").run(email);
+      return this.settle(row);
+    })();
   }
 
   /** The account this address and password log in to. */
   async checkPassword(email: string, password: string): Promise<User | undefined> {
-    const row = this.db.query("SELECT * FROM users WHERE lower(email) = ? AND password_hash <> ''").get(email) as
-      | (UserRow & { password_hash: string })
-      | null;
+    const find = () =>
+      this.db.query("SELECT * FROM users WHERE lower(email) = ? AND password_hash <> ''").get(email) as
+        | (UserRow & { password_hash: string })
+        | null;
+    const row = find();
     const right = await Bun.password.verify(password, row?.password_hash ?? dummyHash);
-    return row && right ? this.toUser(row) : undefined;
+    // Read again: the password may have been replaced, and every login ended, meanwhile.
+    return row && right && find()?.password_hash === row.password_hash ? this.toUser(row) : undefined;
   }
 
   /** Returns the secret token to put in the session cookie. */
@@ -155,6 +177,20 @@ export class Accounts {
       const { changes } = this.db.query("DELETE FROM users WHERE id = ?").run(userId);
       if (changes === 0) throw new HttpError(404, "not-found");
     })();
+  }
+
+  /** The account that the password for this address belongs to. */
+  private withAddress(email: string): number | undefined {
+    const row = this.db
+      .query("SELECT id FROM users WHERE lower(email) = ? ORDER BY password_hash <> '' DESC, id DESC LIMIT 1")
+      .get(email) as { id: number } | null;
+    return row?.id;
+  }
+
+  /** The password logs in to this account, and to no other with the same address. */
+  private setPassword(id: number, email: string, passwordHash: string): UserRow {
+    this.db.query("UPDATE users SET password_hash = '' WHERE lower(email) = ? AND id <> ?").run(email, id);
+    return this.db.query("UPDATE users SET password_hash = ? WHERE id = ? RETURNING *").get(passwordHash, id) as UserRow;
   }
 
   /** What follows when an account has been logged in to with a confirmed address. */

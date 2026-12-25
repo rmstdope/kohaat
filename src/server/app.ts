@@ -10,6 +10,8 @@ import { Games, type SocketData } from "./games";
 import { clientAddress, isCrossSite } from "./http";
 import type { Mailer } from "./mail";
 import { Quizzes } from "./quizzes";
+import { Resets } from "./resets";
+import { SendLimit } from "./sendLimit";
 import { Signups } from "./signups";
 
 export interface AppOptions {
@@ -52,9 +54,14 @@ export async function startApp(options: AppOptions): Promise<App> {
   const quizzes = new Quizzes(db, options.dataDir);
   quizzes.collectImages(now());
   const games = new Games({ now, introMs: options.introMs, randomInt: options.randomInt });
-  const signups = new Signups(db, accounts, options.mailer, now);
+  const sendLimit = new SendLimit();
+  const signups = new Signups(db, accounts, options.mailer, now, sendLimit);
+  const resets = new Resets(accounts, options.mailer, now, sendLimit);
   signups.sweep();
-  const sweeping = setInterval(() => signups.sweep(), SWEEP_MS);
+  const sweeping = setInterval(() => {
+    signups.sweep();
+    resets.sweep();
+  }, SWEEP_MS);
   const api = createApi({
     accounts,
     quizzes,
@@ -64,6 +71,7 @@ export async function startApp(options: AppOptions): Promise<App> {
     google: options.google,
     contactEmail: options.contactEmail,
     signups,
+    resets,
     emailLogin: options.mailer !== undefined,
   });
   const pinPattern = new RegExp(`^\\d{${PIN_LENGTH}}$`);

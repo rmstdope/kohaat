@@ -2,6 +2,9 @@
  * Keeps the codes from being used to send lots of mail: at most one a minute and five an
  * hour to one address, and twenty an hour asked for from one place. Kept in memory.
  */
+import { HttpError } from "./http";
+import type { Mailer } from "./mail";
+
 const MINUTE_MS = 60 * 1000;
 const HOUR_MS = 60 * MINUTE_MS;
 const PER_ADDRESS = 5;
@@ -51,5 +54,17 @@ export class SendLimit {
     for (const [key, times] of this.sends) {
       if (times.every((time) => now - time >= HOUR_MS)) this.sends.delete(key);
     }
+  }
+}
+
+/** Sends the mail a place was booked for; one that could not be sent does not count against the limit. */
+export async function sendBooked(booking: Booking, mailer: Mailer | undefined, send: (mailer: Mailer) => Promise<void>): Promise<void> {
+  try {
+    if (!mailer) throw new Error("No mail service is set up");
+    await send(mailer);
+  } catch (error) {
+    booking.release();
+    console.error(error);
+    throw new HttpError(502, "mail-failed");
   }
 }
