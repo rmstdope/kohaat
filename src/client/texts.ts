@@ -169,6 +169,21 @@ export const texts = {
     resent: "Vi har skickat en ny kod. Den gamla gäller inte längre.",
   },
 
+  /** Choosing a new password when the old one is forgotten. Other words are as in `email`. */
+  reset: {
+    forgot: "Glömt lösenordet?",
+    chooseNew: "Välj ett nytt",
+    emailHint: "Du får en kod dit. Sedan väljer du ett nytt lösenord.",
+    send: "Skicka kod",
+    /** The address stands between the two halves. */
+    codeSent: ["Vi har skickat ett mejl till ", ". Har adressen ett konto finns det en kod i mejlet. Den gäller i 30 minuter."],
+    resent: "Vi har skickat ett nytt mejl. Den gamla koden gäller inte längre.",
+    passwordTitle: "Välj ett nytt lösenord",
+    password: "Nytt lösenord",
+    save: "Spara",
+    saving: "Sparar …",
+  },
+
   /** The mail with the code. */
   mail: {
     subject: (code: string) => `${code} är din kod till Kohaat`,
@@ -251,6 +266,7 @@ export const texts = {
     cancel: "Avbryt",
     deleted: (title: string) => `Quizet ${title} har tagits bort.`,
     welcome: (name: string) => `Välkommen, ${name}! Nu har du ett konto.`,
+    newPassword: "Nu gäller ditt nya lösenord. Du har loggats ut på alla andra enheter.",
     hadAccount: (name: string) => `Du hade redan ett konto, ${name}. Nu är du inloggad, och lösenordet du valde gäller.`,
   },
 

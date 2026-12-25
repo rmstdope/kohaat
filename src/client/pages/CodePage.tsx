@@ -1,10 +1,11 @@
-import { type Ref, useEffect, useRef, useState } from "react";
+import { type Ref, useEffect, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import type { PendingSignup } from "../../shared/api";
-import { ApiError, api, errorMessage } from "../api";
+import { api, errorMessage } from "../api";
 import { useAuth } from "../auth";
 import { draft } from "../signupDraft";
 import { texts } from "../texts";
+import { useCodeForm } from "./useCodeForm";
 
 export function CodePage() {
   const { user } = useAuth();
@@ -13,34 +14,26 @@ export function CodePage() {
   const unconfirmed = (useLocation().state as { unconfirmed?: boolean } | null)?.unconfirmed === true;
   /** Undefined until the server has been asked, null when nothing is waiting here. */
   const [signup, setSignup] = useState<PendingSignup | null>();
-  const [code, setCode] = useState("");
-  const [error, setError] = useState<string>();
-  const [resent, setResent] = useState(false);
-  /** How long until a new code may be asked for. */
-  const [waitMs, setWaitMs] = useState(0);
-  const [busy, setBusy] = useState(false);
-  const codeRef = useRef<HTMLInputElement>(null);
-  /** A second press while one is under way does nothing. */
-  const asking = useRef(false);
-  /** Set once the code was right, while the next page is being fetched. */
-  const [done, setDone] = useState(false);
+  const form = useCodeForm<{ had: boolean }>({
+    paths: { check: "/api/email/code", resend: "/api/email/resend" },
+    gone: "signup-gone",
+    onGone: () => signup && signUpAgain(signup),
+  });
+  const { error, setError } = form;
 
   useEffect(() => {
     api<{ signup: PendingSignup | null }>("GET", "/api/email/signup").then(
       (answer) => setSignup(answer.signup),
       (caught) => setError(errorMessage(caught)),
     );
-  }, []);
+  }, [setError]);
 
-  useEffect(() => {
-    if (waitMs <= 0) return;
-    const timer = setTimeout(() => setWaitMs(0), waitMs);
-    return () => clearTimeout(timer);
-  }, [waitMs]);
-
-  useEffect(() => {
-    if (error && !busy) codeRef.current?.focus();
-  }, [error, busy]);
+  /** Back to signing up with what was typed, to start over with a new code. */
+  const signUpAgain = (pending: PendingSignup) => {
+    draft.name ||= pending.name;
+    draft.email = pending.email;
+    void navigate("/login/email/new", { state: { change: true } });
+  };
 
   if (user) return <Navigate to="/quizzes" replace />;
   if (signup === null) return <Navigate to="/login/email" replace />;
@@ -52,67 +45,20 @@ export function CodePage() {
     );
   }
 
-  /** Back to signing up with what was typed, to start over with a new code. */
-  const signUpAgain = () => {
-    draft.name ||= signup.name;
-    draft.email = signup.email;
-    void navigate("/login/email/new", { state: { change: true } });
-  };
-
-  const failed = (caught: unknown) => {
-    if (caught instanceof ApiError && caught.code === "signup-gone") {
-      signUpAgain();
-      return;
-    }
-    setResent(false);
-    setError(errorMessage(caught));
-    // A code that works no longer may be replaced at once.
-    if (caught instanceof ApiError && (caught.code === "code-locked" || caught.code === "code-expired")) setWaitMs(0);
-  };
-
-  const submit = async () => {
-    setError(undefined);
-    setBusy(true);
-    try {
-      const { had } = await api<{ had: boolean }>("POST", "/api/email/code", { code });
-      setDone(true);
-      window.location.assign(had ? "/quizzes?had-account" : "/quizzes?welcome");
-    } catch (caught) {
-      setCode("");
-      failed(caught);
-      setBusy(false);
-    }
-  };
-
-  const resend = async () => {
-    if (asking.current) return;
-    asking.current = true;
-    setError(undefined);
-    try {
-      const answer = await api<{ sent: boolean; waitMs: number }>("POST", "/api/email/resend", {});
-      setResent(answer.sent);
-      setWaitMs(answer.waitMs);
-      codeRef.current?.focus();
-    } catch (caught) {
-      failed(caught);
-    }
-    asking.current = false;
-  };
-
   return (
     <CodeView
       email={signup.email}
       unconfirmed={unconfirmed}
-      code={code}
+      code={form.code}
       error={error}
-      busy={busy || done}
-      resent={resent}
-      waiting={waitMs > 0}
-      codeRef={codeRef}
-      onCode={setCode}
-      onSubmit={() => void submit()}
-      onResend={() => void resend()}
-      onChangeAddress={signUpAgain}
+      busy={form.busy}
+      resent={form.resent}
+      waiting={form.waiting}
+      codeRef={form.codeRef}
+      onCode={form.setCode}
+      onSubmit={() => void form.submit(({ had }) => window.location.assign(had ? "/quizzes?had-account" : "/quizzes?welcome"))}
+      onResend={() => void form.resend()}
+      onChangeAddress={() => signUpAgain(signup)}
     />
   );
 }
@@ -120,7 +66,13 @@ export function CodePage() {
 interface CodeViewProps {
   email: string;
   /** Came here by logging in to an account that was never confirmed. */
-  unconfirmed: boolean;
+  unconfirmed?: boolean;
+  /** What is said about the mail, around the address; the sign-up's words unless given. */
+  sentence?: string[];
+  /** Said when a new code has gone. */
+  resentLine?: string;
+  /** Where "Tillbaka" leads. */
+  backTo?: string;
   code: string;
   error?: string;
   busy: boolean;
@@ -136,7 +88,7 @@ interface CodeViewProps {
 export function CodeView(props: CodeViewProps) {
   const { email, unconfirmed, code, error, busy, resent, waiting, codeRef } = props;
   const { email: words } = texts;
-  const [before, after] = unconfirmed ? words.codeUnconfirmed : words.codeSent;
+  const [before, after] = props.sentence ?? (unconfirmed ? words.codeUnconfirmed : words.codeSent);
   return (
     <main className="centered">
       <h1 className="logo">Kohaat</h1>
@@ -151,7 +103,7 @@ export function CodeView(props: CodeViewProps) {
           {error && <p className="error">{error}</p>}
         </div>
         <div className="row-status" role="status">
-          {resent && <p className="notice">{words.resent}</p>}
+          {resent && <p className="notice">{props.resentLine ?? words.resent}</p>}
         </div>
         <form
           className="stack"
@@ -200,7 +152,7 @@ export function CodeView(props: CodeViewProps) {
         </p>
       </div>
       <p>
-        <Link to="/login">{words.back}</Link>
+        <Link to={props.backTo ?? "/login"}>{words.back}</Link>
       </p>
     </main>
   );

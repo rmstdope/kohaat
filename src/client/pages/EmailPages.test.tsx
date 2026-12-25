@@ -20,14 +20,14 @@ test("the login page offers email beneath Google, only where mail can be sent", 
 
 const login = (props: Partial<ComponentProps<typeof EmailLoginView>> = {}) =>
   render(
-    <EmailLoginView email="" password="" busy={false} onEmail={nothing} onPassword={nothing} onSubmit={nothing} onCreate={nothing} {...props} />,
+    <EmailLoginView email="" password="" busy={false} onEmail={nothing} onPassword={nothing} onSubmit={nothing} onCreate={nothing} onForgot={nothing} {...props} />,
   );
 
 describe("logging in with email", () => {
   test("empty: its words, and fields a password manager knows", () => {
     const html = login();
     expect(text(html)).toBe(
-      "|Kohaat|Logga in med e\u2011post|E-post|Lösenord|Visa|Logga in|Inget konto än? |Skapa konto|Tillbaka|",
+      "|Kohaat|Logga in med e\u2011post|E-post|Lösenord|Visa|Logga in|Glömt lösenordet? |Välj ett nytt|Inget konto än? |Skapa konto|Tillbaka|",
     );
     expect(html).toMatch(/<input[^>]*type="email"[^>]*autoComplete="username"/);
     expect(html).toMatch(/<input[^>]*type="password"[^>]*autoComplete="current-password"/);

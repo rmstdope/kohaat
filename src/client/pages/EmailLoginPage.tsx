@@ -54,6 +54,7 @@ export function EmailLoginPage() {
       }}
       onPassword={setPassword}
       onSubmit={() => void submit()}
+      onForgot={() => void navigate("/login/email/forgot")}
       onCreate={() => {
         draft.password = "";
         void navigate("/login/email/new");
@@ -72,6 +73,7 @@ interface EmailLoginViewProps {
   onPassword(value: string): void;
   onSubmit(): void;
   onCreate(): void;
+  onForgot(): void;
 }
 
 export function EmailLoginView(props: EmailLoginViewProps) {
@@ -108,6 +110,12 @@ export function EmailLoginView(props: EmailLoginViewProps) {
             {busy ? texts.email.loggingIn : texts.email.login}
           </button>
         </form>
+        <p className="small-text">
+          {texts.reset.forgot}{" "}
+          <button type="button" className="linkish" onClick={props.onForgot}>
+            {texts.reset.chooseNew}
+          </button>
+        </p>
         <p className="small-text">
           {texts.email.noAccount}{" "}
           <button type="button" className="linkish" onClick={props.onCreate}>

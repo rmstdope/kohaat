@@ -4,13 +4,16 @@ import { CreatorLayout } from "./pages/CreatorLayout";
 import { AdminPage } from "./pages/AdminPage";
 import { CodePage } from "./pages/CodePage";
 import { EmailLoginPage } from "./pages/EmailLoginPage";
+import { ForgotPage } from "./pages/ForgotPage";
 import { HomePage } from "./pages/HomePage";
 import { HostPage } from "./pages/HostPage";
 import { LoginPage } from "./pages/LoginPage";
+import { NewPasswordPage } from "./pages/NewPasswordPage";
 import { PlayPage } from "./pages/PlayPage";
 import { PrivacyPage } from "./pages/PrivacyPage";
 import { QuizEditorPage } from "./pages/QuizEditorPage";
 import { QuizzesPage } from "./pages/QuizzesPage";
+import { ResetCodePage } from "./pages/ResetCodePage";
 import { SignupPage } from "./pages/SignupPage";
 import { StartGamePage } from "./pages/StartGamePage";
 
@@ -24,6 +27,9 @@ export function App() {
           <Route path="/login/email" element={<EmailLoginPage />} />
           <Route path="/login/email/new" element={<SignupPage />} />
           <Route path="/login/email/code" element={<CodePage />} />
+          <Route path="/login/email/forgot" element={<ForgotPage />} />
+          <Route path="/login/email/forgot/code" element={<ResetCodePage />} />
+          <Route path="/login/email/forgot/password" element={<NewPasswordPage />} />
           <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="/play/:pin" element={<PlayPage />} />
           <Route path="/host/:pin" element={<HostPage />} />
