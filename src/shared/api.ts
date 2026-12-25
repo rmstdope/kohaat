@@ -15,6 +15,16 @@ export interface AccountSummary extends User {
   sharedCount: number;
 }
 
+/** What the creator's own page shows about the account. */
+export interface AccountDetails {
+  name: string;
+  isAdmin: boolean;
+  /** The account can be logged in to with a password. */
+  hasPassword: boolean;
+  quizCount: number;
+  sharedCount: number;
+}
+
 /** Machine-readable error codes; the client turns them into Swedish text. */
 export type ApiErrorCode =
   | "bad-request"
@@ -30,6 +40,7 @@ export type ApiErrorCode =
   | "quiz-empty"
   | "game-not-found"
   | "login-failed"
+  | "password-wrong"
   | "mail-failed"
   | "too-many-codes"
   | "code-wrong"

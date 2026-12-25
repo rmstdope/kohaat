@@ -354,6 +354,7 @@ export const texts = {
     "import-invalid": "Filen är inte ett giltigt Kohaat-quiz.",
     "quiz-empty": "Quizet har inga frågor än.",
     "game-not-found": "Det finns inget spel med den koden.",
+    "password-wrong": "Fel lösenord. Försök igen.",
     "login-failed": "Fel e-postadress eller lösenord. Brukar du logga in med Google? Gå tillbaka och välj det.",
     "mail-failed": "Det gick inte att skicka mejlet. Försök igen.",
     "too-many-codes": "Vi har redan skickat flera koder. Vänta en timme och försök igen.",
