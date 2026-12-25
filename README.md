@@ -11,7 +11,8 @@ answers on their phone. Runs at <https://kohaat.rmstdope.eu>.
   login makes the account) or with an email address and a password, after
   typing the six-digit code mailed to that address. A forgotten password is
   replaced after typing such a code, which ends the account's other logins. One
-  confirmed address is one account. Others see the creator's first name, or the name they chose.
+  confirmed address is one account. Others see the creator's first name, or the
+  name they chose.
 - The **admin** is the account whose address is in `ADMIN_EMAIL`. It can
   delete accounts, together with all their quizzes.
 - `/privacy` says how personal data is used.

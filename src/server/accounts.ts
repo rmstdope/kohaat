@@ -117,11 +117,14 @@ export class Accounts {
 
   /** The account this address and password log in to. */
   async checkPassword(email: string, password: string): Promise<User | undefined> {
-    const row = this.db.query("SELECT * FROM users WHERE lower(email) = ? AND password_hash <> ''").get(email) as
-      | (UserRow & { password_hash: string })
-      | null;
+    const find = () =>
+      this.db.query("SELECT * FROM users WHERE lower(email) = ? AND password_hash <> ''").get(email) as
+        | (UserRow & { password_hash: string })
+        | null;
+    const row = find();
     const right = await Bun.password.verify(password, row?.password_hash ?? dummyHash);
-    return row && right ? this.toUser(row) : undefined;
+    // Read again: the password may have been replaced, and every login ended, meanwhile.
+    return row && right && find()?.password_hash === row.password_hash ? this.toUser(row) : undefined;
   }
 
   /** Returns the secret token to put in the session cookie. */

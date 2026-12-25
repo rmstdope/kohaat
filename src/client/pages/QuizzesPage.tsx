@@ -4,7 +4,7 @@ import type { Quiz, QuizSummary } from "../../shared/quiz";
 import { ApiError, api, errorMessage } from "../api";
 import { useAuth } from "../auth";
 import { downloadJson } from "../image";
-import { type Row, asksFirst, placeRows, sharingLine } from "../quizList";
+import { type Row, arrivalLine, asksFirst, placeRows, sharingLine } from "../quizList";
 import { texts } from "../texts";
 import { type Line, QuizzesView } from "./QuizzesView";
 
@@ -34,10 +34,9 @@ export function QuizzesPage() {
   // choosing a new password on ?new-password.
   // The line stays until the page is left; the address does not keep it.
   useEffect(() => {
-    const arrival = ["welcome", "had-account", "new-password"].find((name) => params.has(name));
-    if (!arrival || !user) return;
-    if (arrival === "new-password") setWelcome(texts.quizzes.newPassword);
-    else setWelcome((arrival === "had-account" ? texts.quizzes.hadAccount : texts.quizzes.welcome)(user.name));
+    const line = user && arrivalLine(params, user.name);
+    if (!line) return;
+    setWelcome(line);
     setParams({}, { replace: true });
   }, [params, setParams, user]);
 

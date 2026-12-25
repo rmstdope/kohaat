@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { QuizSummary } from "../shared/quiz";
-import { asksFirst, hasChoice, placeRows, sharingLine } from "./quizList";
+import { arrivalLine, asksFirst, hasChoice, placeRows, sharingLine } from "./quizList";
 
 const quiz = (overrides: Partial<QuizSummary>): QuizSummary => ({
   id: 1,
@@ -70,4 +70,12 @@ describe("the line in the row", () => {
     expect(sharingLine(row(ownerless), false, true)).toBe("Nu är det bara du som ser Julquiz.");
     expect(sharingLine(row(adminOnOlle), false, true)).toBe("Nu är det bara Olle och administratören som ser Julquiz.");
   });
+});
+
+test("the line for where somebody arrived from", () => {
+  const line = (query: string) => arrivalLine(new URLSearchParams(query), "Eva");
+  expect(line("welcome")).toBe("Välkommen, Eva! Nu har du ett konto.");
+  expect(line("had-account")).toBe("Du hade redan ett konto, Eva. Nu är du inloggad, och lösenordet du valde gäller.");
+  expect(line("new-password")).toBe("Nu gäller ditt nya lösenord. Du har loggats ut på alla andra enheter.");
+  expect(line("")).toBeUndefined();
 });

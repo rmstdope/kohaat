@@ -132,8 +132,10 @@ export class Resets {
    */
   private async send(email: string, place: string): Promise<boolean> {
     const last = this.codes.get(email);
-    // A code that no longer works may be replaced at once.
-    const dead = last !== undefined && (last.used || last.wrongTries >= WRONG_TRIES);
+    // A code that no longer works may be replaced without waiting out the minute it was sent
+    // in. Only then: later, a mail within the minute is another, and skipping it would tell
+    // that there is an account.
+    const dead = last !== undefined && this.now() - last.sentAt < MINUTE_MS && (last.used || last.wrongTries >= WRONG_TRIES);
     const booking = this.limit.book(email, place, this.now(), dead);
     if (booking === "too-many") throw new HttpError(429, "too-many-codes");
     if (booking === "too-soon") return false;

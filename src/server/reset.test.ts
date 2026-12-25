@@ -4,7 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Browser, type Person, admin, loggedIn, maja, testGoogle } from "../dev/signIn";
 import type { PendingReset, User } from "../shared/api";
+import { Accounts } from "./accounts";
 import { type App, startApp } from "./app";
+import { openDatabase } from "./db";
 
 const MINUTE = 60 * 1000;
 let dataDir: string;
@@ -293,6 +295,27 @@ describe("the new password", () => {
     await boss.fetch(`/api/users/${(await me(await as({ email: karin.email, name: "Karin" })))!.id}`, { method: "DELETE" });
     expect(await errorOf(await save(who))).toBe("reset-gone");
     expect(await errorOf(await logIn(karin.email, NEW))).toBe("login-failed");
+  });
+
+  test("a login with the old password still being checked does not outlast it", async () => {
+    await register();
+    const db = openDatabase(dataDir);
+    const accounts = new Accounts(db);
+    const hash = await Bun.password.hash(NEW);
+    // The reset is saved while the old password is being compared.
+    const login = accounts.checkPassword(karin.email, karin.password);
+    accounts.resetPassword(karin.email, hash);
+    const user = await login;
+    db.close();
+    expect(user).toBeUndefined();
+  });
+
+  test("a reset long ago does not tell, through the limits, that there is an account", async () => {
+    await register();
+    await save(await proved());
+    clock += 5 * 60 * MINUTE;
+    await post(browser(), "signup", karin);
+    expect(await errorOf(await ask(browser()))).toBe("mail-failed");
   });
 
   test("throws away a sign-up waiting for the same address", async () => {
