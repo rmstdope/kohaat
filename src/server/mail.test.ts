@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { codeMail, mailerFromEnv, needsTls, smtpMailer } from "./mail";
+import { codeMail, mailerFromEnv, needsTls, noAccountMail, resetMail, smtpMailer } from "./mail";
 
 /** Just enough of an SMTP server to receive one mail and remember what was said. */
 function stubSmtp() {
@@ -80,4 +80,40 @@ test("there is mail only when the environment sets it up; the log only outside p
   expect(mailerFromEnv({ NODE_ENV: "production", SMTP_URL: "smtps://a:b@mail.example.com", MAIL_FROM: "kod@example.com" })).toBeDefined();
   expect(mailerFromEnv({ MAIL_FAKE: "console" })).toBeDefined();
   expect(mailerFromEnv({ NODE_ENV: "production", MAIL_FAKE: "console" })).toBeUndefined();
+});
+
+test("the mail for a new password has the code and the agreed words", () => {
+  const { subject, text, html } = resetMail("482913");
+  expect(subject).toBe("482 913 är din kod till Kohaat");
+  expect(text).toBe(
+    "Skriv koden på Kohaat för att välja ett nytt lösenord:\n\n482 913\n\nKoden gäller i 30 minuter.\n\n" +
+      "Har du inte bett om ett nytt lösenord? Då behöver du inte göra något. Inget ändras. Ge inte koden till någon.\n",
+  );
+  expect(html).toContain("482 913");
+});
+
+test("the mail to an address without an account says so, without a code", () => {
+  const { subject, text, html } = noAccountMail();
+  expect(subject).toBe("Det finns inget konto med din adress på Kohaat");
+  expect(text).toBe(
+    "Någon har bett om ett nytt lösenord till Kohaat med den här adressen, men den har inget konto.\n\n" +
+      "Var det du? Försök med en annan adress, eller skapa ett konto på Kohaat.\n\n" +
+      "Var det inte du? Då behöver du inte göra något.\n",
+  );
+  expect(html).not.toMatch(/\d{3}/);
+});
+
+test("both mails for a new password go over SMTP to the one address", async () => {
+  const smtp = stubSmtp();
+  try {
+    const mailer = smtpMailer(smtp.url, "kod@example.com");
+    await mailer.sendResetCode("karin.holm@example.com", "482913");
+    await mailer.sendNoAccount("ingen@example.com");
+    expect(smtp.heard.filter((line) => line.startsWith("RCPT"))).toEqual([
+      "RCPT TO:<karin.holm@example.com>",
+      "RCPT TO:<ingen@example.com>",
+    ]);
+  } finally {
+    smtp.stop();
+  }
 });

@@ -35,7 +35,9 @@ export type ApiErrorCode =
   | "code-wrong"
   | "code-locked"
   | "code-expired"
-  | "signup-gone";
+  | "signup-gone"
+  | "reset-gone"
+  | "reset-late";
 
 /** Who is logged in, and whether an account can be made with email here. */
 export interface MeResponse {
@@ -53,6 +55,15 @@ export type EmailLoginResponse =
 export interface PendingSignup {
   email: string;
   name: string;
+}
+
+/**
+ * A new password being asked for, as far as the browser that asked may know it: the code
+ * is waited for, the password is, or it was not saved in time.
+ */
+export interface PendingReset {
+  email: string;
+  stage: "code" | "password" | "late";
 }
 
 export interface ApiErrorBody {

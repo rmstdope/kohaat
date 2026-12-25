@@ -23,7 +23,7 @@ export interface SocketData {
   role: "host" | "player";
   /** Set once a player connection has joined or rejoined. */
   playerId?: string;
-  /** A shared screen with no account behind it any more: told so, and turned away. */
+  /** A shared screen with no login behind it any more: told so, and turned away. */
   loggedOut?: boolean;
 }
 
@@ -118,6 +118,17 @@ export class Games {
     }
   }
 
+  /**
+   * The account's logins have ended: its open shared screens are turned away at their next
+   * command. The games stay the account's, to be taken up again by logging in.
+   */
+  logOutScreens(userId: number): void {
+    for (const session of this.sessions.values()) {
+      if (session.hostUserId !== userId) continue;
+      for (const host of session.hosts) host.data.loggedOut = true;
+    }
+  }
+
   stop(): void {
     clearInterval(this.sweeper);
     for (const session of this.sessions.values()) clearTimeout(session.timer);
@@ -159,7 +170,7 @@ export class Games {
       sendError(socket, "bad-message");
       return;
     }
-    if (socket.data.role === "host" && session.hostUserId === undefined) socket.close(CLOSE_LOGGED_OUT, "logged out");
+    if (socket.data.role === "host" && (socket.data.loggedOut || session.hostUserId === undefined)) socket.close(CLOSE_LOGGED_OUT, "logged out");
     else if (socket.data.role === "host") this.hostCommand(session, socket, command as HostCommand);
     else this.playerCommand(session, socket, command as PlayerCommand);
   }

@@ -20,13 +20,19 @@ export interface SignupProblems {
 
 export const normalizeEmail = (email: string) => email.trim().toLowerCase();
 
+export function isEmail(email: string): boolean {
+  const address = normalizeEmail(email);
+  return address.length <= EMAIL_MAX_LENGTH && EMAIL.test(address);
+}
+
+export const isPassword = (password: string) => [...password].length >= PASSWORD_MIN_LENGTH;
+
 export function signupProblems({ name, email, password }: SignupInput): SignupProblems {
   const problems: SignupProblems = {};
   const nameLength = [...name.trim()].length;
   if (nameLength === 0) problems.name = "missing";
   else if (nameLength > NAME_MAX_LENGTH) problems.name = "long";
-  const address = normalizeEmail(email);
-  if (address.length > EMAIL_MAX_LENGTH || !EMAIL.test(address)) problems.email = "invalid";
-  if ([...password].length < PASSWORD_MIN_LENGTH) problems.password = "short";
+  if (!isEmail(email)) problems.email = "invalid";
+  if (!isPassword(password)) problems.password = "short";
   return problems;
 }

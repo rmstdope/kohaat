@@ -177,6 +177,22 @@ export const texts = {
     ignore: "Har du inte försökt skapa ett konto på Kohaat? Då behöver du inte göra något. Ge inte koden till någon.",
   },
 
+  /** The mail with the code for a new password; the subject and how long it holds are as above. */
+  resetMail: {
+    intro: "Skriv koden på Kohaat för att välja ett nytt lösenord:",
+    ignore: "Har du inte bett om ett nytt lösenord? Då behöver du inte göra något. Inget ändras. Ge inte koden till någon.",
+  },
+
+  /** To an address that asked for a new password but has no account. */
+  noAccountMail: {
+    subject: "Det finns inget konto med din adress på Kohaat",
+    body: [
+      "Någon har bett om ett nytt lösenord till Kohaat med den här adressen, men den har inget konto.",
+      "Var det du? Försök med en annan adress, eller skapa ett konto på Kohaat.",
+      "Var det inte du? Då behöver du inte göra något.",
+    ],
+  },
+
   /** The page about personal data. What it says has to stay true. */
   privacy: {
     title: "Så används dina uppgifter",
@@ -329,5 +345,7 @@ export const texts = {
     "code-locked": "För många fel. Skicka en ny kod.",
     "code-expired": "Koden gäller inte längre. Skicka en ny kod.",
     "signup-gone": "Koden gäller inte längre. Skicka en ny kod.",
+    "reset-gone": "Koden gäller inte längre. Skicka en ny kod.",
+    "reset-late": "Det tog för lång tid. Skicka en ny kod.",
   } satisfies Record<ApiErrorCode, string>,
 };

@@ -1,27 +1,33 @@
 /** The part of the HTTP API for accounts with email and password, under /api/email/. */
-import type { EmailLoginResponse, PendingSignup, User } from "../shared/api";
-import { normalizeEmail, signupProblems } from "../shared/signup";
+import type { EmailLoginResponse, PendingReset, PendingSignup, User } from "../shared/api";
+import { isEmail, isPassword, normalizeEmail, signupProblems } from "../shared/signup";
 import type { Accounts } from "./accounts";
 import { HttpError, json, readCookie, readJson } from "./http";
 import { RateLimiter } from "./rateLimit";
+import type { Resets } from "./resets";
 import { SIGNUP_LIFETIME_MS, type Signups } from "./signups";
 
 /** Holds which sign-up this browser is typing a code for. */
 const SIGNUP_COOKIE = "kohaat_signup";
-const SIGNUP_PATH = "/api/email";
-/** Sign-ups from one place, so that they cannot be used to keep the server busy. */
-const SIGNUP_REQUESTS = 30;
-const SIGNUP_WINDOW_MS = 60 * 60 * 1000;
+/** Holds which request for a new password this browser is on. */
+const RESET_COOKIE = "kohaat_reset";
+const EMAIL_PATH = "/api/email";
+/** Askings for a code from one place, so that they cannot be used to keep the server busy. */
+const CODE_REQUESTS = 30;
+const CODE_WINDOW_MS = 60 * 60 * 1000;
 
 export interface EmailApiContext {
   accounts: Accounts;
   signups: Signups;
+  resets: Resets;
   now: () => number;
   /** The same limit as for logging in with Google, counted by itself. */
   loginLimiter: RateLimiter;
   cookie(request: Request, name: string, value: string, path: string, maxAgeSeconds: number): string;
   /** Logs the account in: the session cookie to set. */
   startSession(request: Request, user: User): string;
+  /** The account's other logins have ended; this reaches its open shared screens. */
+  logOutScreens(userId: number): void;
 }
 
 function text(body: Record<string, unknown>, key: string): string {
@@ -31,12 +37,15 @@ function text(body: Record<string, unknown>, key: string): string {
 }
 
 export function createEmailApi(context: EmailApiContext) {
-  const { accounts, signups, now, loginLimiter, cookie, startSession } = context;
-  const signupLimiter = new RateLimiter(SIGNUP_REQUESTS, SIGNUP_WINDOW_MS);
+  const { accounts, signups, resets, now, loginLimiter, cookie, startSession, logOutScreens } = context;
+  const codeLimiter = new RateLimiter(CODE_REQUESTS, CODE_WINDOW_MS);
 
   const token = (request: Request) => readCookie(request, SIGNUP_COOKIE);
   const signupCookie = (request: Request, value: string, maxAgeSeconds = SIGNUP_LIFETIME_MS / 1000) =>
-    cookie(request, SIGNUP_COOKIE, value, SIGNUP_PATH, maxAgeSeconds);
+    cookie(request, SIGNUP_COOKIE, value, EMAIL_PATH, maxAgeSeconds);
+  const resetToken = (request: Request) => readCookie(request, RESET_COOKIE);
+  const resetCookie = (request: Request, value: string, maxAgeSeconds = SIGNUP_LIFETIME_MS / 1000) =>
+    cookie(request, RESET_COOKIE, value, EMAIL_PATH, maxAgeSeconds);
 
   function reply(body: unknown, cookies: string[]): Response {
     const response = json(body);
@@ -67,7 +76,7 @@ export function createEmailApi(context: EmailApiContext) {
     const body = await readJson(request);
     const input = { name: text(body, "name").trim(), email: normalizeEmail(text(body, "email")), password: text(body, "password") };
     if (Object.keys(signupProblems(input)).length > 0) throw new HttpError(400, "bad-request");
-    if (!signupLimiter.attempt(address, now())) throw new HttpError(429, "too-many-codes");
+    if (!codeLimiter.attempt(address, now())) throw new HttpError(429, "too-many-codes");
     const started = await signups.start(input, token(request), address);
     return reply({}, [signupCookie(request, started)]);
   }
@@ -76,6 +85,22 @@ export function createEmailApi(context: EmailApiContext) {
     const typed = text(await readJson(request), "code");
     const { user, created } = signups.confirm(token(request), typed);
     return reply({ had: !created }, [signupCookie(request, "", 0), startSession(request, user)]);
+  }
+
+  async function askReset(request: Request, address: string): Promise<Response> {
+    const email = normalizeEmail(text(await readJson(request), "email"));
+    if (!isEmail(email)) throw new HttpError(400, "bad-request");
+    if (!codeLimiter.attempt(address, now())) throw new HttpError(429, "too-many-codes");
+    const started = await resets.start(email, resetToken(request), address);
+    return reply({}, [resetCookie(request, started)]);
+  }
+
+  async function savePassword(request: Request): Promise<Response> {
+    const password = text(await readJson(request), "password");
+    if (!isPassword(password)) throw new HttpError(400, "bad-request");
+    const user = await resets.save(resetToken(request), password);
+    logOutScreens(user.id);
+    return reply({}, [resetCookie(request, "", 0), startSession(request, user)]);
   }
 
   /** Undefined when the request is not one of these. */
@@ -94,6 +119,24 @@ export function createEmailApi(context: EmailApiContext) {
       case "POST /api/email/resend":
         await readJson(request);
         return json(await signups.resend(token(request), address));
+      case "POST /api/email/reset":
+        return askReset(request, address);
+      case "GET /api/email/reset": {
+        const pending: PendingReset | null = resets.pending(resetToken(request)) ?? null;
+        return json({ reset: pending });
+      }
+      case "POST /api/email/reset/code":
+        resets.confirm(resetToken(request), text(await readJson(request), "code"));
+        return json({});
+      case "POST /api/email/reset/resend":
+        await readJson(request);
+        return json(await resets.resend(resetToken(request), address));
+      case "POST /api/email/reset/password":
+        return savePassword(request);
+      case "POST /api/email/reset/cancel":
+        await readJson(request);
+        resets.cancel(resetToken(request));
+        return reply({}, [resetCookie(request, "", 0)]);
     }
     return undefined;
   };

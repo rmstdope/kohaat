@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { CLOSE_GAME_NOT_FOUND, CLOSE_LOGGED_OUT, type HostMessage, type PlayerMessage, type ThemeMessage } from "../shared/protocol";
 import type { QuizInput } from "../shared/quiz";
 import type { HostView, PlayerView } from "../shared/views";
-import { admin, loggedIn, maja, testGoogle } from "../dev/signIn";
+import { Browser, admin, loggedIn, maja, testGoogle } from "../dev/signIn";
 import { type App, type AppOptions, startApp } from "./app";
 
 const start = (options: Partial<AppOptions> = {}) =>
@@ -486,4 +486,30 @@ test("editing or deleting the quiz does not affect a game already opened", async
   await anna.joined();
   await screen.send({ type: "start" });
   expect(await anna.view("answering")).toMatchObject({ question: { text: "Vilket djur säger mu?" } });
+});
+
+test("after a new password the old shared screen is logged out at its next action, and the game can be taken up again", async () => {
+  await app.stop();
+  let code = "";
+  app = await start({
+    mailer: { sendCode: async () => {}, sendResetCode: async (_to, sent) => void (code = sent), sendNoAccount: async () => {} },
+  });
+  cookie = (await loggedIn(app.url, maja)).cookie;
+  const oldCookie = cookie;
+  const pin = await createGame();
+  const screen = host(pin);
+  await screen.view("lobby");
+
+  const phone = new Browser(app.url);
+  const post = (path: string, body: unknown) => phone.fetch(`/api/email/reset${path}`, { method: "POST", body });
+  await post("", { email: maja.email });
+  await post("/code", { code });
+  expect((await post("/password", { password: "nytt-losen-9" })).status).toBe(200);
+
+  await screen.send({ type: "start" });
+  expect((await screen.closed).code).toBe(CLOSE_LOGGED_OUT);
+  expect((await connect<HostMessage>(pin, "host", { Cookie: oldCookie }).closed).code).toBe(CLOSE_LOGGED_OUT);
+
+  cookie = phone.cookie;
+  expect(await (await api("GET", `/api/games/${pin}`)).json()).toMatchObject({ isHost: true });
 });
