@@ -1,0 +1,198 @@
+import { describe, expect, test } from "bun:test";
+import type { ComponentProps } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { MemoryRouter } from "react-router";
+import type { AccountDetails } from "../../shared/api";
+import { texts } from "../texts";
+import { AccountView, namesMatch } from "./AccountView";
+
+const nothing = () => {};
+const karin: AccountDetails = { name: "Karin", email: "karin@example.com", isAdmin: false, hasPassword: true, quizCount: 7, sharedCount: 3 };
+const render = (props: Partial<ComponentProps<typeof AccountView>> = {}) =>
+  renderToStaticMarkup(
+    <MemoryRouter>
+      <AccountView
+        details={karin}
+        busy={false}
+        name="Karin"
+        current=""
+        next=""
+        typed=""
+        onOpen={nothing}
+        onCancel={nothing}
+        onName={nothing}
+        onSaveName={nothing}
+        onCurrent={nothing}
+        onNext={nothing}
+        onSavePassword={nothing}
+        onForgot={nothing}
+        onTyped={nothing}
+        onRemove={nothing}
+        {...props}
+      />
+    </MemoryRouter>,
+  );
+const text = (html: string) => html.replace(/<[^>]+>/g, "|").replace(/\|+/g, "|");
+
+describe("the page, with every row closed", () => {
+  test("a name, a password and the way to delete, each with a button", () => {
+    expect(text(render())).toBe(
+      "|Mitt konto|Namn|Karin|Ändra|Lösenord|••••••••|Ändra|Ta bort kontot|Alla dina quiz tas också bort.|Ta bort|",
+    );
+  });
+
+  test("somebody who only uses Google has no password to change, and no button for it", () => {
+    const html = render({ details: { ...karin, hasPassword: false } });
+    expect(text(html)).toBe(
+      "|Mitt konto|Namn|Karin|Ändra|Lösenord|Du har inget. Du loggar in med Google.|Ta bort kontot|Alla dina quiz tas också bort.|Ta bort|",
+    );
+  });
+
+  test("the administrator's account is not to be deleted, and says why", () => {
+    const html = render({ details: { ...karin, isAdmin: true } });
+    expect(text(html)).toEndWith("|Ta bort kontot|Du är administratör. Ditt konto går inte att ta bort.|");
+    expect(html).not.toContain("data-focus=\"delete-button\"");
+  });
+
+  test("while it is read, and when it could not be", () => {
+    expect(text(render({ details: undefined }))).toBe("|Mitt konto|Laddar …|");
+    expect(text(render({ details: undefined, loadError: "Något gick fel. Försök igen." }))).toBe("|Mitt konto|Något gick fel. Försök igen.|");
+  });
+
+  test("the buttons say which row they open, and that it is closed", () => {
+    expect(render()).toMatch(/<button[^>]*aria-expanded="false"[^>]*data-focus="name-button"[^>]*>Ändra<\/button>/);
+  });
+
+  test("a long name wraps in its row", () => {
+    expect(render({ details: { ...karin, name: "Karin-Margareta af Ugglas-Holm" } })).toContain('class="account-value"');
+  });
+});
+
+describe("the name", () => {
+  test("opened: today's name is in the field, with its hint and both buttons", () => {
+    const html = render({ open: "name" });
+    expect(text(html)).toContain("|Namn|Ditt namn|Så ser andra vem som har gjort ett quiz du delar.|Spara|Avbryt|Lösenord|");
+    expect(html).toMatch(/<input[^>]*data-focus="name-input"[^>]*value="Karin"/);
+    expect(html).toMatch(/<button[^>]*type="submit"[^>]*>Spara<\/button>/);
+  });
+
+  test("while saving nothing can be pressed", () => {
+    const html = render({ open: "name", busy: true });
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Sparar …<\/button>/);
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Avbryt<\/button>/);
+  });
+
+  test.each([
+    ["missing", "Skriv ditt namn."],
+    ["long", "Namnet får vara högst 30 tecken."],
+  ] as const)("to correct: %s", (problem, words) => {
+    const html = render({ open: "name", nameProblem: problem });
+    expect(text(html)).toContain(`|Så ser andra vem som har gjort ett quiz du delar.|${words}|`);
+    expect(html).toContain('aria-invalid="true"');
+  });
+
+  test("that could not be saved: the error is under the heading and what was typed stays", () => {
+    const html = render({ open: "name", name: "Karin H", nameError: texts.unknownError });
+    expect(text(html)).toContain("|Namn|Något gick fel. Försök igen.|Ditt namn|");
+    expect(html).toContain('value="Karin H"');
+  });
+
+  test("changed: a line in the row, read out", () => {
+    const html = render({ notice: { row: "name", text: texts.account.name.changed("Karin H") }, details: { ...karin, name: "Karin H" } });
+    expect(text(html)).toContain("|Namn|Karin H|Ändra|Nu ser andra dig som Karin H.|Lösenord|");
+    expect(html).toMatch(/role="status"[^>]*>(<[^>]*>)?Nu ser andra/);
+  });
+
+  test("only one row is open", () => {
+    const html = render({ open: "name" });
+    expect(html).not.toContain(texts.account.password.current);
+    expect(text(html)).toContain("|Ta bort kontot|Alla dina quiz tas också bort.|Ta bort|");
+  });
+});
+
+describe("the password", () => {
+  test("opened: the old one, the way out, the new one with its hint", () => {
+    const html = render({ open: "password" });
+    expect(text(html)).toContain(
+      "|Lösenord|Lösenordet du har nu|Visa|Glömt det? |Logga ut och välj ett nytt|Nytt lösenord|Visa|Minst 8 tecken.|Spara|Avbryt|Ta bort kontot|",
+    );
+    expect(html).toMatch(/autoComplete="current-password"/);
+    expect(html).toMatch(/autoComplete="new-password"/);
+    // Tells a password manager whose password this is.
+    expect(html).toMatch(/<input[^>]*autoComplete="username"[^>]*value="karin@example.com"/);
+  });
+
+  test("while saving", () => {
+    const html = render({ open: "password", busy: true, current: "hemligt123", next: "nytt-losen-9" });
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Sparar …<\/button>/);
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Avbryt<\/button>/);
+  });
+
+  test("to correct: each problem is under its field", () => {
+    const html = render({ open: "password", currentProblem: "Skriv lösenordet du har nu.", nextProblem: true });
+    expect(text(html)).toContain("|Lösenordet du har nu|Visa|Skriv lösenordet du har nu.|Glömt det? ");
+    expect(text(html)).toContain("|Minst 8 tecken.|Lösenordet måste vara minst 8 tecken.|Spara|");
+  });
+
+  test("too many wrong, and not saved, are said under the heading", () => {
+    expect(text(render({ open: "password", passwordError: texts.errors["rate-limited"] }))).toContain(
+      "|Lösenord|För många försök. Vänta några minuter och försök igen.|Lösenordet du har nu|",
+    );
+  });
+
+  test("changed: a line in the row", () => {
+    const html = render({ notice: { row: "password", text: texts.account.password.changed } });
+    expect(text(html)).toContain("|••••••••|Ändra|Nu gäller ditt nya lösenord. Du har loggats ut på alla andra enheter.|Ta bort kontot|");
+  });
+});
+
+describe("deleting", () => {
+  const open = (props: Partial<ComponentProps<typeof AccountView>> = {}) => render({ open: "delete", ...props });
+
+  test("opened: what goes, the way to keep it, the name to write, and the button cannot be pressed", () => {
+    const html = open();
+    expect(text(html)).toContain(
+      "|Ta bort kontot|7 quiz försvinner med kontot, och 3 av dem är delade. Det går inte att ångra.|Vill du behålla något? Exportera det först från |Mina quiz|.|Skriv Karin för att ta bort kontot|Ja, ta bort|Avbryt|",
+    );
+    expect(html).toMatch(/<a[^>]*href="\/quizzes"[^>]*>Mina quiz<\/a>/);
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Ja, ta bort<\/button>/);
+  });
+
+  test("when the name is written it can be pressed, also with other capitals and spaces around it", () => {
+    expect(open({ typed: "  karin " })).not.toMatch(/<button[^>]*disabled=""[^>]*>Ja, ta bort<\/button>/);
+    expect(open({ typed: "Kari" })).toMatch(/<button[^>]*disabled=""[^>]*>Ja, ta bort<\/button>/);
+  });
+
+  test("while it is deleted", () => {
+    const html = open({ typed: "Karin", busy: true });
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Tar bort …<\/button>/);
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Avbryt<\/button>/);
+  });
+
+  test("one wording for each number of quizzes", () => {
+    const line = (quizCount: number, sharedCount: number) => text(open({ details: { ...karin, quizCount, sharedCount } }));
+    expect(line(7, 1)).toContain("7 quiz försvinner med kontot, och 1 av dem är delat. Det går inte att ångra.");
+    expect(line(7, 7)).toContain("7 quiz försvinner med kontot, och alla är delade. Det går inte att ångra.");
+    expect(line(7, 0)).toContain("7 quiz försvinner med kontot. Det går inte att ångra.");
+    expect(line(1, 1)).toContain("1 quiz försvinner med kontot, och det är delat. Det går inte att ångra.");
+    expect(line(1, 0)).toContain("1 quiz försvinner med kontot. Det går inte att ångra.");
+    expect(line(0, 0)).toContain("Du har inga quiz. Det går inte att ångra.|Skriv Karin");
+    expect(line(0, 0)).not.toContain("Exportera");
+  });
+
+  test("that could not be done: an error, and the row stays open", () => {
+    const html = open({ typed: "Karin", removeError: texts.unknownError });
+    expect(text(html)).toContain("|Mina quiz|.|Något gick fel. Försök igen.|Skriv Karin för att ta bort kontot|");
+  });
+});
+
+test.each([
+  ["Karin", "Karin", true],
+  ["  karin  ", "Karin", true],
+  ["KARIN", "Karin", true],
+  ["Kari", "Karin", false],
+  ["", "Karin", false],
+  ["åsa", "Åsa", true],
+])("%p written for the name %p matches: %p", (typed, name, matches) => {
+  expect(namesMatch(typed, name)).toBe(matches);
+});

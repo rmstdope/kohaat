@@ -189,7 +189,7 @@ export class Accounts {
       .get(userId) as (SummaryRow & { password_hash: string }) | null;
     if (!row) throw new HttpError(404, "not-found");
     const { isAdmin, name } = this.toUser(row);
-    return { name, isAdmin, hasPassword: row.password_hash !== "", quizCount: row.quiz_count, sharedCount: row.shared_count };
+    return { name, email: row.email, isAdmin, hasPassword: row.password_hash !== "", quizCount: row.quiz_count, sharedCount: row.shared_count };
   }
 
   /** The name others see is the one chosen; Google's no longer replaces it. */

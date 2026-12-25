@@ -18,6 +18,7 @@ export interface AccountSummary extends User {
 /** What the creator's own page shows about the account. */
 export interface AccountDetails {
   name: string;
+  email: string;
   isAdmin: boolean;
   /** The account can be logged in to with a password. */
   hasPassword: boolean;

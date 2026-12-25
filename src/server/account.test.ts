@@ -81,7 +81,7 @@ describe("the account's details", () => {
     const who = await withPassword();
     await makeQuiz(who, "A");
     await makeQuiz(who, "B", true);
-    expect(await details(who)).toEqual({ name: "Karin", isAdmin: false, hasPassword: true, quizCount: 2, sharedCount: 1 });
+    expect(await details(who)).toEqual({ name: "Karin", email: karin.email, isAdmin: false, hasPassword: true, quizCount: 2, sharedCount: 1 });
     const google = await as(maja);
     expect(await details(google)).toMatchObject({ name: "Maja", hasPassword: false, quizCount: 0, sharedCount: 0 });
     expect((await details(await as(admin))).isAdmin).toBe(true);

@@ -1,6 +1,14 @@
 import type { ApiErrorCode } from "../shared/api";
 import type { ThemeId } from "../shared/themes";
 
+/** ", och 3 av dem är delade", as far as there is anything shared to say. */
+function sharedClause(quizzes: number, shared: number): string {
+  if (shared === 0) return "";
+  if (quizzes === 1) return ", och det är delat";
+  if (shared === quizzes) return ", och alla är delade";
+  return `, och ${shared} av dem är ${shared === 1 ? "delat" : "delade"}`;
+}
+
 /** All user-facing strings live here, so a second language is one more object. */
 export const texts = {
   tagline: "Familjens frågesport",
@@ -13,6 +21,7 @@ export const texts = {
     login: "Logga in för att skapa quiz",
     toQuizzes: "Till mina quiz",
     version: (revision: string) => `Version ${revision}`,
+    deleted: (hadQuizzes: boolean) => (hadQuizzes ? "Ditt konto har tagits bort, med alla dina quiz." : "Ditt konto har tagits bort."),
   },
 
   game: {
@@ -115,6 +124,7 @@ export const texts = {
   nav: {
     quizzes: "Quiz",
     admin: "Konton",
+    account: "Mitt konto",
     logout: "Logga ut",
   },
 
@@ -228,11 +238,13 @@ export const texts = {
       },
       {
         title: "Vem som ser dem",
-        body: "Andra som skapar quiz ser ditt förnamn, eller namnet du har valt, när du delar ett quiz. Administratören ser hela ditt namn, din e-postadress och alla dina quiz.",
+        body: "Andra som skapar quiz ser ditt förnamn, eller namnet du har valt, när du delar ett quiz. Administratören ser hela ditt namn, eller namnet du har valt, din e-postadress och alla dina quiz.",
       },
     ],
     removalTitle: "Ta bort dem",
-    removal: (email: string) => `Skriv till ${email} så tas ditt konto bort, med alla dina quiz.`,
+    removal: "Logga in, tryck på ditt namn högst upp och välj Ta bort. Då försvinner kontot och alla dina quiz.",
+    /** Said only when the team has set a contact address. */
+    removalContact: (email: string) => `Kommer du inte in? Skriv till ${email} så tas det bort.`,
   },
 
   quizzes: {
@@ -314,6 +326,53 @@ export const texts = {
     },
   },
 
+  /** The creator's own page, "Mitt konto". */
+  account: {
+    title: "Mitt konto",
+    name: {
+      label: "Namn",
+      change: "Ändra",
+      field: "Ditt namn",
+      hint: "Så ser andra vem som har gjort ett quiz du delar.",
+      save: "Spara",
+      saving: "Sparar …",
+      cancel: "Avbryt",
+      problems: { missing: "Skriv ditt namn.", long: "Namnet får vara högst 30 tecken." },
+      changed: (name: string) => `Nu ser andra dig som ${name}.`,
+    },
+    password: {
+      label: "Lösenord",
+      hidden: "••••••••",
+      change: "Ändra",
+      none: "Du har inget. Du loggar in med Google.",
+      current: "Lösenordet du har nu",
+      forgot: "Glömt det? ",
+      forgotLink: "Logga ut och välj ett nytt",
+      next: "Nytt lösenord",
+      save: "Spara",
+      saving: "Sparar …",
+      cancel: "Avbryt",
+      problems: { current: "Skriv lösenordet du har nu.", short: "Lösenordet måste vara minst 8 tecken." },
+      changed: "Nu gäller ditt nya lösenord. Du har loggats ut på alla andra enheter.",
+    },
+    remove: {
+      label: "Ta bort kontot",
+      intro: "Alla dina quiz tas också bort.",
+      button: "Ta bort",
+      admin: "Du är administratör. Ditt konto går inte att ta bort.",
+      gone: (quizzes: number, shared: number) =>
+        quizzes === 0
+          ? "Du har inga quiz. Det går inte att ångra."
+          : `${quizzes} quiz försvinner med kontot${sharedClause(quizzes, shared)}. Det går inte att ångra.`,
+      keep: "Vill du behålla något? Exportera det först från ",
+      keepLink: "Mina quiz",
+      type: (name: string) => `Skriv ${name} för att ta bort kontot`,
+      yes: "Ja, ta bort",
+      removing: "Tar bort …",
+      cancel: "Avbryt",
+    },
+  },
+
   admin: {
     title: "Konton",
     adminBadge: "Administratör",
@@ -328,13 +387,7 @@ export const texts = {
       return `${quizzes} quiz, ${shared} ${shared === 1 ? "delat" : "delade"}`;
     },
     confirmDelete: (fullName: string, name: string, quizzes: number, shared: number) => {
-      let sharedPart = "";
-      if (shared > 0) {
-        if (quizzes === 1) sharedPart = ", och det är delat";
-        else if (shared === quizzes) sharedPart = ", och alla är delade";
-        else sharedPart = `, och ${shared} av dem är ${shared === 1 ? "delat" : "delade"}`;
-      }
-      const gone = quizzes === 0 ? "Kontot har inga quiz." : `${quizzes} quiz försvinner med kontot${sharedPart}.`;
+      const gone = quizzes === 0 ? "Kontot har inga quiz." : `${quizzes} quiz försvinner med kontot${sharedClause(quizzes, shared)}.`;
       return `Ta bort ${fullName}? ${gone} Det går inte att ångra. ${name} kan skapa ett nytt konto, men det blir tomt.`;
     },
     deleted: (fullName: string) => `Kontot ${fullName} har tagits bort.`,
