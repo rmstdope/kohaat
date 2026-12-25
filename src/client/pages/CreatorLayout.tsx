@@ -26,7 +26,13 @@ export function CreatorLayout() {
           <NavLink to="/quizzes">{texts.nav.quizzes}</NavLink>
           {user.isAdmin && <NavLink to="/admin">{texts.nav.admin}</NavLink>}
         </nav>
-        <span className="who">{user.name}</span>
+        <NavLink to="/account" className="who">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <circle cx="12" cy="8" r="4" />
+            <path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" />
+          </svg>
+          <span>{user.name}</span>
+        </NavLink>
         <button type="button" className="quiet" onClick={() => void logout()}>
           {texts.nav.logout}
         </button>

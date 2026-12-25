@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { texts } from "../texts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import type { ReactElement } from "react";
@@ -57,11 +58,18 @@ test("the data page says what is kept, and who to write to", () => {
       "När du loggar in med Google|Kohaat får ditt namn och din e-postadress. Kohaat får aldrig ditt lösenord och ser inget annat i ditt Google-konto.|" +
       "När du skapar konto med e\u2011post|Kohaat sparar namnet du väljer och din e-postadress. Lösenordet sparas så att ingen kan läsa det. Blir du inte klar med att skapa kontot tas uppgifterna bort efter ett dygn.|" +
       "Vad de används till|Uppgifterna används för att logga in dig, för att skicka koder till dig och för att visa vem som har gjort ett quiz. De lämnas inte vidare, utom att tjänsten som skickar våra mejl får din e-postadress. En kaka håller dig inloggad i högst 30 dagar.|" +
-      "Vem som ser dem|Andra som skapar quiz ser ditt förnamn, eller namnet du har valt, när du delar ett quiz. Administratören ser hela ditt namn, din e-postadress och alla dina quiz.|" +
-      "Ta bort dem|Skriv till kontakt@example.com så tas ditt konto bort, med alla dina quiz.|",
+      "Vem som ser dem|Andra som skapar quiz ser ditt förnamn, eller namnet du har valt, när du delar ett quiz. Administratören ser hela ditt namn, eller namnet du har valt, din e-postadress och alla dina quiz.|" +
+      "Ta bort dem|Logga in, tryck på ditt namn högst upp och välj Ta bort. Då försvinner kontot och alla dina quiz. Kommer du inte in? Skriv till kontakt@example.com så tas det bort.|",
   );
 });
 
-test("without a contact address nobody is asked to write", () => {
-  expect(render(<PrivacyView />)).not.toContain("Ta bort dem");
+test("without a contact address the way to delete is still there, and nobody is asked to write", () => {
+  const html = render(<PrivacyView />);
+  expect(text(html)).toEndWith("|Ta bort dem|Logga in, tryck på ditt namn högst upp och välj Ta bort. Då försvinner kontot och alla dina quiz.|");
+  expect(html).not.toContain("Skriv till");
+});
+
+test("the start page says an account has been deleted, with its quizzes or without", () => {
+  expect(texts.home.deleted(true)).toBe("Ditt konto har tagits bort, med alla dina quiz.");
+  expect(texts.home.deleted(false)).toBe("Ditt konto har tagits bort.");
 });

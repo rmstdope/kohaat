@@ -1,6 +1,6 @@
 import type { Database } from "bun:sqlite";
-import type { AccountSummary, User } from "../shared/api";
-import { normalizeEmail } from "../shared/signup";
+import type { AccountDetails, AccountSummary, User } from "../shared/api";
+import { isPassword, nameProblem, normalizeEmail } from "../shared/signup";
 import type { GoogleProfile } from "./google";
 import { HttpError } from "./http";
 
@@ -176,6 +176,49 @@ export class Accounts {
       this.db.query("DELETE FROM quizzes WHERE owner_id = ?").run(userId);
       const { changes } = this.db.query("DELETE FROM users WHERE id = ?").run(userId);
       if (changes === 0) throw new HttpError(404, "not-found");
+    })();
+  }
+
+  /** What the account's own page shows. */
+  details(userId: number): AccountDetails {
+    const row = this.db
+      .query(
+        `SELECT users.*, COUNT(quizzes.id) AS quiz_count, COALESCE(SUM(quizzes.shared), 0) AS shared_count
+         FROM users LEFT JOIN quizzes ON quizzes.owner_id = users.id WHERE users.id = ? GROUP BY users.id`,
+      )
+      .get(userId) as (SummaryRow & { password_hash: string }) | null;
+    if (!row) throw new HttpError(404, "not-found");
+    const { isAdmin, name } = this.toUser(row);
+    return { name, email: row.email, isAdmin, hasPassword: row.password_hash !== "", quizCount: row.quiz_count, sharedCount: row.shared_count };
+  }
+
+  /** The name others see is the one chosen; Google's no longer replaces it. */
+  rename(userId: number, name: string): User {
+    const chosen = name.trim();
+    if (nameProblem(chosen)) throw new HttpError(400, "bad-request");
+    const row = this.db
+      .query("UPDATE users SET full_name = ?, first_name = '', own_name = 1 WHERE id = ? RETURNING *")
+      .get(chosen, userId) as UserRow | null;
+    if (!row) throw new HttpError(404, "not-found");
+    return this.toUser(row);
+  }
+
+  /**
+   * Replaces the password, given the one the account has now, and ends every login to it
+   * except the one with `keepToken`.
+   */
+  async changePassword(userId: number, current: string, password: string, keepToken: string | undefined): Promise<void> {
+    if (!isPassword(password)) throw new HttpError(400, "bad-request");
+    const find = () => this.db.query("SELECT password_hash FROM users WHERE id = ?").get(userId) as { password_hash: string } | null;
+    const old = find()?.password_hash;
+    if (!old) throw new HttpError(400, "bad-request");
+    if (!(await Bun.password.verify(current, old))) throw new HttpError(400, "password-wrong");
+    const hash = await Bun.password.hash(password);
+    this.db.transaction(() => {
+      // Read again: the password may have been replaced while this one was hashed.
+      const { changes } = this.db.query("UPDATE users SET password_hash = ? WHERE id = ? AND password_hash = ?").run(hash, userId, old);
+      if (changes === 0) throw new HttpError(400, "password-wrong");
+      this.db.query("DELETE FROM sessions WHERE user_id = ? AND token_hash IS NOT ?").run(userId, keepToken ? hashToken(keepToken) : null);
     })();
   }
 

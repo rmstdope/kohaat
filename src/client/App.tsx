@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import { AuthProvider } from "./auth";
 import { CreatorLayout } from "./pages/CreatorLayout";
+import { AccountPage } from "./pages/AccountPage";
 import { AdminPage } from "./pages/AdminPage";
 import { CodePage } from "./pages/CodePage";
 import { EmailLoginPage } from "./pages/EmailLoginPage";
@@ -38,6 +39,7 @@ export function App() {
             <Route path="/quizzes/new" element={<QuizEditorPage />} />
             <Route path="/quizzes/:quizId" element={<QuizEditorPage />} />
             <Route path="/quizzes/:quizId/start" element={<StartGamePage />} />
+            <Route path="/account" element={<AccountPage />} />
             <Route path="/admin" element={<AdminPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

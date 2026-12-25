@@ -6,6 +6,10 @@ interface PasswordFieldProps {
   autoComplete: "current-password" | "new-password";
   /** "Lösenord" unless said otherwise. */
   label?: string;
+  /** "password" unless said otherwise. */
+  name?: string;
+  /** Where the keyboard focus is sent to, as `data-focus`. */
+  focusKey?: string;
   autoFocus?: boolean;
   hint?: string;
   problem?: string;
@@ -14,7 +18,7 @@ interface PasswordFieldProps {
 }
 
 /** A password, hidden until "Visa" is pressed. */
-export function PasswordField({ value, autoComplete, label, autoFocus, hint, problem, inputRef, onChange }: PasswordFieldProps) {
+export function PasswordField({ value, autoComplete, label, name, focusKey, autoFocus, hint, problem, inputRef, onChange }: PasswordFieldProps) {
   const [shown, setShown] = useState(false);
   const id = useId();
   return (
@@ -24,7 +28,8 @@ export function PasswordField({ value, autoComplete, label, autoFocus, hint, pro
         <input
           id={id}
           ref={inputRef}
-          name="password"
+          name={name ?? "password"}
+          data-focus={focusKey}
           type={shown ? "text" : "password"}
           autoComplete={autoComplete}
           autoFocus={autoFocus}

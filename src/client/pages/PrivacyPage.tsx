@@ -18,7 +18,7 @@ export function PrivacyPage() {
 }
 
 export function PrivacyView({ contactEmail }: { contactEmail?: string }) {
-  const { title, back, sections, removalTitle, removal } = texts.privacy;
+  const { title, back, sections, removalTitle, removal, removalContact } = texts.privacy;
   return (
     <main className="page privacy">
       <p>
@@ -31,12 +31,10 @@ export function PrivacyView({ contactEmail }: { contactEmail?: string }) {
           <p>{section.body}</p>
         </section>
       ))}
-      {contactEmail && (
-        <section>
-          <h2>{removalTitle}</h2>
-          <p>{removal(contactEmail)}</p>
-        </section>
-      )}
+      <section>
+        <h2>{removalTitle}</h2>
+        <p>{contactEmail ? `${removal} ${removalContact(contactEmail)}` : removal}</p>
+      </section>
     </main>
   );
 }

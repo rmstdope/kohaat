@@ -7,6 +7,7 @@ import { HttpError, errorResponse, isCrossSite, json, readCookie, readJson } fro
 import { ADVANCE_SECONDS, type CreatedGame, DEFAULT_GAME_SETTINGS, type GameInfo, type GameSettings, READING_SECONDS } from "../shared/protocol";
 import { TIME_LIMITS_SECONDS } from "../shared/quiz";
 import { isThemeId } from "../shared/themes";
+import { createAccountApi } from "./accountApi";
 import { createEmailApi } from "./emailApi";
 import type { Games } from "./games";
 import type { Quizzes } from "./quizzes";
@@ -133,13 +134,25 @@ export function createApi(context: ApiContext): Api {
     cookie(request, SESSION_COOKIE, value, "/", maxAgeSeconds);
   const startSession = (request: Request, user: User) =>
     sessionCookie(request, accounts.createSession(user.id, now()), SESSION_LIFETIME_MS / 1000);
+  /** Wrong passwords, on the login page and on the page for the account; Google's limit is its own. */
+  const passwordLimiter = new RateLimiter(LOGIN_ATTEMPTS, LOGIN_WINDOW_MS);
+  const account = createAccountApi({
+    accounts,
+    now,
+    loginLimiter: passwordLimiter,
+    requireUser,
+    sessionToken,
+    endCookie: (request) => sessionCookie(request, "", 0),
+    logOutScreens: (userId) => games.logOutScreens(userId),
+    logOutHost: (userId) => games.logOutHost(userId),
+  });
   const email = createEmailApi({
     accounts,
     signups: context.signups,
     resets: context.resets,
     logOutScreens: (userId) => games.logOutScreens(userId),
     now,
-    loginLimiter: new RateLimiter(LOGIN_ATTEMPTS, LOGIN_WINDOW_MS),
+    loginLimiter: passwordLimiter,
     cookie,
     startSession,
   });
@@ -241,6 +254,8 @@ export function createApi(context: ApiContext): Api {
 
     const emailResponse = await email(request, address);
     if (emailResponse) return emailResponse;
+    const accountResponse = await account(request, address);
+    if (accountResponse) return accountResponse;
 
     const gameMatch = /^\/api\/games\/(\d+)$/.exec(pathname);
     if (gameMatch && method === "GET") {

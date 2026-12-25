@@ -1,5 +1,5 @@
 import { type FormEvent, useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { PIN_LENGTH } from "../../shared/protocol";
 import type { Status } from "../../shared/status";
 import { api, errorMessage } from "../api";
@@ -13,6 +13,15 @@ export function HomePage() {
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<Status>();
+  const [params, setParams] = useSearchParams();
+  /** What is said after an account was deleted; it stays until the page is left, not in the address. */
+  const [deleted, setDeleted] = useState<string>();
+
+  useEffect(() => {
+    if (!params.has("deleted")) return;
+    setDeleted(texts.home.deleted(params.get("deleted") !== "none"));
+    setParams({}, { replace: true });
+  }, [params, setParams]);
 
   useEffect(() => {
     api<Status>("GET", "/api/status").then(setStatus, () => undefined);
@@ -35,6 +44,7 @@ export function HomePage() {
     <main className="centered">
       <h1 className="logo">Kohaat</h1>
       <p className="tagline">{texts.tagline}</p>
+      <div role="status">{deleted && <p className="notice">{deleted}</p>}</div>
       <form className="card stack" onSubmit={(event) => void join(event)}>
         <label>
           {texts.home.pin}

@@ -27,11 +27,17 @@ export function isEmail(email: string): boolean {
 
 export const isPassword = (password: string) => [...password].length >= PASSWORD_MIN_LENGTH;
 
+/** What is wrong with a name, not counting spaces around it. */
+export function nameProblem(name: string): SignupProblems["name"] {
+  const length = [...name.trim()].length;
+  if (length === 0) return "missing";
+  return length > NAME_MAX_LENGTH ? "long" : undefined;
+}
+
 export function signupProblems({ name, email, password }: SignupInput): SignupProblems {
   const problems: SignupProblems = {};
-  const nameLength = [...name.trim()].length;
-  if (nameLength === 0) problems.name = "missing";
-  else if (nameLength > NAME_MAX_LENGTH) problems.name = "long";
+  const problem = nameProblem(name);
+  if (problem) problems.name = problem;
   if (!isEmail(email)) problems.email = "invalid";
   if (!isPassword(password)) problems.password = "short";
   return problems;
