@@ -96,6 +96,25 @@ const migrations: string[][] = [
     // inserts without the column, and it asked only about reading.
     `ALTER TABLE connections ADD COLUMN can_change INTEGER NOT NULL DEFAULT 0`,
   ],
+  [
+    // A deleted quiz's number is never given to another one: an editor or an assistant
+    // that still holds it must find nothing. SQLite only promises that of a table
+    // created so, which is why it is copied. The columns stay as they were.
+    `CREATE TABLE quizzes_numbered (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       owner_id INTEGER REFERENCES users (id) ON DELETE SET NULL,
+       title TEXT NOT NULL,
+       description TEXT NOT NULL DEFAULT '',
+       questions TEXT NOT NULL DEFAULT '[]',
+       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+       updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+       shared INTEGER NOT NULL DEFAULT 0
+     ) STRICT`,
+    `INSERT INTO quizzes_numbered (id, owner_id, title, description, questions, created_at, updated_at, shared)
+     SELECT id, owner_id, title, description, questions, created_at, updated_at, shared FROM quizzes`,
+    `DROP TABLE quizzes`,
+    `ALTER TABLE quizzes_numbered RENAME TO quizzes`,
+  ],
 ];
 
 export function openDatabase(dataDir: string): Database {

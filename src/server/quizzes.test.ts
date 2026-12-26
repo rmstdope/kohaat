@@ -334,6 +334,21 @@ describe("saving over a change made elsewhere", () => {
     expect((await maja.request("PUT", `/api/quizzes/${quiz.id}`, { ...sample(), version: quiz.version })).status).toBe(200);
   });
 
+  test("a deleted quiz's number is not given to the next one, so a save of it finds nothing", async () => {
+    const maja = await userClient("Maja");
+    const { quiz: old } = (await maja.request("POST", "/api/quizzes", sample())).body;
+    await maja.request("DELETE", `/api/quizzes/${old.id}`);
+    const { quiz: next } = (await maja.request("POST", "/api/quizzes", sample({ title: "Nytt" }))).body;
+    expect(next.id).not.toBe(old.id);
+
+    // "Spara", and what "Spara ändå" sends: no version.
+    for (const body of [{ ...sample(), version: old.version }, sample()]) {
+      const saved = await maja.request("PUT", `/api/quizzes/${old.id}`, body);
+      expect(saved).toMatchObject({ status: 404, body: { error: "not-found" } });
+    }
+    expect((await maja.request("GET", `/api/quizzes/${next.id}`)).body.quiz).toMatchObject({ title: "Nytt" });
+  });
+
   test.each(["deleted", "changed"])("a picture dropped when the quiz was %s is kept for a day from then", async (how) => {
     const maja = await userClient("Maja");
     const imageId = (await maja.upload(jpeg)).body.imageId;
