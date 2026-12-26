@@ -100,11 +100,41 @@ test("the newest connection is first, and using one says when", () => {
 
 test("disconnecting ends it at once, and only one's own", () => {
   const tokens = connect();
-  const [{ id }] = connections.list(userId) as [{ id: number }];
+  const id = connections.list(userId)[0]!.id;
   connections.disconnect(userId + 1, id);
   expect(connections.list(userId)).toHaveLength(1);
   connections.disconnect(userId, id);
   expect(connections.list(userId)).toEqual([]);
   expect(connections.authenticate(tokens.access)).toBeUndefined();
   expect(connections.refresh(tokens.refresh, "client-1")).toBeUndefined();
+});
+
+const withPassword = async (password: string) => {
+  accounts.confirm("karin@example.com", "Karin", await Bun.password.hash(password));
+};
+
+test("a password changed on the account's own page disconnects, and says whether it did", async () => {
+  await withPassword("hemligt-nog-1");
+  expect(await accounts.changePassword(userId, "hemligt-nog-1", "hemligt-nog-2", undefined)).toBe(false);
+  const tokens = connect();
+  const code = connections.issueCode(grant());
+  expect(await accounts.changePassword(userId, "hemligt-nog-2", "hemligt-nog-3", undefined)).toBe(true);
+  expect(connections.list(userId)).toEqual([]);
+  expect(connections.authenticate(tokens.access)).toBeUndefined();
+  expect(redeem(code)).toBeUndefined();
+});
+
+test("a password chosen after forgetting the old one disconnects", async () => {
+  await withPassword("hemligt-nog-1");
+  connect();
+  expect(accounts.resetPassword("karin@example.com", await Bun.password.hash("hemligt-nog-2"))).toMatchObject({ disconnected: true });
+  expect(connections.list(userId)).toEqual([]);
+});
+
+test("signing up again replaces the password and disconnects; a first password changes none", async () => {
+  connect();
+  await withPassword("hemligt-nog-1");
+  expect(connections.list(userId)).toHaveLength(1);
+  await withPassword("hemligt-nog-2");
+  expect(connections.list(userId)).toEqual([]);
 });

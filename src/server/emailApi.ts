@@ -1,5 +1,5 @@
 /** The part of the HTTP API for accounts with email and password, under /api/email/. */
-import type { EmailLoginResponse, PendingReset, PendingSignup, User } from "../shared/api";
+import type { EmailLoginResponse, NewPasswordResponse, PendingReset, PendingSignup, User } from "../shared/api";
 import { isEmail, isPassword, normalizeEmail, signupProblems } from "../shared/signup";
 import type { Accounts } from "./accounts";
 import { HttpError, json, readCookie, readJson } from "./http";
@@ -98,9 +98,9 @@ export function createEmailApi(context: EmailApiContext) {
   async function savePassword(request: Request): Promise<Response> {
     const password = text(await readJson(request), "password");
     if (!isPassword(password)) throw new HttpError(400, "bad-request");
-    const user = await resets.save(resetToken(request), password);
+    const { user, disconnected } = await resets.save(resetToken(request), password);
     logOutScreens(user.id);
-    return reply({}, [resetCookie(request, "", 0), startSession(request, user)]);
+    return reply({ disconnected } satisfies NewPasswordResponse, [resetCookie(request, "", 0), startSession(request, user)]);
   }
 
   /** Undefined when the request is not one of these. */

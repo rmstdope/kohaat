@@ -1,7 +1,7 @@
 /** The part of the HTTP API for a creator's own account, under /api/account. */
 import { isPassword } from "../shared/signup";
 import type { Accounts } from "./accounts";
-import type { User } from "../shared/api";
+import type { NewPasswordResponse, User } from "../shared/api";
 import { HttpError, json, readJson } from "./http";
 import type { RateLimiter } from "./rateLimit";
 
@@ -38,10 +38,10 @@ export function createAccountApi(context: AccountApiContext) {
     if (!isPassword(password) || !accounts.details(user.id).hasPassword) throw new HttpError(400, "bad-request");
     // Counted before the password is looked at, so that guesses sent at once are counted too.
     if (!loginLimiter.attempt(address, now())) throw new HttpError(429, "rate-limited");
-    await accounts.changePassword(user.id, current, password, sessionToken(request));
+    const disconnected = await accounts.changePassword(user.id, current, password, sessionToken(request));
     loginLimiter.forgive(address);
     logOutScreens(user.id);
-    return json({});
+    return json({ disconnected } satisfies NewPasswordResponse);
   }
 
   return async (request: Request, address: string): Promise<Response | undefined> => {

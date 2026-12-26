@@ -45,6 +45,12 @@ export interface ConnectRequest {
   account: { name: string; email: string } | null;
 }
 
+/** A new password has been saved. */
+export interface NewPasswordResponse {
+  /** AI assistants were connected, and are not any longer. */
+  disconnected: boolean;
+}
+
 /** Machine-readable error codes; the client turns them into Swedish text. */
 export type ApiErrorCode =
   | "bad-request"
