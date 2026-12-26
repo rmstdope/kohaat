@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Link, NavLink, Navigate, Outlet, useLocation } from "react-router";
 import { useAuth } from "../auth";
+import { readConnect } from "../connectDraft";
 import { texts } from "../texts";
 import { useNameLine } from "./topbarName";
 
@@ -19,6 +20,9 @@ export function CreatorLayout() {
 
   if (user === undefined) return <main className="centered">{texts.loading}</main>;
   if (user === null) return <Navigate to="/login" replace />;
+  // Every way of logging in ends here; on the way to connecting an assistant it goes on to that.
+  const connecting = readConnect(Date.now());
+  if (connecting) return <Navigate to={`/connect/${connecting.ticket}`} replace />;
 
   return (
     <>

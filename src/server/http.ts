@@ -53,6 +53,12 @@ export function readCookie(request: Request, name: string): string | undefined {
   return undefined;
 }
 
+/** Caddy terminates TLS; plain HTTP only happens in local development. */
+export const isHttps = (request: Request) => request.headers.get("X-Forwarded-Proto") === "https";
+
+/** The address the person or program used to get here: this same site. */
+export const siteOrigin = (request: Request) => `${isHttps(request) ? "https" : "http"}://${request.headers.get("Host")}`;
+
 /**
  * The client address for rate limiting. In production the only way in is the
  * Caddy edge, which appends the real client address to X-Forwarded-For.

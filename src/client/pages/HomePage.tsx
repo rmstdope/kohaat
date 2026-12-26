@@ -4,6 +4,7 @@ import { PIN_LENGTH } from "../../shared/protocol";
 import type { Status } from "../../shared/status";
 import { api, errorMessage } from "../api";
 import { useAuth } from "../auth";
+import { forgetConnect } from "../connectDraft";
 import { texts } from "../texts";
 
 export function HomePage() {
@@ -16,6 +17,9 @@ export function HomePage() {
   const [params, setParams] = useSearchParams();
   /** What is said after an account was deleted; it stays until the page is left, not in the address. */
   const [deleted, setDeleted] = useState<string>();
+
+  // Coming here gives up a connecting that a login was on the way to.
+  useEffect(() => forgetConnect(), []);
 
   useEffect(() => {
     if (!params.has("deleted")) return;

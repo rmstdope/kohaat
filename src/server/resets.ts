@@ -107,16 +107,16 @@ export class Resets {
     asker.provedAt = this.now();
   }
 
-  async save(token: string | undefined, password: string): Promise<User> {
+  async save(token: string | undefined, password: string): Promise<{ user: User; disconnected: boolean }> {
     this.requireProved(token);
     const passwordHash = await Bun.password.hash(password);
     // Asked again: it may have been saved or given up while the password was hashed.
     const asker = this.requireProved(token);
-    const user = this.accounts.resetPassword(asker.email, passwordHash);
-    if (!user) throw new HttpError(404, "reset-gone");
+    const saved = this.accounts.resetPassword(asker.email, passwordHash);
+    if (!saved) throw new HttpError(404, "reset-gone");
     // Whoever else was about to choose a password for this account starts over.
     for (const [key, other] of this.askers) if (other.email === asker.email) this.askers.delete(key);
-    return user;
+    return saved;
   }
 
   /** The person went back: nothing has changed, and the next time takes a new code. */

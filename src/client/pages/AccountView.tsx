@@ -1,12 +1,13 @@
-import type { KeyboardEvent, ReactNode } from "react";
 import { Link } from "react-router";
 import type { AccountDetails } from "../../shared/api";
 import { texts } from "../texts";
 import { PasswordField } from "./PasswordField";
+import { type AssistantsProps, AssistantsRow } from "./AssistantsRow";
+import { Alert, type AccountRow, Closed, Notice, Row } from "./accountRow";
 
-export type AccountRow = "name" | "password" | "delete";
+export type { AccountRow };
 
-export interface AccountViewProps {
+export interface AccountViewProps extends AssistantsProps {
   /** Undefined until it has been read. */
   details?: AccountDetails;
   /** It could not be read. */
@@ -16,7 +17,7 @@ export interface AccountViewProps {
   /** Something is being saved or deleted. */
   busy: boolean;
   /** What has just been done, in the row it was done in. */
-  notice?: { row: "name" | "password"; text: string };
+  notice?: { row: "name" | "password" | "assistants"; text: string };
   name: string;
   nameProblem?: "missing" | "long";
   /** The name could not be saved. */
@@ -59,6 +60,7 @@ export function AccountView(props: AccountViewProps) {
         <div className="stack">
           <NameRow {...props} details={details} />
           <PasswordRow {...props} details={details} />
+          <AssistantsRow {...props} disconnected={props.notice?.row === "assistants" ? props.notice.text : undefined} />
           <RemoveRow {...props} details={details} />
         </div>
       )}
@@ -69,47 +71,6 @@ export function AccountView(props: AccountViewProps) {
 interface RowProps extends AccountViewProps {
   details: AccountDetails;
 }
-
-/** The frame of a row; Escape closes it when it is open. */
-function Row({ row, open, busy, onCancel, children }: { row: AccountRow; open?: AccountRow; busy: boolean; onCancel(): void; children: ReactNode }) {
-  const onKeyDown = (event: KeyboardEvent) => {
-    if (open === row && !busy && event.key === "Escape") onCancel();
-  };
-  return (
-    <section className="card stack account-row" data-row={row} aria-labelledby={`account-${row}`} onKeyDown={onKeyDown}>
-      {children}
-    </section>
-  );
-}
-
-interface ClosedProps {
-  row: AccountRow;
-  label: string;
-  value: ReactNode;
-  button?: string;
-  /** The button takes something away. */
-  danger?: boolean;
-  onOpen(row: AccountRow): void;
-}
-
-function Closed({ row, label, value, button, danger, onOpen }: ClosedProps) {
-  return (
-    <div className="row account-head">
-      <div className="grow">
-        <h2 id={`account-${row}`}>{label}</h2>
-        <p className="account-value muted">{value}</p>
-      </div>
-      {button && (
-        <button type="button" className={danger ? "quiet danger" : "quiet"} aria-expanded="false" aria-describedby={`account-${row}`} data-focus={`${row}-button`} onClick={() => onOpen(row)}>
-          {button}
-        </button>
-      )}
-    </div>
-  );
-}
-
-const Notice = ({ text }: { text?: string }) => <div className="row-status" role="status">{text && <p className="notice">{text}</p>}</div>;
-const Alert = ({ text }: { text?: string }) => <div className="row-status" role="alert">{text && <p className="error">{text}</p>}</div>;
 
 function NameRow(props: RowProps) {
   const { details, open, busy, name, nameProblem, nameError } = props;

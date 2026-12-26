@@ -26,6 +26,31 @@ export interface AccountDetails {
   sharedCount: number;
 }
 
+/** One AI assistant let in, as the account's own page lists it. */
+export interface AssistantConnection {
+  id: number;
+  /** As the assistant calls itself; null when it gave no name. */
+  name: string | null;
+  /** Milliseconds. */
+  connectedAt: number;
+  lastUsedAt: number | null;
+}
+
+/** What the page that asks shows. */
+export interface ConnectRequest {
+  name: string | null;
+  /** The web address one is sent back to; null when that is a program on this computer. */
+  destination: string | null;
+  /** Who is logged in. */
+  account: { name: string; email: string } | null;
+}
+
+/** A new password has been saved. */
+export interface NewPasswordResponse {
+  /** AI assistants were connected, and are not any longer. */
+  disconnected: boolean;
+}
+
 /** Machine-readable error codes; the client turns them into Swedish text. */
 export type ApiErrorCode =
   | "bad-request"
@@ -49,7 +74,9 @@ export type ApiErrorCode =
   | "code-expired"
   | "signup-gone"
   | "reset-gone"
-  | "reset-late";
+  | "reset-late"
+  | "connect-late"
+  | "account-changed";
 
 /** Who is logged in, and whether an account can be made with email here. */
 export interface MeResponse {

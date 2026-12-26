@@ -92,6 +92,8 @@ export class Accounts {
           )
           .get(`${NO_GOOGLE}${newToken()}`, email, name) as { id: number }
       ).id;
+    // A password that is replaced lets no assistant go on reading; a first one replaces none.
+    if (this.passwordHash(id)) this.disconnect(id);
     return { user: this.settle(this.setPassword(id, email, passwordHash)), created: existing === undefined };
   }
 
@@ -100,18 +102,20 @@ export class Accounts {
   }
 
   /**
-   * Gives the account with this address a new password and ends every login to it.
+   * Gives the account with this address a new password, ends every login to it and
+   * disconnects its assistants.
    * Undefined when there is no such account: this never makes one.
    */
-  resetPassword(email: string, passwordHash: string): User | undefined {
+  resetPassword(email: string, passwordHash: string): { user: User; disconnected: boolean } | undefined {
     return this.db.transaction(() => {
       const id = this.withAddress(email);
       if (id === undefined) return undefined;
       const row = this.setPassword(id, email, passwordHash);
       this.db.query("DELETE FROM sessions WHERE user_id = ?").run(id);
+      const disconnected = this.disconnect(id);
       // A password somebody else chose for the address while signing up is not to come back.
       this.db.query("DELETE FROM signups WHERE email = ?").run(email);
-      return this.settle(row);
+      return { user: this.settle(row), disconnected };
     })();
   }
 
@@ -125,6 +129,17 @@ export class Accounts {
     const right = await Bun.password.verify(password, row?.password_hash ?? dummyHash);
     // Read again: the password may have been replaced, and every login ended, meanwhile.
     return row && right && find()?.password_hash === row.password_hash ? this.toUser(row) : undefined;
+  }
+
+  find(userId: number): User | undefined {
+    const row = this.db.query("SELECT * FROM users WHERE id = ?").get(userId) as UserRow | null;
+    return row ? this.toUser(row) : undefined;
+  }
+
+  /** Empty for an account without a password, undefined when there is no account. */
+  passwordHash(userId: number): string | undefined {
+    const row = this.db.query("SELECT password_hash FROM users WHERE id = ?").get(userId) as { password_hash: string } | null;
+    return row?.password_hash;
   }
 
   /** Returns the secret token to put in the session cookie. */
@@ -205,21 +220,28 @@ export class Accounts {
 
   /**
    * Replaces the password, given the one the account has now, and ends every login to it
-   * except the one with `keepToken`.
+   * except the one with `keepToken`, and disconnects its assistants. True when there
+   * were any.
    */
-  async changePassword(userId: number, current: string, password: string, keepToken: string | undefined): Promise<void> {
+  async changePassword(userId: number, current: string, password: string, keepToken: string | undefined): Promise<boolean> {
     if (!isPassword(password)) throw new HttpError(400, "bad-request");
     const find = () => this.db.query("SELECT password_hash FROM users WHERE id = ?").get(userId) as { password_hash: string } | null;
     const old = find()?.password_hash;
     if (!old) throw new HttpError(400, "bad-request");
     if (!(await Bun.password.verify(current, old))) throw new HttpError(400, "password-wrong");
     const hash = await Bun.password.hash(password);
-    this.db.transaction(() => {
+    return this.db.transaction(() => {
       // Read again: the password may have been replaced while this one was hashed.
       const { changes } = this.db.query("UPDATE users SET password_hash = ? WHERE id = ? AND password_hash = ?").run(hash, userId, old);
       if (changes === 0) throw new HttpError(400, "password-wrong");
       this.db.query("DELETE FROM sessions WHERE user_id = ? AND token_hash IS NOT ?").run(userId, keepToken ? hashToken(keepToken) : null);
+      return this.disconnect(userId);
     })();
+  }
+
+  /** Lets no AI assistant read for this account any longer. True when there was one. */
+  private disconnect(userId: number): boolean {
+    return this.db.query("DELETE FROM connections WHERE user_id = ? RETURNING id").all(userId).length > 0;
   }
 
   /** The account that the password for this address belongs to. */

@@ -1,5 +1,6 @@
 import { type Ref, useEffect, useRef, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router";
+import type { NewPasswordResponse } from "../../shared/api";
 import { isPassword } from "../../shared/signup";
 import { ApiError, api, errorMessage } from "../api";
 import { useAuth } from "../auth";
@@ -39,8 +40,8 @@ export function NewPasswordPage() {
     }
     setBusy(true);
     try {
-      await api("POST", "/api/email/reset/password", { password });
-      window.location.assign("/quizzes?new-password");
+      const { disconnected } = await api<NewPasswordResponse>("POST", "/api/email/reset/password", { password });
+      window.location.assign(disconnected ? "/quizzes?new-password=disconnected" : "/quizzes?new-password");
     } catch (caught) {
       if (caught instanceof ApiError && (caught.code === "reset-late" || caught.code === "reset-gone")) {
         const why = caught.code === "reset-late" ? "late" : "gone";

@@ -77,5 +77,8 @@ test("the line for where somebody arrived from", () => {
   expect(line("welcome")).toBe("Välkommen, Eva! Nu har du ett konto.");
   expect(line("had-account")).toBe("Du hade redan ett konto, Eva. Nu är du inloggad, och lösenordet du valde gäller.");
   expect(line("new-password")).toBe("Nu gäller ditt nya lösenord. Du har loggats ut på alla andra enheter.");
+  expect(line("new-password=disconnected")).toBe(
+    "Nu gäller ditt nya lösenord. Du har loggats ut på alla andra enheter, och dina AI-assistenter har kopplats från.",
+  );
   expect(line("")).toBeUndefined();
 });

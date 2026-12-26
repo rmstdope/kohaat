@@ -73,6 +73,24 @@ const migrations: string[][] = [
        signup_id INTEGER NOT NULL REFERENCES signups (id) ON DELETE CASCADE
      ) STRICT`,
   ],
+  [
+    // AI assistants a creator has let in, and the hashes of the tokens they read with.
+    `CREATE TABLE connections (
+       id INTEGER PRIMARY KEY,
+       user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+       client_id TEXT NOT NULL,
+       name TEXT,
+       created_at INTEGER NOT NULL,
+       last_used_at INTEGER
+     ) STRICT`,
+    `CREATE TABLE connection_tokens (
+       token_hash TEXT PRIMARY KEY,
+       connection_id INTEGER NOT NULL REFERENCES connections (id) ON DELETE CASCADE,
+       kind TEXT NOT NULL,
+       expires_at INTEGER,
+       used_at INTEGER
+     ) STRICT`,
+  ],
 ];
 
 export function openDatabase(dataDir: string): Database {

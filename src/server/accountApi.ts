@@ -1,7 +1,8 @@
 /** The part of the HTTP API for a creator's own account, under /api/account. */
 import { isPassword } from "../shared/signup";
 import type { Accounts } from "./accounts";
-import type { User } from "../shared/api";
+import type { Connections } from "./connections";
+import type { NewPasswordResponse, User } from "../shared/api";
 import { HttpError, json, readJson } from "./http";
 import type { RateLimiter } from "./rateLimit";
 
@@ -18,6 +19,7 @@ export interface AccountApiContext {
   logOutScreens(userId: number): void;
   /** The account is gone; its game goes without a host. */
   logOutHost(userId: number): void;
+  connections: Connections;
 }
 
 function text(body: Record<string, unknown>, key: string): string {
@@ -28,7 +30,7 @@ function text(body: Record<string, unknown>, key: string): string {
 
 /** Undefined when the request is not one of these. */
 export function createAccountApi(context: AccountApiContext) {
-  const { accounts, now, loginLimiter, requireUser, sessionToken, endCookie, logOutScreens, logOutHost } = context;
+  const { accounts, now, loginLimiter, requireUser, sessionToken, endCookie, logOutScreens, logOutHost, connections } = context;
 
   async function changePassword(request: Request, user: User, address: string): Promise<Response> {
     const body = await readJson(request);
@@ -38,15 +40,23 @@ export function createAccountApi(context: AccountApiContext) {
     if (!isPassword(password) || !accounts.details(user.id).hasPassword) throw new HttpError(400, "bad-request");
     // Counted before the password is looked at, so that guesses sent at once are counted too.
     if (!loginLimiter.attempt(address, now())) throw new HttpError(429, "rate-limited");
-    await accounts.changePassword(user.id, current, password, sessionToken(request));
+    const disconnected = await accounts.changePassword(user.id, current, password, sessionToken(request));
     loginLimiter.forgive(address);
     logOutScreens(user.id);
-    return json({});
+    return json({ disconnected } satisfies NewPasswordResponse);
   }
 
   return async (request: Request, address: string): Promise<Response | undefined> => {
-    const action = `${request.method} ${new URL(request.url).pathname}`;
-    switch (action) {
+    const { pathname } = new URL(request.url);
+    const assistant = /^\/api\/account\/assistants\/(\d+)$/.exec(pathname);
+    if (assistant && request.method === "DELETE") {
+      // Done too when it was gone already, or is somebody else's: it cannot read this account.
+      connections.disconnect(requireUser(request).id, Number(assistant[1]));
+      return json({});
+    }
+    switch (`${request.method} ${pathname}`) {
+      case "GET /api/account/assistants":
+        return json({ assistants: connections.list(requireUser(request).id) });
       case "GET /api/account":
         return json(accounts.details(requireUser(request).id));
       case "PUT /api/account/name": {
