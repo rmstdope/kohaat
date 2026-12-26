@@ -64,7 +64,14 @@ describe("the page, with every row closed", () => {
   });
 
   test("a long name wraps in its row", () => {
-    expect(render({ details: { ...karin, name: "Karin-Margareta af Ugglas-Holm" } })).toContain('class="account-value"');
+    expect(render({ details: { ...karin, name: "Karin-Margareta af Ugglas-Holm" } })).toContain('class="account-value muted"');
+  });
+
+  test("\"Ta bort\" is red, and the other buttons are not", () => {
+    const html = render();
+    expect(html).toMatch(/<button[^>]*class="quiet danger"[^>]*data-focus="delete-button"/);
+    expect(html).toMatch(/<button[^>]*class="quiet"[^>]*data-focus="name-button"/);
+    expect(html).toMatch(/<button[^>]*class="quiet"[^>]*data-focus="password-button"/);
   });
 });
 

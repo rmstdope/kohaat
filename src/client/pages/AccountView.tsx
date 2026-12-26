@@ -82,15 +82,25 @@ function Row({ row, open, busy, onCancel, children }: { row: AccountRow; open?: 
   );
 }
 
-function Closed({ row, label, value, button, onOpen }: { row: AccountRow; label: string; value: ReactNode; button?: string; onOpen(row: AccountRow): void }) {
+interface ClosedProps {
+  row: AccountRow;
+  label: string;
+  value: ReactNode;
+  button?: string;
+  /** The button takes something away. */
+  danger?: boolean;
+  onOpen(row: AccountRow): void;
+}
+
+function Closed({ row, label, value, button, danger, onOpen }: ClosedProps) {
   return (
     <div className="row account-head">
       <div className="grow">
         <h2 id={`account-${row}`}>{label}</h2>
-        <p className="account-value">{value}</p>
+        <p className="account-value muted">{value}</p>
       </div>
       {button && (
-        <button type="button" className="quiet" aria-expanded="false" aria-describedby={`account-${row}`} data-focus={`${row}-button`} onClick={() => onOpen(row)}>
+        <button type="button" className={danger ? "quiet danger" : "quiet"} aria-expanded="false" aria-describedby={`account-${row}`} data-focus={`${row}-button`} onClick={() => onOpen(row)}>
           {button}
         </button>
       )}
@@ -238,6 +248,7 @@ function RemoveRow(props: RowProps) {
           label={words.label}
           value={details.isAdmin ? words.admin : words.intro}
           button={details.isAdmin ? undefined : words.button}
+          danger
           onOpen={props.onOpen}
         />
       </Row>
