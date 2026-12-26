@@ -416,5 +416,6 @@ export const texts = {
     "signup-gone": "Koden gäller inte längre. Skicka en ny kod.",
     "reset-gone": "Koden gäller inte längre. Skicka en ny kod.",
     "reset-late": "Det tog för lång tid. Skicka en ny kod.",
+    "connect-late": "Det tog för lång tid. Börja om från din AI-assistent.",
   } satisfies Record<ApiErrorCode, string>,
 };

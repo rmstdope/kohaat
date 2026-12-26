@@ -127,6 +127,17 @@ export class Accounts {
     return row && right && find()?.password_hash === row.password_hash ? this.toUser(row) : undefined;
   }
 
+  find(userId: number): User | undefined {
+    const row = this.db.query("SELECT * FROM users WHERE id = ?").get(userId) as UserRow | null;
+    return row ? this.toUser(row) : undefined;
+  }
+
+  /** Empty for an account without a password, undefined when there is no account. */
+  passwordHash(userId: number): string | undefined {
+    const row = this.db.query("SELECT password_hash FROM users WHERE id = ?").get(userId) as { password_hash: string } | null;
+    return row?.password_hash;
+  }
+
   /** Returns the secret token to put in the session cookie. */
   createSession(userId: number, now: number): string {
     this.db.query("DELETE FROM sessions WHERE expires_at <= ?").run(now);
