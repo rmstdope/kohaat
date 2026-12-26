@@ -492,7 +492,7 @@ export const texts = {
     update: {
       title: "Ändra quiz",
       description:
-        "Ändrar ett av dina quiz. Läs quizet först och skicka med dess version. Det som utelämnas är oförändrat. Skickas frågor med ersätter de alla frågor: ta med även dem som inte ändras. Bilder följer sina frågor. Du kan inte lägga till eller byta bild.",
+        "Ändrar ett av dina quiz. Läs quizet först och skicka med dess version. Det som utelämnas är oförändrat. Skickas frågor med ersätter de alla frågor: ta med även dem som inte ändras. Bilder följer sina frågor. Lägg till eller byt bild med set_picture.",
       version: "Versionen från när du läste quizet.",
       previousNumber: "Frågans nummer när du läste quizet, så att bilden följer med. null för en ny fråga.",
     },
@@ -507,6 +507,21 @@ export const texts = {
     unshare: {
       title: "Sluta dela quiz",
       description: "Slutar dela ett av dina quiz, så att det blir privat igen.",
+    },
+    picture: {
+      title: "Sätt bild",
+      description:
+        "Sätter en bild på en fråga i ett av dina quiz, hämtad från en webbadress. Har frågan redan en bild byts den ut. Läs quizet först och skicka med dess version; varje ändring ger en ny version.",
+      number: "Frågans nummer när du läste quizet.",
+      url: "Bildens egen https-adress, inte sidan den visas på. JPEG, PNG, WebP eller GIF, högst 15 MB.",
+      noQuestion: (number: number) => `Quizet har ingen fråga ${number}.`,
+      tooMany: "För många bilder på kort tid. Vänta några minuter och försök igen.",
+      refused: {
+        address: "Adressen går inte att hämta från. Den måste börja med https:// och vara öppen på internet.",
+        unreachable: "Det gick inte att hämta något från adressen.",
+        "too-large": "Bilden är för stor.",
+        unreadable: "Det på adressen är inte en bild som går att läsa. Använd JPEG, PNG, WebP eller GIF.",
+      },
     },
     quizTitle: `Titel, högst ${MAX_TITLE_LENGTH} tecken.`,
     quizDescription: `Beskrivning, högst ${MAX_DESCRIPTION_LENGTH} tecken.`,

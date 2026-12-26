@@ -13,16 +13,23 @@ import type { Accounts } from "./accounts";
 import type { Connections } from "./connections";
 import { HttpError, siteOrigin } from "./http";
 import { resourceMetadataPath } from "./oauth";
+import { type FetchPicture, PictureRefused } from "./pictures";
+import { RateLimiter } from "./rateLimit";
 import type { Quizzes } from "./quizzes";
 
 /** Room for a quiz at the editor's limits. */
 const MAX_REQUEST_BYTES = 512 * 1024;
+/** A picture for every question of a full quiz, and no more for a while: they are other sites'. */
+const PICTURES_PER_WINDOW = 100;
+const PICTURE_WINDOW_MS = 10 * 60 * 1000;
 
 export interface McpContext {
   accounts: Accounts;
   connections: Connections;
   quizzes: Quizzes;
   revision: string;
+  fetchPicture: FetchPicture;
+  now: () => number;
 }
 
 const answer = (value: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(value) }] });
@@ -67,15 +74,17 @@ function checked(title: string, description: string, questions: Question[], writ
   throw new Refused(several ? words.onlyOneCorrect(problem.question + 1) : describeProblem(problem));
 }
 
-export function createMcp({ accounts, connections, quizzes, revision }: McpContext) {
+export function createMcp({ accounts, connections, quizzes, revision, fetchPicture, now }: McpContext) {
+  const pictures = new RateLimiter(PICTURES_PER_WINDOW, PICTURE_WINDOW_MS);
   function serverFor(user: User, connectionId: number, canChange: boolean): McpServer {
     /** Runs a tool, telling the assistant why it is refused and nothing of what broke. */
-    function attempt(work: () => unknown) {
+    async function attempt(work: () => unknown) {
       connections.used(connectionId);
       try {
-        return answer(work());
+        return answer(await work());
       } catch (error) {
         if (error instanceof Refused) return refuse(error.message);
+        if (error instanceof PictureRefused) return refuse(words.picture.refused[error.reason]);
         const refusal = error instanceof HttpError ? refusals[error.code] : undefined;
         if (refusal) return refuse(refusal);
         // The assistant gets the message of what is thrown, so the real one stays here.
@@ -194,6 +203,34 @@ export function createMcp({ accounts, connections, quizzes, revision }: McpConte
           const { title } = own(id);
           quizzes.delete(id, user);
           return { id, title, deleted: true };
+        }),
+    );
+
+    server.registerTool(
+      "set_picture",
+      {
+        title: words.picture.title,
+        description: words.picture.description,
+        inputSchema: z.object({
+          id: quizId,
+          version: z.string().describe(words.update.version),
+          number: z.number().int().describe(words.picture.number),
+          url: z.string().describe(words.picture.url),
+        }),
+        // The one tool that reaches out to the web.
+        annotations: { ...overwrites, openWorldHint: true },
+      },
+      async ({ id, version, number, url }) =>
+        change(async () => {
+          const quiz = own(id);
+          if (quiz.version !== version) throw new Refused(words.changed);
+          if (!quiz.questions[number - 1]) throw new Refused(words.picture.noQuestion(number));
+          if (!pictures.attempt(String(user.id), now())) throw new Refused(words.picture.tooMany);
+          const imageId = await quizzes.saveImage(await fetchPicture(url));
+          const questions = quiz.questions.map((question, index) => (index === number - 1 ? { ...question, imageId } : question));
+          // The version again: the quiz may have been changed while the picture was fetched.
+          const saved = quizzes.update(id, { ...quiz, questions }, user, version);
+          return { id, title: saved.title, number, version: saved.version };
         }),
     );
 
