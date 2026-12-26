@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { useAuth } from "../auth";
+import { readConnect } from "../connectDraft";
 import { draft } from "../signupDraft";
 import { texts } from "../texts";
 
@@ -18,6 +19,11 @@ export function LoginPage() {
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const code = params.get("error");
+  /** The assistant somebody is logging in to connect. */
+  const [connecting] = useState(() => {
+    const draft = readConnect(Date.now());
+    return draft && (draft.name ?? texts.account.assistants.unnamed);
+  });
 
   // Filled in after the first drawing, so that a screen reader reads it out. The
   // address does not keep it, so a reload or coming back shows the page as usual.
@@ -40,6 +46,7 @@ export function LoginPage() {
     <LoginView
       busy={busy}
       error={error}
+      connecting={connecting}
       onContinue={() => {
         setBusy(true);
         setError(undefined);
@@ -60,17 +67,20 @@ export function LoginPage() {
 interface LoginViewProps {
   busy: boolean;
   error?: string;
+  /** The assistant this login is on the way to connecting. */
+  connecting?: string;
   onContinue(): void;
   /** Left out where no mail can be sent, and then email is not offered. */
   onEmail?(): void;
 }
 
-export function LoginView({ busy, error, onContinue, onEmail }: LoginViewProps) {
+export function LoginView({ busy, error, connecting, onContinue, onEmail }: LoginViewProps) {
   return (
     <main className="centered">
       <h1 className="logo">Kohaat</h1>
       <div className="card stack login">
         <h2>{texts.login.title}</h2>
+        {connecting && <p>{texts.connect.login(connecting)}</p>}
         <div className="row-status" role="alert">
           {error && <p className="error">{error}</p>}
         </div>

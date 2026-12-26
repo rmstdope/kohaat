@@ -48,7 +48,9 @@ export function sharingLine(row: Row, shared: boolean, isAdmin: boolean): string
 
 /** What is said on arriving: with a new account, one there already was, or a new password. */
 export function arrivalLine(params: URLSearchParams, name: string): string | undefined {
-  if (params.has("new-password")) return texts.quizzes.newPassword;
+  if (params.has("new-password")) {
+    return params.get("new-password") === "disconnected" ? texts.quizzes.newPasswordDisconnected : texts.quizzes.newPassword;
+  }
   if (params.has("had-account")) return texts.quizzes.hadAccount(name);
   return params.has("welcome") ? texts.quizzes.welcome(name) : undefined;
 }

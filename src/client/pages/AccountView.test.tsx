@@ -8,11 +8,18 @@ import { AccountView, namesMatch } from "./AccountView";
 
 const nothing = () => {};
 const karin: AccountDetails = { name: "Karin", email: "karin@example.com", isAdmin: false, hasPassword: true, quizCount: 7, sharedCount: 3 };
+const now = new Date(2026, 11, 26, 15).getTime();
+const chatgpt = { id: 2, name: "ChatGPT", connectedAt: now - 1000, lastUsedAt: now };
+const claude = { id: 1, name: "Claude Code", connectedAt: new Date(2026, 10, 3).getTime(), lastUsedAt: new Date(2026, 10, 12).getTime() };
 const render = (props: Partial<ComponentProps<typeof AccountView>> = {}) =>
   renderToStaticMarkup(
     <MemoryRouter>
       <AccountView
         details={karin}
+        assistants={[]}
+        addMore={false}
+        address="https://kohaat.rmstdope.eu/mcp"
+        now={now}
         busy={false}
         name="Karin"
         current=""
@@ -28,6 +35,9 @@ const render = (props: Partial<ComponentProps<typeof AccountView>> = {}) =>
         onForgot={nothing}
         onTyped={nothing}
         onRemove={nothing}
+        onCopy={nothing}
+        onAddMore={nothing}
+        onDisconnect={nothing}
         {...props}
       />
     </MemoryRouter>,
@@ -37,14 +47,14 @@ const text = (html: string) => html.replace(/<[^>]+>/g, "|").replace(/\|+/g, "|"
 describe("the page, with every row closed", () => {
   test("a name, a password and the way to delete, each with a button", () => {
     expect(text(render())).toBe(
-      "|Mitt konto|Namn|Karin|Ändra|Lösenord|••••••••|Ändra|Ta bort kontot|Alla dina quiz tas också bort.|Ta bort|",
+      "|Mitt konto|Namn|Karin|Ändra|Lösenord|••••••••|Ändra|AI-assistenter|Låt en AI-assistent läsa dina quiz.|Anslut|Ta bort kontot|Alla dina quiz tas också bort.|Ta bort|",
     );
   });
 
   test("somebody who only uses Google has no password to change, and no button for it", () => {
     const html = render({ details: { ...karin, hasPassword: false } });
     expect(text(html)).toBe(
-      "|Mitt konto|Namn|Karin|Ändra|Lösenord|Du har inget. Du loggar in med Google.|Ta bort kontot|Alla dina quiz tas också bort.|Ta bort|",
+      "|Mitt konto|Namn|Karin|Ändra|Lösenord|Du har inget. Du loggar in med Google.|AI-assistenter|Låt en AI-assistent läsa dina quiz.|Anslut|Ta bort kontot|Alla dina quiz tas också bort.|Ta bort|",
     );
   });
 
@@ -121,7 +131,7 @@ describe("the password", () => {
   test("opened: the old one, the way out, the new one with its hint", () => {
     const html = render({ open: "password" });
     expect(text(html)).toContain(
-      "|Lösenord|Lösenordet du har nu|Visa|Glömt det? |Logga ut och välj ett nytt|Nytt lösenord|Visa|Minst 8 tecken.|Spara|Avbryt|Ta bort kontot|",
+      "|Lösenord|Lösenordet du har nu|Visa|Glömt det? |Logga ut och välj ett nytt|Nytt lösenord|Visa|Minst 8 tecken.|Spara|Avbryt|AI-assistenter|",
     );
     expect(html).toMatch(/autoComplete="current-password"/);
     expect(html).toMatch(/autoComplete="new-password"/);
@@ -149,7 +159,7 @@ describe("the password", () => {
 
   test("changed: a line in the row", () => {
     const html = render({ notice: { row: "password", text: texts.account.password.changed } });
-    expect(text(html)).toContain("|••••••••|Ändra|Nu gäller ditt nya lösenord. Du har loggats ut på alla andra enheter.|Ta bort kontot|");
+    expect(text(html)).toContain("|••••••••|Ändra|Nu gäller ditt nya lösenord. Du har loggats ut på alla andra enheter.|AI-assistenter|");
   });
 });
 
@@ -202,4 +212,62 @@ test.each([
   ["åsa", "Åsa", true],
 ])("%p written for the name %p matches: %p", (typed, name, matches) => {
   expect(namesMatch(typed, name)).toBe(matches);
+});
+
+describe("AI assistants", () => {
+  const steps =
+    "|Kopiera adressen till Kohaat:|https://kohaat.rmstdope.eu/mcp|Kopiera|" +
+    "Lägg till adressen i din AI-assistent. Leta i inställningarna efter connector, app eller MCP-server.|" +
+    "Logga in på Kohaat när assistenten ber om det, och tryck på Tillåt.|";
+  const open = (props: Partial<ComponentProps<typeof AccountView>> = {}) => render({ open: "assistants", ...props });
+
+  test("closed: how many are connected", () => {
+    expect(text(render({ assistants: [chatgpt] }))).toContain("|AI-assistenter|1 anslutning|Visa|");
+    expect(text(render({ assistants: [chatgpt, claude] }))).toContain("|AI-assistenter|2 anslutningar|Visa|");
+  });
+
+  test("opened with nothing connected: what one can do, and three steps", () => {
+    expect(text(open())).toContain(
+      "|AI-assistenter|Claude, ChatGPT och andra AI-assistenter kan läsa dina quiz och dem som andra har delat, men inte ändra något." +
+        steps +
+        "Stäng|",
+    );
+  });
+
+  test("the address copied, and one that could not be", () => {
+    expect(text(open({ copied: "yes" }))).toContain("|Kopierad|");
+    const failed = open({ copied: "failed" });
+    expect(text(failed)).toContain("|Kopiera|Det gick inte att kopiera. Markera adressen och kopiera den själv.|");
+    expect(failed).toMatch(/role="alert"[^>]*>(<[^>]*>)?Det gick inte att kopiera/);
+  });
+
+  test("opened: one line for each connection", () => {
+    expect(text(open({ assistants: [chatgpt, claude] }))).toContain(
+      "|AI-assistenter|De här kan läsa dina quiz och dem som andra har delat, men inte ändra något.|" +
+        "ChatGPT|Ansluten 26 december 2026. Användes senast i dag.|Koppla från|" +
+        "Claude Code|Ansluten 3 november 2026. Användes senast 12 november 2026.|Koppla från|Anslut en till|Stäng|",
+    );
+  });
+
+  test("not used yet, and without a name", () => {
+    const unused = { id: 3, name: null, connectedAt: now, lastUsedAt: null };
+    expect(text(open({ assistants: [unused] }))).toContain("|Okänd assistent|Ansluten 26 december 2026. Inte använd än.|");
+  });
+
+  test("\"Anslut en till\" shows the steps beneath the list", () => {
+    expect(text(open({ assistants: [chatgpt], addMore: true }))).toContain("|Koppla från|Anslut en till" + steps + "Stäng|");
+  });
+
+  test("while it is disconnected that button cannot be pressed", () => {
+    const html = open({ assistants: [chatgpt, claude], cutting: 1, busy: true });
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Kopplar från …<\/button>/);
+    expect(html).toMatch(/<button[^>]*data-focus="cut-2"[^>]*>Koppla från<\/button>/);
+  });
+
+  test("done, also when it was the last one, and not done", () => {
+    const done = { row: "assistants" as const, text: texts.account.assistants.disconnected("Claude Code") };
+    expect(text(open({ assistants: [chatgpt], notice: done }))).toContain("|AI-assistenter|Claude Code kan inte längre läsa dina quiz.|De här kan");
+    expect(text(render({ notice: done }))).toContain("|Anslut|Claude Code kan inte längre läsa dina quiz.|");
+    expect(text(open({ assistants: [chatgpt], assistantsError: texts.unknownError }))).toContain("|AI-assistenter|Något gick fel. Försök igen.|De här kan");
+  });
 });

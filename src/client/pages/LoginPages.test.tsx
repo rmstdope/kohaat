@@ -50,6 +50,11 @@ test("the start page links to the data page at the very bottom", () => {
   expect(text(html)).toEndWith("|Logga in för att skapa quiz|Så används dina uppgifter|");
 });
 
+test("on the way to connecting an assistant, the login page says so", () => {
+  const html = render(<LoginView busy={false} connecting="ChatGPT" onContinue={() => {}} />);
+  expect(text(html)).toContain("|Logga in eller skapa konto|Logga in för att ansluta ChatGPT till Kohaat.|Fortsätt med Google|");
+});
+
 test("the data page says what is kept, and who to write to", () => {
   const html = render(<PrivacyView contactEmail="kontakt@example.com" />);
   expect(text(html)).toBe(
@@ -57,8 +62,9 @@ test("the data page says what is kept, and who to write to", () => {
       "När du spelar|Du behöver inget konto. Namnet du spelar med försvinner när spelet är slut.|" +
       "När du loggar in med Google|Kohaat får ditt namn och din e-postadress. Kohaat får aldrig ditt lösenord och ser inget annat i ditt Google-konto.|" +
       "När du skapar konto med e\u2011post|Kohaat sparar namnet du väljer och din e-postadress. Lösenordet sparas så att ingen kan läsa det. Blir du inte klar med att skapa kontot tas uppgifterna bort efter ett dygn.|" +
-      "Vad de används till|Uppgifterna används för att logga in dig, för att skicka koder till dig och för att visa vem som har gjort ett quiz. De lämnas inte vidare, utom att tjänsten som skickar våra mejl får din e-postadress. En kaka håller dig inloggad i högst 30 dagar.|" +
-      "Vem som ser dem|Andra som skapar quiz ser ditt förnamn, eller namnet du har valt, när du delar ett quiz. Administratören ser hela ditt namn, eller namnet du har valt, din e-postadress och alla dina quiz.|" +
+      "När du ansluter en AI-assistent|Assistenten läser dina quiz och dem som andra har delat, med namnet på den som har gjort dem. Det den läser skickas till företaget bakom den, och där gäller deras regler. Kohaat sparar assistentens namn, när du anslöt den och när den användes senast, tills du kopplar från den.|" +
+      "Vad de används till|Uppgifterna används för att logga in dig, för att skicka koder till dig och för att visa vem som har gjort ett quiz. De lämnas inte vidare, utom till AI-assistenter som läser delade quiz och till tjänsten som skickar våra mejl, som får din e-postadress. En kaka håller dig inloggad i högst 30 dagar.|" +
+      "Vem som ser dem|Andra som skapar quiz ser ditt förnamn, eller namnet du har valt, när du delar ett quiz. Det gör också AI-assistenter som de har anslutit. Administratören ser hela ditt namn, eller namnet du har valt, din e-postadress och alla dina quiz.|" +
       "Ta bort dem|Logga in, tryck på ditt namn högst upp och välj Ta bort. Då försvinner kontot och alla dina quiz. Kommer du inte in? Skriv till kontakt@example.com så tas det bort.|",
   );
 });

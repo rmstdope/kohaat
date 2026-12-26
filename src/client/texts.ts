@@ -232,12 +232,16 @@ export const texts = {
         body: "Kohaat sparar namnet du väljer och din e-postadress. Lösenordet sparas så att ingen kan läsa det. Blir du inte klar med att skapa kontot tas uppgifterna bort efter ett dygn.",
       },
       {
+        title: "När du ansluter en AI-assistent",
+        body: "Assistenten läser dina quiz och dem som andra har delat, med namnet på den som har gjort dem. Det den läser skickas till företaget bakom den, och där gäller deras regler. Kohaat sparar assistentens namn, när du anslöt den och när den användes senast, tills du kopplar från den.",
+      },
+      {
         title: "Vad de används till",
-        body: "Uppgifterna används för att logga in dig, för att skicka koder till dig och för att visa vem som har gjort ett quiz. De lämnas inte vidare, utom att tjänsten som skickar våra mejl får din e-postadress. En kaka håller dig inloggad i högst 30 dagar.",
+        body: "Uppgifterna används för att logga in dig, för att skicka koder till dig och för att visa vem som har gjort ett quiz. De lämnas inte vidare, utom till AI-assistenter som läser delade quiz och till tjänsten som skickar våra mejl, som får din e-postadress. En kaka håller dig inloggad i högst 30 dagar.",
       },
       {
         title: "Vem som ser dem",
-        body: "Andra som skapar quiz ser ditt förnamn, eller namnet du har valt, när du delar ett quiz. Administratören ser hela ditt namn, eller namnet du har valt, din e-postadress och alla dina quiz.",
+        body: "Andra som skapar quiz ser ditt förnamn, eller namnet du har valt, när du delar ett quiz. Det gör också AI-assistenter som de har anslutit. Administratören ser hela ditt namn, eller namnet du har valt, din e-postadress och alla dina quiz.",
       },
     ],
     removalTitle: "Ta bort dem",
@@ -278,6 +282,8 @@ export const texts = {
     deleted: (title: string) => `Quizet ${title} har tagits bort.`,
     welcome: (name: string) => `Välkommen, ${name}! Nu har du ett konto.`,
     newPassword: "Nu gäller ditt nya lösenord. Du har loggats ut på alla andra enheter.",
+    newPasswordDisconnected:
+      "Nu gäller ditt nya lösenord. Du har loggats ut på alla andra enheter, och dina AI-assistenter har kopplats från.",
     hadAccount: (name: string) => `Du hade redan ett konto, ${name}. Nu är du inloggad, och lösenordet du valde gäller.`,
   },
 
@@ -353,6 +359,33 @@ export const texts = {
       cancel: "Avbryt",
       problems: { current: "Skriv lösenordet du har nu.", short: "Lösenordet måste vara minst 8 tecken." },
       changed: "Nu gäller ditt nya lösenord. Du har loggats ut på alla andra enheter.",
+      changedDisconnected:
+        "Nu gäller ditt nya lösenord. Du har loggats ut på alla andra enheter, och dina AI-assistenter har kopplats från.",
+    },
+    assistants: {
+      label: "AI-assistenter",
+      intro: "Låt en AI-assistent läsa dina quiz.",
+      connect: "Anslut",
+      show: "Visa",
+      count: (count: number) => (count === 1 ? "1 anslutning" : `${count} anslutningar`),
+      about: "Claude, ChatGPT och andra AI-assistenter kan läsa dina quiz och dem som andra har delat, men inte ändra något.",
+      copyStep: "Kopiera adressen till Kohaat:",
+      copy: "Kopiera",
+      copied: "Kopierad",
+      copyFailed: "Det gick inte att kopiera. Markera adressen och kopiera den själv.",
+      addStep: "Lägg till adressen i din AI-assistent. Leta i inställningarna efter connector, app eller MCP-server.",
+      allowStep: "Logga in på Kohaat när assistenten ber om det, och tryck på Tillåt.",
+      close: "Stäng",
+      connected: "De här kan läsa dina quiz och dem som andra har delat, men inte ändra något.",
+      since: (date: string) => `Ansluten ${date}.`,
+      usedToday: "Användes senast i dag.",
+      used: (date: string) => `Användes senast ${date}.`,
+      unused: "Inte använd än.",
+      disconnect: "Koppla från",
+      disconnecting: "Kopplar från …",
+      disconnected: (name: string) => `${name} kan inte längre läsa dina quiz.`,
+      more: "Anslut en till",
+      unnamed: "Okänd assistent",
     },
     remove: {
       label: "Ta bort kontot",
@@ -391,6 +424,28 @@ export const texts = {
     },
     deleted: (fullName: string) => `Kontot ${fullName} har tagits bort.`,
     alone: "Ingen annan har något konto än.",
+  },
+
+  /** The page that asks whether an AI assistant may read, and what leads to it. */
+  connect: {
+    title: (name: string) => `Låt ${name} läsa dina quiz?`,
+    can: (name: string) => `${name} kan:`,
+    canDo: ["läsa dina quiz, med frågor och rätta svar", "läsa quiz som andra har delat"],
+    cannot: (name: string) => `${name} kan inte:`,
+    cannotDo: ["ändra eller ta bort något", "starta spel eller ändra ditt konto"],
+    /** Where one is sent back to stands between the two halves. */
+    back: ["Du skickas tillbaka till ", ". Tillåt bara om det var du som började ansluta därifrån."],
+    thisComputer: "ett program på den här datorn",
+    loggedInAs: (name: string, email: string) => `Du är inloggad som ${name} (${email}). `,
+    switchAccount: "Byt konto",
+    allow: "Tillåt",
+    allowing: "Tillåter …",
+    cancel: "Avbryt",
+    later: "Du kan koppla från när du vill, i Mitt konto.",
+    login: (name: string) => `Logga in för att ansluta ${name} till Kohaat.`,
+    failed: "Det gick inte att ansluta",
+    badLink: "Något är fel med länken hit. Börja om från din AI-assistent.",
+    toStart: "Till startsidan",
   },
 
   /** What an AI assistant is told Kohaat can do. */

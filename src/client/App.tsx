@@ -4,6 +4,7 @@ import { CreatorLayout } from "./pages/CreatorLayout";
 import { AccountPage } from "./pages/AccountPage";
 import { AdminPage } from "./pages/AdminPage";
 import { CodePage } from "./pages/CodePage";
+import { ConnectPage } from "./pages/ConnectPage";
 import { EmailLoginPage } from "./pages/EmailLoginPage";
 import { ForgotPage } from "./pages/ForgotPage";
 import { HomePage } from "./pages/HomePage";
@@ -31,6 +32,8 @@ export function App() {
           <Route path="/login/email/forgot" element={<ForgotPage />} />
           <Route path="/login/email/forgot/code" element={<ResetCodePage />} />
           <Route path="/login/email/forgot/password" element={<NewPasswordPage />} />
+          <Route path="/connect" element={<ConnectPage />} />
+          <Route path="/connect/:ticket" element={<ConnectPage />} />
           <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="/play/:pin" element={<PlayPage />} />
           <Route path="/host/:pin" element={<HostPage />} />

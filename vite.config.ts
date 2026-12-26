@@ -13,6 +13,8 @@ export default defineConfig({
       // Not the string form: it sets changeOrigin, which rewrites Host, and the
       // server refuses a POST whose Origin and Host differ.
       "^/api/": { target: server },
+      // What an AI assistant asks for. A plain string keeps Host, which the addresses are made of.
+      "^/(mcp$|oauth/|\\.well-known/)": { target: server },
       "/healthz": server,
       "/release.json": server,
       "/ws": { target: server, ws: true },
