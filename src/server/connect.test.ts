@@ -640,6 +640,21 @@ describe("one question at a time", () => {
     expect(await questionsNow()).toEqual([first, second, third]);
   });
 
+  test("no question is added to a full quiz", async () => {
+    const full = Array.from({ length: 100 }, () => third);
+    const { run, questionsNow } = await setUp(full);
+    expect(await run("add_question", asked("En till?"))).toEqual({ isError: true, text: "Ett quiz får ha högst 100 frågor." });
+    expect(await questionsNow()).toEqual(full);
+  });
+
+  test("a time left out of a change is not said to become the default", async () => {
+    const { client } = await setUp();
+    const { tools } = await client.listTools();
+    const schema = tools.find((tool) => tool.name === "update_question")!.inputSchema;
+    const { timeLimitSeconds } = schema.properties as Record<string, { description: string }>;
+    expect(timeLimitSeconds!.description).toBe("Sekunder att svara: 10, 20, 30, 60.");
+  });
+
   test("not written over a change made since the quiz was read", async () => {
     const { who, id, run, questionsNow } = await setUp();
     await who.fetch(`/api/quizzes/${id}`, { method: "PUT", body: { title: "Ändrat", questions: [third] } });

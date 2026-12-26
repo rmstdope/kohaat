@@ -518,6 +518,7 @@ export const texts = {
       title: "Ändra fråga",
       description:
         "Ändrar en fråga i ett av dina quiz: text, svar, rätt svar eller svarstid. Det som utelämnas är oförändrat, liksom bilden och de andra frågorna. Skickas svar med ersätter de frågans alla svar. Läs quizet först och skicka med dess version; varje ändring ger en ny version.",
+      timeLimit: `Sekunder att svara: ${TIME_LIMITS_SECONDS.join(", ")}.`,
     },
     removeQuestion: {
       title: "Ta bort fråga",

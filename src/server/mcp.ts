@@ -261,7 +261,12 @@ export function createMcp({ accounts, connections, quizzes, revision, fetchPictu
         title: words.updateQuestion.title,
         description: words.updateQuestion.description,
         // Nothing has a default here: what is left out stays as it is.
-        inputSchema: z.object({ ...oneQuestion, number: questionNumber, ...writtenQuestion.partial().shape }),
+        inputSchema: z.object({
+          ...oneQuestion,
+          number: questionNumber,
+          ...writtenQuestion.partial().shape,
+          timeLimitSeconds: z.number().optional().describe(words.updateQuestion.timeLimit),
+        }),
         annotations: overwrites,
       },
       async ({ id, version, number, question, answers, timeLimitSeconds }) =>
