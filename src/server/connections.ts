@@ -71,7 +71,8 @@ export class Connections {
     if (challengeFor(request.verifier) !== grant.challenge) return undefined;
     if (this.accounts.passwordHash(grant.userId) !== grant.passwordHash) return undefined;
     return this.db.transaction(() => {
-      // The same assistant again: its line that could only read is replaced.
+      // The same client id is all there is to tell that it is the same assistant (two
+      // installations that register alike share it): its line that could only read is replaced.
       this.db.query("DELETE FROM connections WHERE user_id = ? AND client_id = ? AND can_change = 0").run(grant.userId, grant.clientId);
       const { id } = this.db
         .query("INSERT INTO connections (user_id, client_id, name, created_at, can_change) VALUES (?, ?, ?, ?, 1) RETURNING id")

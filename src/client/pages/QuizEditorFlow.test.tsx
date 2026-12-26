@@ -177,6 +177,15 @@ describe("changed in both places", () => {
     expect(said()).toBe(words.saved);
   });
 
+  test("\"Spara ändå\" with something that may not be saved says what, with the focus on \"Spara\"", async () => {
+    await ask();
+    await write("");
+    await press(words.saveAnyway);
+    expect(said()).toBe(words.problems.title);
+    expect(offered()).toEqual(["Spara"]);
+    expect(focused()).toBe("Spara");
+  });
+
   test.each([
     ["Hämta det nya", "GET /api/quizzes/7"],
     ["Spara ändå", "PUT /api/quizzes/7"],

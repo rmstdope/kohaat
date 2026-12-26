@@ -173,6 +173,7 @@ export function QuizEditorPage() {
   const save = async (over = false) => {
     const input = valid();
     if (!input) {
+      if (ask) backToSave.current = true;
       setAsk(undefined);
       return;
     }
