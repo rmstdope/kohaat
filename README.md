@@ -1,6 +1,6 @@
 # Kohaat
 
-A quiz game for the family: one shared screen shows the questions, everyone
+A quiz game: one shared screen shows the questions, everyone
 answers on their phone. Runs at <https://kohaat.rmstdope.eu>.
 
 ## How it works
