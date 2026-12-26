@@ -12,6 +12,7 @@ import { clientAddress, isCrossSite } from "./http";
 import type { Mailer } from "./mail";
 import { createMcp } from "./mcp";
 import { MCP_PATH, createOAuth } from "./oauth";
+import { type PictureNet, createPictures } from "./pictures";
 import { Quizzes } from "./quizzes";
 import { Resets } from "./resets";
 import { SendLimit } from "./sendLimit";
@@ -30,6 +31,8 @@ export interface AppOptions {
   mailer?: Mailer;
   /** The account with this address is the admin. */
   adminEmail?: string;
+  /** How pictures at web addresses are reached; tests stand in for the web. */
+  pictureNet?: PictureNet;
   /** Shown on the page about personal data. */
   contactEmail?: string;
   /** Clock in milliseconds; replaceable in tests. */
@@ -62,7 +65,8 @@ export async function startApp(options: AppOptions): Promise<App> {
   const resets = new Resets(accounts, options.mailer, now, sendLimit);
   const connections = new Connections(db, accounts, now);
   const oauth = createOAuth({ accounts, connections, now });
-  const mcp = createMcp({ accounts, connections, quizzes, revision: options.revision });
+  const fetchPicture = createPictures(options.pictureNet, `Kohaat/${options.revision} (+https://kohaat.rmstdope.eu)`);
+  const mcp = createMcp({ accounts, connections, quizzes, revision: options.revision, fetchPicture, now });
   signups.sweep();
   const sweeping = setInterval(() => {
     signups.sweep();

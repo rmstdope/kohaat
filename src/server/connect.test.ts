@@ -1,10 +1,11 @@
 /** An AI assistant connecting and reading, with the official MCP client doing the assistant's part. */
 import { Database } from "bun:sqlite";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client, type OAuthClientProvider, StreamableHTTPClientTransport, auth } from "@modelcontextprotocol/client";
+import { png } from "../dev/png";
 import { Browser, type Person, admin, loggedIn, maja, testGoogle } from "../dev/signIn";
 import type { AssistantConnection, ConnectRequest } from "../shared/api";
 import type { Quiz } from "../shared/quiz";
@@ -15,10 +16,18 @@ let dataDir: string;
 let app: App;
 let clock: number;
 
+/** The web an assistant's pictures come from: one red square. */
+const PICTURE_URL = "https://pictures.example/ren.png";
+const pictureNet = {
+  resolve: async (host: string) => [host === "inside.example" ? "10.0.0.1" : "93.184.215.14"],
+  get: async (url: URL) =>
+    url.href === PICTURE_URL ? new Response(new Uint8Array(png(8, 8))) : new Response("Not found", { status: 404 }),
+};
+
 beforeEach(async () => {
   dataDir = mkdtempSync(join(tmpdir(), "kohaat-"));
   clock = Date.now();
-  app = await startApp({ port: 0, dataDir, revision: "test", google: testGoogle, adminEmail: admin.email, now: () => clock });
+  app = await startApp({ port: 0, dataDir, revision: "test", google: testGoogle, adminEmail: admin.email, now: () => clock, pictureNet });
 });
 
 afterEach(async () => {
@@ -304,6 +313,7 @@ describe("reading", () => {
       ["create_quiz", "Skapa quiz", false],
       ["update_quiz", "Ändra quiz", false],
       ["delete_quiz", "Ta bort quiz", false],
+      ["set_picture", "Sätt bild", false],
       ["share_quiz", "Dela quiz", false],
       ["unshare_quiz", "Sluta dela quiz", false],
     ]);
@@ -497,6 +507,7 @@ describe("changing", () => {
     const changes = (id: number) =>
       [
         ["update_quiz", { id, version, title: "Kapat" }],
+        ["set_picture", { id, version, number: 1, url: PICTURE_URL }],
         ["delete_quiz", { id }],
         ["share_quiz", { id }],
         ["unshare_quiz", { id }],
@@ -526,8 +537,70 @@ describe("changing", () => {
     };
     expect(await call(client, "create_quiz", { title: "Nytt" })).toEqual(refused);
     expect(await call(client, "update_quiz", { id, version, title: "Nytt" })).toEqual(refused);
+    expect(await call(client, "set_picture", { id, version, number: 1, url: PICTURE_URL })).toEqual(refused);
     for (const tool of ["delete_quiz", "share_quiz", "unshare_quiz"]) expect(await call(client, tool, { id })).toEqual(refused);
     expect((await listed(client)) as object[]).toEqual([expect.objectContaining({ title: "Julafton", shared: false })]);
+  });
+});
+
+describe("pictures", () => {
+  async function setUp(questions = [question]) {
+    const who = await as(maja);
+    const id = await makeQuiz(who, "Julafton", false, questions);
+    const client = await reader((await connect(who)).access_token);
+    const { version } = await read(client, id);
+    const set = (args: Record<string, unknown> = {}) => call(client, "set_picture", { id, version, number: 1, url: PICTURE_URL, ...args });
+    return { who, id, client, set };
+  }
+  const pictures = () => readdirSync(join(dataDir, "images"));
+
+  test("put on the question asked for, where the quiz and a game show it", async () => {
+    const { who, id, client, set } = await setUp([question, { ...question, text: "Nummer två?" }]);
+    const answered = await set({ number: 2 });
+    expect(answered.isError).toBe(false);
+    const { questions } = await stored(who, id);
+    expect(questions.map(({ imageId }) => imageId !== undefined)).toEqual([false, true]);
+    const shown = await fetch(at(`/api/images/${questions[1]!.imageId}`));
+    expect(shown.headers.get("Content-Type")).toBe("image/jpeg");
+    expect(await new Bun.Image(await shown.bytes()).metadata()).toMatchObject({ format: "jpeg", width: 8, height: 8 });
+    const after = await read(client, id);
+    expect(JSON.parse(answered.text)).toEqual({ id, title: "Julafton", number: 2, version: after.version });
+    expect(after.questions.map((asked) => asked.hasPicture)).toEqual([false, true]);
+  });
+
+  test("replaces the one that was there", async () => {
+    const { who, id, set } = await setUp([{ ...question, imageId: PICTURE } as typeof question]);
+    expect((await set()).isError).toBe(false);
+    const [first] = (await stored(who, id)).questions;
+    expect(first!.imageId).not.toBe(PICTURE);
+  });
+
+  test("not on a question that is not there, nor over a change, and nothing is fetched into storage", async () => {
+    const { who, id, set } = await setUp();
+    expect(await set({ number: 2 })).toEqual({ isError: true, text: "Quizet har ingen fråga 2." });
+    await who.fetch(`/api/quizzes/${id}`, { method: "PUT", body: { title: "Ändrat", questions: [question] } });
+    expect(await set()).toEqual({ isError: true, text: "Quizet har ändrats sedan du läste det. Läs det igen innan du ändrar det." });
+    expect(pictures()).toEqual([]);
+  });
+
+  test.each([
+    ["http://pictures.example/ren.png", "Adressen går inte att hämta från. Den måste börja med https:// och vara öppen på internet."],
+    ["https://inside.example/ren.png", "Adressen går inte att hämta från. Den måste börja med https:// och vara öppen på internet."],
+    ["https://pictures.example/finns-inte.png", "Det gick inte att hämta något från adressen."],
+  ])("%s is refused and the quiz is left alone", async (url, text) => {
+    const { who, id, set } = await setUp();
+    expect(await set({ url })).toEqual({ isError: true, text });
+    expect((await stored(who, id)).questions).toEqual([question]);
+    expect(pictures()).toEqual([]);
+  });
+
+  test("an account fetches at most 100 in ten minutes", async () => {
+    const { set } = await setUp();
+    const missing = () => set({ url: "https://pictures.example/finns-inte.png" });
+    for (let i = 0; i < 100; i++) await missing();
+    expect(await missing()).toEqual({ isError: true, text: "För många bilder på kort tid. Vänta några minuter och försök igen." });
+    clock += 10 * 60 * 1000;
+    expect((await set()).isError).toBe(false);
   });
 });
 
