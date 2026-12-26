@@ -1,12 +1,16 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Link, NavLink, Navigate, Outlet, useLocation } from "react-router";
 import { useAuth } from "../auth";
 import { texts } from "../texts";
+import { useNameLine } from "./topbarName";
 
 /** Frame for the pages that require a login. */
 export function CreatorLayout() {
   const { user, refresh, logout } = useAuth();
   const { pathname } = useLocation();
+
+  const bar = useRef<HTMLElement>(null);
+  useNameLine(bar, user?.name, user?.isAdmin);
 
   // Some pages ask the server nothing, and the account may have been deleted meanwhile.
   useEffect(() => {
@@ -18,7 +22,7 @@ export function CreatorLayout() {
 
   return (
     <>
-      <header className="topbar">
+      <header className="topbar" ref={bar}>
         <Link to="/" className="brand">
           Kohaat
         </Link>

@@ -154,10 +154,11 @@ export function AccountPage() {
     if (!details) return;
     void run(async () => {
       try {
-        await logout();
-        // Moving on inside the app keeps the address, which the page for a forgotten password fills in.
-        draft.email = details.email;
-        await navigate("/login/email/forgot");
+        await logout(() => {
+          // Moving on inside the app keeps the address, which the page for a forgotten password fills in.
+          draft.email = details.email;
+          void navigate("/login/email/forgot");
+        });
       } catch (caught) {
         setPasswordError(errorMessage(caught));
         setFocus("next-input");
