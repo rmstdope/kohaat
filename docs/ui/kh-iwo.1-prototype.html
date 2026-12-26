@@ -1,0 +1,1022 @@
+<!doctype html>
+<html lang="sv"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prototype · Letting AI assistants read your quizzes</title>
+<style>:root {
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+  line-height: 1.4;
+  --bg: #10243e;
+  --bg-deep: #0a1829;
+  --surface: rgb(255 255 255 / 0.1);
+  --border: rgb(255 255 255 / 0.25);
+  --accent: #ffb703;
+  --accent-ink: #10243e;
+  --danger: #ff8a80;
+  --good: #7dffa0;
+  background: var(--bg);
+  color: #fff;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+}
+
+a {
+  color: var(--accent);
+}
+
+h1,
+h2 {
+  margin: 0;
+}
+
+/* Layout */
+
+.centered {
+  min-height: 100dvh;
+  width: min(28rem, 100% - 2rem);
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+  padding-block: 2rem;
+}
+
+.centered .card {
+  text-align: left;
+}
+
+.page {
+  width: min(44rem, 100% - 2rem);
+  margin: 1.5rem auto 3rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.page > * {
+  margin-block: 0;
+}
+
+.logo {
+  font-size: 3.5rem;
+}
+
+.tagline {
+  margin-top: 0;
+  opacity: 0.8;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  padding: 0.75rem 1rem;
+  background: rgb(0 0 0 / 0.25);
+}
+
+.topbar .brand {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #fff;
+  text-decoration: none;
+}
+
+.topbar nav {
+  display: flex;
+  gap: 1rem;
+  flex: 1;
+}
+
+.topbar nav a {
+  color: #fff;
+  text-decoration: none;
+  opacity: 0.75;
+}
+
+.topbar nav a.active {
+  opacity: 1;
+  border-bottom: 2px solid var(--accent);
+}
+
+.topbar .who {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+  color: #fff;
+  text-decoration: none;
+  opacity: 0.75;
+}
+
+.topbar .who.active {
+  opacity: 1;
+  border-bottom: 2px solid var(--accent);
+}
+
+.topbar .who svg {
+  width: 1.1rem;
+  height: 1.1rem;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.topbar .who span {
+  overflow-wrap: anywhere;
+}
+
+/* A name too long for the first line has one of its own, with "Logga ut" beneath (topbarName.ts). */
+.topbar.name-own-line .who {
+  flex-basis: 100%;
+}
+
+/* Room for a short name beside everything else on a narrow phone. */
+@media (max-width: 30rem) {
+  .topbar {
+    column-gap: 0.75rem;
+  }
+}
+
+/* Mitt konto */
+
+.account-row .account-head {
+  align-items: flex-start;
+}
+
+.account-row h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.account-value {
+  margin: 0.25rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+.account-row .account-forgot {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.account-row input:not([type="radio"]) {
+  width: 100%;
+}
+
+/* Building blocks */
+
+.card {
+  background: var(--surface);
+  border-radius: 0.75rem;
+  padding: 1rem 1.25rem;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.rows > li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+}
+
+form.row {
+  align-items: flex-end;
+}
+
+.spacer,
+.grow {
+  flex: 1;
+}
+
+.muted {
+  opacity: 0.7;
+}
+
+.badge {
+  font-size: 0.75rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 1rem;
+  border: 1px solid var(--border);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem 1rem;
+  text-align: left;
+  background: var(--surface);
+  border-radius: 0.75rem;
+  padding: 1rem 1.25rem;
+}
+
+.facts dt {
+  opacity: 0.8;
+}
+
+.facts dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.good {
+  color: var(--good);
+}
+
+.bad {
+  color: #ffb37d;
+}
+
+.error,
+.notice {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  background: rgb(0 0 0 / 0.25);
+  overflow-wrap: anywhere;
+}
+
+.error {
+  color: var(--danger);
+}
+
+.notice {
+  color: var(--good);
+}
+
+/* Forms */
+
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.9rem;
+}
+
+input:not([type="radio"]),
+textarea,
+select {
+  font: inherit;
+  font-size: 1rem;
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border);
+  background: rgb(0 0 0 / 0.25);
+  color: #fff;
+}
+
+textarea {
+  resize: vertical;
+}
+
+select {
+  width: auto;
+}
+
+input[type="radio"] {
+  width: 1.4rem;
+  height: 1.4rem;
+  margin: 0 1.1rem 0 0.9rem;
+  accent-color: var(--good);
+}
+
+label.inline {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+fieldset.plain {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+fieldset.plain > * {
+  margin-block: 0;
+}
+
+button,
+a.button {
+  font: inherit;
+  font-weight: 600;
+  padding: 0.6rem 1rem;
+  border-radius: 0.5rem;
+  border: 1px solid transparent;
+  background: var(--accent);
+  color: var(--accent-ink);
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+a.button {
+  text-decoration: none;
+  display: inline-block;
+}
+
+button.small {
+  padding: 0.3rem 0.6rem;
+  font-size: 0.9rem;
+}
+
+button.quiet,
+a.button.quiet {
+  background: transparent;
+  border-color: var(--border);
+  color: #fff;
+  font-weight: 400;
+}
+
+button.danger {
+  background: var(--danger);
+  color: #3b0a05;
+}
+
+button.quiet.danger {
+  background: transparent;
+  color: var(--danger);
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Logging in */
+
+/* Google's button, white with Google's own mark, as their rules for it say. */
+button.google-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 2.75rem;
+  border-color: #747775;
+  background: #fff;
+  color: #1f1f1f;
+  font-family: Roboto, system-ui, sans-serif;
+  font-weight: 500;
+}
+
+.google-button svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: none;
+}
+
+.login > p {
+  margin: 0;
+}
+
+.small-text {
+  font-size: 0.9rem;
+}
+
+/* Logging in with email */
+
+button.wide {
+  width: 100%;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.field > label,
+.hint,
+.problem {
+  font-size: 0.9rem;
+}
+
+.hint {
+  opacity: 0.7;
+}
+
+.problem {
+  margin: 0;
+  color: var(--danger);
+}
+
+/* "Visa" sits inside the password field, at its end. */
+.password {
+  position: relative;
+}
+
+.password input:not([type="radio"]) {
+  padding-right: 4rem;
+}
+
+.password button.linkish {
+  position: absolute;
+  inset: 0 0.75rem 0 auto;
+  font-size: 0.9rem;
+}
+
+/* A button that reads as a link, for what stands within a sentence. */
+button.linkish {
+  padding: 0;
+  border: 0;
+  border-radius: 0.25rem;
+  background: none;
+  color: var(--accent);
+  font-weight: 400;
+  text-decoration: underline;
+}
+
+.address {
+  overflow-wrap: anywhere;
+}
+
+input.code-input:not([type="radio"]) {
+  min-height: 4rem;
+  font-size: 2rem;
+  text-align: center;
+  letter-spacing: 0.3em;
+  padding-left: 0.3em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The page about personal data */
+
+.privacy h2 {
+  font-size: 1.25rem;
+}
+
+.privacy section p {
+  margin: 0.25rem 0 0;
+}
+
+/* Accounts: the button moves beneath, and long names and addresses wrap. */
+.account {
+  flex: 1 1 12rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The list of quizzes */
+
+.page-title {
+  flex: 1 0 auto;
+}
+
+.group-title {
+  margin-top: 0.75rem;
+}
+
+.quiz-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+/* The title wraps beside the choice; the choice moves beneath only when there is no room. */
+.quiz-title {
+  flex: 1 1 12rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sharing-choice {
+  display: flex;
+}
+
+/* Two parts of one control. */
+.sharing-choice .segment {
+  min-width: 0;
+  padding: 0.35rem 0.9rem;
+  border-radius: 0.5rem 0 0 0.5rem;
+}
+
+.sharing-choice .segment + .segment {
+  border-left: 0;
+  border-radius: 0 0.5rem 0.5rem 0;
+}
+
+/* Empty, it takes no room but stays in place so that what appears in it is read out. */
+.row-status:empty {
+  position: absolute;
+}
+
+/* Opening a game */
+
+.long-title {
+  overflow-wrap: anywhere;
+}
+
+.theme-choices {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+.theme-choice,
+.segment {
+  position: relative;
+  cursor: pointer;
+  font-size: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+}
+
+/* The radio buttons stay reachable by keyboard; their labels show the choice. */
+.theme-choice input[type="radio"],
+.segment input[type="radio"] {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+}
+
+.theme-choice:has(:focus-visible),
+.segment:has(:focus-visible) {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.theme-choice {
+  min-width: 0;
+  border-width: 2px;
+  padding: 0.5rem;
+}
+
+.theme-choice:has(:checked) {
+  border-color: var(--accent);
+}
+
+.theme-name {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.25rem 0.25rem 0;
+}
+
+.theme-name .tick {
+  visibility: hidden;
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.theme-choice:has(:checked) .theme-name {
+  font-weight: 700;
+}
+
+.theme-choice:has(:checked) .tick {
+  visibility: visible;
+}
+
+.theme-picture {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  padding: 6%;
+  border-radius: 0.5rem;
+}
+
+.picture-question {
+  text-align: center;
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.picture-answers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.375rem;
+}
+
+.picture-answer {
+  display: flex;
+  gap: 0.375rem;
+  min-width: 0;
+  padding: 0.3rem 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.setting-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 15rem;
+}
+
+.setting-text span {
+  font-size: 0.9rem;
+  opacity: 0.75;
+}
+
+.segment {
+  min-width: 4rem;
+  padding: 0.6rem 1rem;
+  text-align: center;
+  border-radius: 0.5rem;
+}
+
+.segment:has(:checked) {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 700;
+}
+
+/* A box of settings: rows parted by thin lines. */
+
+.settings-box {
+  padding-bottom: 0.25rem;
+}
+
+.box-title {
+  display: block;
+  font-size: 1.125rem;
+  padding-bottom: 0.75rem;
+}
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem 1rem;
+  padding: 0.875rem 0;
+  border-top: 1px solid rgb(255 255 255 / 0.15);
+}
+
+.setting-row.beneath > .setting-text {
+  flex-basis: 100%;
+}
+
+.segments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.segments .segment {
+  white-space: nowrap;
+}
+
+.segment:has(:disabled) {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* The number of questions, on a line of its own beneath Alla and Några. */
+.stepper {
+  display: flex;
+  flex-basis: 100%;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
+
+.stepper button.step {
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  font-size: 1.375rem;
+  line-height: 1;
+  background: none;
+  border-color: var(--border);
+  color: #fff;
+}
+
+.stepper button.step[aria-disabled="true"] {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.stepper output {
+  min-width: 1.6em;
+  text-align: center;
+  font-size: 1.375rem;
+  font-weight: 700;
+}
+
+/* The button stays in sight while the page scrolls, and comes to rest under the box. */
+.open-strip {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.75rem 0;
+  background: var(--bg);
+  border-top: 1px solid rgb(255 255 255 / 0.15);
+}
+
+.open-strip .error {
+  align-self: stretch;
+}
+
+/* Room for the strip when keyboard focus scrolls something into view. */
+.theme-box,
+.setting-row {
+  scroll-margin-bottom: 5.5rem;
+}
+
+.page:has(.open-strip .error) :is(.theme-box, .setting-row) {
+  scroll-margin-bottom: 8.5rem;
+}
+
+/* Marked whenever focused: browsers may hide the ring when a script moves focus. */
+button.open-game:focus {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
+@media (max-width: 600px) {
+  .setting-row > .setting-text {
+    flex-basis: 100%;
+  }
+
+  .stepper {
+    justify-content: flex-start;
+  }
+
+  .theme-choice {
+    padding: 0.375rem;
+  }
+
+  .theme-picture {
+    aspect-ratio: 4 / 3;
+  }
+
+  .picture-text {
+    display: none;
+  }
+
+  .picture-question {
+    font-size: 0.75rem;
+  }
+
+  .picture-answer {
+    justify-content: center;
+    padding: 0.2rem 0.3rem;
+    font-size: 0.65rem;
+  }
+}
+
+/* Quiz editor */
+
+.thumbnail {
+  height: 4.5rem;
+  max-width: 8rem;
+  object-fit: cover;
+  border-radius: 0.5rem;
+}
+
+.answers {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  align-items: stretch;
+}
+
+.answers > button {
+  align-self: flex-start;
+}
+
+.answers-head {
+  font-size: 0.9rem;
+  gap: 0.75rem;
+}
+
+.answer-row {
+  flex-wrap: nowrap;
+  gap: 0.5rem;
+}
+
+/* One colour and letter per answer position, the same on every screen. */
+.answer-0 {
+  --answer: #ff8fa3;
+}
+
+.answer-1 {
+  --answer: #74c0fc;
+}
+
+.answer-2 {
+  --answer: #ffd166;
+}
+
+.answer-3 {
+  --answer: #63e6be;
+}
+
+.chip {
+  flex: none;
+  width: 0.75rem;
+  align-self: stretch;
+  border-radius: 0.25rem;
+  background: var(--answer);
+}
+
+.savebar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 0.75rem 0.75rem 0 0;
+  background: var(--bg-deep);
+  box-shadow: 0 -0.25rem 1rem rgb(0 0 0 / 0.4);
+}
+
+.savebar .error {
+  background: none;
+  padding: 0;
+}
+
+/* Home */
+
+.pin-input {
+  font-size: 2rem !important;
+  text-align: center;
+  letter-spacing: 0.3em;
+  font-variant-numeric: tabular-nums;
+}
+
+.small-print {
+  font-size: 0.8rem;
+}
+
+
+/* Kohaat's own additions for this piece of work */
+.steps{margin:0;padding-left:1.5rem;display:flex;flex-direction:column;gap:.75rem}
+.copy{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.4rem}
+.copy code{flex:1 1 15.5rem;min-width:0;max-width:100%;padding:.6rem .75rem;border-radius:.5rem;border:1px solid var(--border);background:rgb(0 0 0/.25);font:.9rem/1.6 ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+.conn{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .75rem;padding-top:.75rem;border-top:1px solid rgb(255 255 255/.15)}
+.conn>div{flex:1 1 9.5rem;min-width:0;overflow-wrap:anywhere}.conn strong{display:block}
+.can{list-style:none;margin:.4rem 0 0;padding:0;display:flex;flex-direction:column;gap:.4rem}.can li{display:flex;gap:.6rem}.can i{font-style:normal;flex:none;width:1.1rem;text-align:center}
+.yes{color:var(--good)}.nope{color:var(--danger)}
+body{padding-bottom:13rem}
+/* Not part of the product */
+#strip{position:fixed;inset:auto 0 0 0;z-index:9;background:#fff;color:#18181b;border-top:2px solid #7c3aed;padding:.6rem .8rem;font-size:.85rem;max-height:12.5rem;overflow:auto}
+#strip b{display:block;margin-bottom:.4rem}#strip div{display:flex;flex-wrap:wrap;gap:.4rem}
+#strip button{font-size:.85rem;font-weight:500;padding:.35rem .6rem;background:#f4f4f5;border-color:#d4d4d8;color:#18181b}
+#strip button[aria-pressed=true]{background:#ede9fe;border-color:#7c3aed}
+#say{margin:.4rem 0 0;color:#5b21b6;min-height:1.2em}
+.other{min-height:100dvh;background:#fff;color:#1f1f1f;color-scheme:light;padding:1.5rem 1rem}
+.other>div{width:min(34rem,100%);margin:0 auto;display:flex;flex-direction:column;gap:.9rem}
+.other p{margin:0}.other h1{font-size:1.4rem}.other input{background:#fff!important;color:#1f1f1f;border-color:#a1a1aa!important}
+.other button{background:#1f1f1f;color:#fff}.other .bubble{background:#f4f4f5;border-radius:.75rem;padding:.6rem .9rem;margin-left:15%}.other .tool{border:1px solid #d4d4d8;border-radius:.5rem;padding:.35rem .75rem;font-size:.9rem;color:#52525b}
+.other ul{margin:0;padding-left:1.4rem}
+</style></head><body><div id="app"></div>
+<aside id="strip"><b>Not part of Kohaat: go anywhere, and make things go wrong</b><div>
+<button data-go="konto">Mitt konto</button><button data-go="chatgpt">ChatGPT (stand-in)</button><button data-go="code">Claude Code (stand-in)</button>
+<button data-flip="out">Logged out of Kohaat</button><button data-flip="slow">Slow</button><button data-flip="fail">Next thing fails</button>
+<button data-stop="late">Left open too long</button><button data-stop="bad">A broken link</button><button data-reset>Start over</button></div><p id="say" role="status"></p></aside>
+<script>
+{
+const $ = (q) => document.querySelector(q), app = $('#app');
+const esc = (t) => t.replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ADDR = 'https://kohaat.rmstdope.eu/mcp';
+const NEWPW = 'Nu gäller ditt nya lösenord. Du har loggats ut på alla andra enheter';
+const fresh = () => ({page: 'konto', open: '', adding: false, copied: '', busy: 0, notice: null, error: '', conns: [], next: 1, asking: null, askBusy: false, askError: '', stop: '', out: false, slow: false, fail: false, typed: '', pasted: false, said: '', pwProblem: ''});
+let s = fresh();
+const say = (t) => { $('#say').textContent = t; };
+const focus = (q) => { const e = $(q); if (e) e.focus(); };
+const wait = (f) => setTimeout(f, s.slow ? 2500 : 250);
+const failing = () => { const f = s.fail; s.fail = false; return f; };
+const ago = (c) => c.used ? 'Användes senast i dag.' : 'Inte använd än.';
+
+const steps = () => `<ol class="steps"><li>Kopiera adressen till Kohaat:<div class="copy"><code id="addr">${ADDR}</code><button type="button" class="quiet" data-copy>${s.copied === 'yes' ? 'Kopierad' : 'Kopiera'}</button></div>${s.copied === 'no' ? '<p class="problem" role="alert">Det gick inte att kopiera. Markera adressen och kopiera den själv.</p>' : ''}</li><li>Lägg till adressen i din AI-assistent. Leta i inställningarna efter connector, app eller MCP-server.</li><li>Logga in på Kohaat när assistenten ber om det, och tryck på Tillåt.</li></ol>`;
+const closed = (id, h, v, btn, cls = 'quiet') => `<div class="row account-head"><div class="grow"><h2>${h}</h2><p class="account-value muted">${v}</p></div><button type="button" class="${cls}" data-open="${id}">${btn}</button></div>${s.notice && s.notice.row === id ? `<p class="notice" role="status">${esc(s.notice.text)}</p>` : ''}`;
+const card = (id, inner) => `<section class="card stack account-row" data-row="${id}">${inner}</section>`;
+
+function ai(){
+  if (s.open !== 'ai') return closed('ai', 'AI-assistenter', s.conns.length === 0 ? 'Låt en AI-assistent läsa dina quiz.' : s.conns.length === 1 ? '1 anslutning' : `${s.conns.length} anslutningar`, s.conns.length ? 'Visa' : 'Anslut');
+  const close = '<button type="button" class="quiet" data-close>Stäng</button>';
+  if (!s.conns.length) return `<h2>AI-assistenter</h2><p class="account-value">Claude, ChatGPT och andra AI-assistenter kan läsa dina quiz och dem som andra har delat, men inte ändra något.</p>${steps()}<div class="row">${close}</div>`;
+  return `<h2>AI-assistenter</h2>${s.error ? `<p class="error" role="alert">${s.error}</p>` : ''}${s.notice && s.notice.row === 'ai' ? `<p class="notice" role="status">${esc(s.notice.text)}</p>` : ''}<p class="account-value">De här kan läsa dina quiz och dem som andra har delat, men inte ändra något.</p>` +
+    s.conns.map((c) => `<div class="conn"><div><strong>${esc(c.name)}</strong><span class="muted small-text">Ansluten 26 december 2026. ${ago(c)}</span></div><button type="button" class="quiet danger" data-cut="${c.id}" ${s.busy === c.id ? 'disabled' : ''}>${s.busy === c.id ? 'Kopplar från …' : 'Koppla från'}</button></div>`).join('') +
+    (s.adding ? `<div class="conn" style="display:block"><strong style="margin-bottom:.6rem">Anslut en till</strong>${steps()}</div>` : '') +
+    `<div class="row">${s.adding ? '' : '<button type="button" class="quiet" data-add>Anslut en till</button>'}${close}</div>`;
+}
+function pw(){
+  if (s.open !== 'pw') return closed('pw', 'Lösenord', '••••••••', 'Ändra');
+  return `<h2>Lösenord</h2><form class="stack" data-pw novalidate><label>Lösenordet du har nu<input id="p1" type="password" autocomplete="off"></label><label>Nytt lösenord<input id="p2" type="password" autocomplete="off"><span class="hint">Minst 8 tecken.</span></label>${s.pwProblem ? `<p class="problem" role="alert">${s.pwProblem}</p>` : ''}<div class="row"><button type="submit">Spara</button><button type="button" class="quiet" data-close>Avbryt</button></div></form>`;
+}
+const konto = () => `<header class="topbar"><a class="brand">Kohaat</a><nav><a>Quiz</a></nav><a class="who active"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg><span>Karin</span></a><button type="button" class="quiet" data-today>Logga ut</button></header><main class="page"><h1>Mitt konto</h1><div class="stack">${card('name', closed('name', 'Namn', 'Karin', 'Ändra'))}${card('pw', pw())}${card('ai', ai())}${card('del', closed('del', 'Ta bort kontot', 'Alla dina quiz tas också bort.', 'Ta bort', 'quiet danger'))}</div></main>`;
+
+const login = () => `<main class="centered"><h1 class="logo">Kohaat</h1><div class="card stack login"><h2>Logga in eller skapa konto</h2>${s.asking ? `<p>Logga in för att ansluta ${esc(s.asking.name)} till Kohaat.</p>` : ''}<button type="button" class="google-button" data-login><svg viewBox="0 0 48 48" aria-hidden="true">
+      <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+      <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+      <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+      <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+    </svg>Fortsätt med Google</button><button type="button" class="quiet wide" data-login>Fortsätt med e‑post</button><p class="muted small-text">Har du inget konto får du ett när du fortsätter. Andra som skapar quiz ser ditt namn när du delar ett quiz.</p><p class="small-text"><a href="#" data-today>Så används dina uppgifter</a></p></div><p><a href="#" data-today>Tillbaka</a></p></main>`;
+function ask(){
+  const n = esc(s.asking.name), off = s.askBusy ? 'disabled' : '';
+  const li = (c, m, t) => `<li><i class="${c}" aria-hidden="true">${m}</i><span>${t}</span></li>`;
+  return `<main class="centered"><h1 class="logo">Kohaat</h1><div class="card stack login"><h2>Låt ${n} läsa dina quiz?</h2>${s.askError ? `<p class="error" role="alert">${s.askError}</p>` : ''}<div>${n} kan:<ul class="can">${li('yes', '✓', 'läsa dina quiz, med frågor och rätta svar')}${li('yes', '✓', 'läsa quiz som andra har delat')}</ul></div><div>${n} kan inte:<ul class="can">${li('nope', '✕', 'ändra eller ta bort något')}${li('nope', '✕', 'starta spel eller ändra ditt konto')}</ul></div><p>Du skickas tillbaka till <strong>${s.asking.back}</strong>. Tillåt bara om det var du som började ansluta därifrån.</p><p class="muted small-text">Du är inloggad som Karin (karin@example.com). <button type="button" class="linkish" data-switch ${off}>Byt konto</button></p><div class="row"><button type="button" data-allow ${off}>${s.askBusy ? 'Tillåter …' : 'Tillåt'}</button><button type="button" class="quiet" data-deny ${off}>Avbryt</button></div><p class="muted small-text">Du kan koppla från när du vill, i Mitt konto.</p></div></main>`;
+}
+const stop = () => `<main class="centered"><h1 class="logo">Kohaat</h1><div class="card stack login"><h2>Det gick inte att ansluta</h2><p>${s.stop === 'late' ? 'Det tog för lång tid.' : 'Något är fel med länken hit.'} Börja om från din AI-assistent.</p></div><p><a href="#" data-today>Till startsidan</a></p></main>`;
+
+const OTHER = {chatgpt: {name: 'ChatGPT', back: 'chatgpt.com'}, code: {name: 'Claude Code', back: 'ett program på den här datorn'}};
+function other(){
+  const o = OTHER[s.page], c = s.conns.find((x) => x.name === o.name);
+  return `<div class="other"><div><p class="tool">A stand-in for ${o.name}, only so that you can walk the whole way. It does not look like this.</p><h1>${o.name}</h1>${s.said ? `<p class="tool">${s.said}</p>` : ''}` + (c ?
+    `<p>Connected to Kohaat.</p><p class="bubble">Vilka quiz har jag?</p><p class="tool">Kohaat · Lista quiz</p><p>Du har två quiz:</p><ul><li>Julafton, 12 frågor, delat</li><li>Sommarstugan, 5 frågor, privat</li></ul><p>Anna har delat ett: Julquiz, 10 frågor.</p><p class="bubble">Vad är första frågan i Julafton?</p><p class="tool">Kohaat · Läs quiz</p><p>”Vad heter tomtens första ren?” Den har fyra svar, rätt svar är Rudolf, och man har 20 sekunder. Frågan har en bild.</p>` :
+    `<p>Not connected to Kohaat.</p><label>Address of the connector<input id="paste" value="${ADDR}"></label><div><button type="button" data-connect>Connect</button></div>`) + '</div></div>';
+}
+function draw(){
+  app.innerHTML = {konto, login, ask, stop, chatgpt: other, code: other}[s.page]();
+  for (const k of ['out', 'slow', 'fail']) $(`[data-flip=${k}]`).setAttribute('aria-pressed', s[k]);
+}
+function go(page){
+  s.said = ''; s.notice = null; s.error = ''; s.open = ''; s.adding = false; s.copied = ''; s.askError = ''; s.pwProblem = '';
+  if (page === 'konto' || page === 'ask') { if (page === 'konto') s.asking = null; if (s.out) page = 'login'; }
+  const c = OTHER[page] && s.conns.find((x) => x.name === OTHER[page].name); if (c) c.used = true;
+  s.page = page; draw(); scrollTo(0, 0);
+  if (page === 'ask') focus('[data-allow]'); if (page === 'login') focus('.google-button');
+}
+function close(){ const r = s.open; if (!r || s.busy) return; s.open = ''; s.adding = false; s.copied = ''; s.notice = null; s.error = ''; s.pwProblem = ''; draw(); focus(`[data-open=${r}]`); }
+function copyFailed(){ s.copied = 'no'; draw(); getSelection().selectAllChildren($('#addr')); focus('[data-copy]'); }
+function copied(){ s.copied = 'yes'; draw(); focus('[data-copy]'); setTimeout(() => { if (s.copied === 'yes') { const f = document.activeElement && document.activeElement.matches('[data-copy]'); s.copied = ''; draw(); if (f) focus('[data-copy]'); } }, 3000); }
+function back(said){ const p = s.asking.name === 'ChatGPT' ? 'chatgpt' : 'code'; s.asking = null; go(p); s.said = said; draw(); }
+
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('button,a'); if (!t) return; const d = t.dataset;
+  if (t.tagName === 'A') e.preventDefault();
+  say('');
+  if ('go' in d) go(d.go);
+  else if ('flip' in d) { s[d.flip] = !s[d.flip]; if (d.flip === 'out' && (s.page === 'konto' || s.page === 'ask' || s.page === 'login')) { if (s.out) go('login'); else go(s.asking ? 'ask' : 'konto'); } else for (const k of ['slow', 'fail', 'out']) $(`[data-flip=${k}]`).setAttribute('aria-pressed', s[k]); }
+  else if ('stop' in d) { s.stop = d.stop; go('stop'); }
+  else if ('reset' in d) { s = fresh(); go('konto'); }
+  else if ('today' in d) say('That works as today, and is not part of this prototype.');
+  else if ('open' in d) {
+    if (s.busy) return;
+    if (d.open === 'name' || d.open === 'del') { close(); say('That row works as today, and is not part of this prototype.'); return; }
+    s.open = d.open; s.notice = null; s.error = ''; s.adding = false; s.copied = ''; s.pwProblem = ''; draw(); focus(d.open === 'pw' ? '#p1' : s.conns.length ? '[data-cut]' : '[data-copy]');
+  }
+  else if ('close' in d) close();
+  else if ('add' in d) { s.adding = true; s.notice = null; s.error = ''; draw(); focus('[data-copy]'); }
+  else if ('copy' in d) { if (failing()) copyFailed(); else if (navigator.clipboard) navigator.clipboard.writeText(ADDR).then(copied, copyFailed); else copyFailed(); }
+  else if ('cut' in d) {
+    if (s.busy) return; const id = Number(d.cut), c = s.conns.find((x) => x.id === id), now = s;
+    s.busy = id; s.notice = null; s.error = ''; draw();
+    wait(() => { if (now !== s) return; s.busy = 0;
+      if (failing()) { s.error = 'Något gick fel. Försök igen.'; draw(); focus(`[data-cut="${id}"]`); return; }
+      s.conns = s.conns.filter((x) => x.id !== id); s.notice = {row: 'ai', text: `${c.name} kan inte längre läsa dina quiz.`};
+      if (!s.conns.length) { s.open = ''; s.adding = false; } draw(); focus(s.conns.length ? '[data-cut]' : '[data-open=ai]'); });
+  }
+  else if ('connect' in d) { s.asking = OTHER[s.page]; go('ask'); }
+  else if ('login' in d) { s.out = false; go(s.asking ? 'ask' : 'konto'); }
+  else if ('switch' in d) { s.out = true; go('ask'); }
+  else if ('deny' in d) back('Kohaat was not connected.');
+  else if ('allow' in d) { const now = s; s.askBusy = true; s.askError = ''; draw();
+    wait(() => { if (now !== s) return; s.askBusy = false; if (s.page !== 'ask') return;
+      if (failing()) { s.askError = 'Något gick fel. Försök igen.'; draw(); focus('[data-allow]'); return; }
+      s.conns.unshift({id: s.next++, name: s.asking.name, used: false}); back('Kohaat is connected.'); }); }
+});
+document.addEventListener('submit', (e) => { e.preventDefault();
+  const a = $('#p1').value, b = $('#p2').value;
+  if (!a || b.length < 8) { s.pwProblem = a ? 'Lösenordet måste vara minst 8 tecken.' : 'Skriv lösenordet du har nu.'; draw(); focus(a ? '#p2' : '#p1'); return; }
+  s.notice = {row: 'pw', text: NEWPW + (s.conns.length ? ', och dina AI-assistenter har kopplats från.' : '.')}; s.conns = []; s.open = ''; s.pwProblem = ''; draw(); focus('[data-open=pw]'); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && s.page === 'konto') close(); });
+draw();
+}
+</script></body></html>

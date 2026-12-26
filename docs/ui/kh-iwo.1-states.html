@@ -1,0 +1,238 @@
+<!doctype html>
+<!--
+  The house frame of a detailed drawing (cb-buko; the agreed look is docs/ui/cb-buko-tabs.html and
+  cb-buko-states.html). scripts/ux-sheet fills the two marker lines below; nothing else writes here.
+  Every class starts with `ux-' and only `body' is styled by element, so what is drawn inside a tab
+  keeps the product's own look.
+-->
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Every state, with its words · Letting AI assistants read your quizzes</title>
+<style>
+  body{margin:0;padding:1px 8px;background:#f4f4f5}
+  .ux-page{max-width:980px;margin:14px auto 30px;background:#fff;border:1px solid #e4e4e7;border-radius:10px}
+  .ux-head,.ux-tabs,.ux-intro{font-family:system-ui,-apple-system,sans-serif;line-height:normal;text-align:left;color:#18181b}
+  .ux-head{padding:14px 16px 0}
+  .ux-work{font-size:12px;color:#71717a;text-transform:uppercase;letter-spacing:.04em}
+  .ux-heading{margin:2px 0 10px;font-size:19px}
+  .ux-tabrow{position:relative}
+  .ux-tabrow::before,.ux-tabrow::after{content:"";position:absolute;top:0;bottom:1px;width:44px;pointer-events:none;opacity:0}
+  .ux-tabrow::before{left:0;background:linear-gradient(to left,rgba(255,255,255,0),#fff)}
+  .ux-tabrow::after{right:0;background:linear-gradient(to right,rgba(255,255,255,0),#fff)}
+  .ux-tabrow.ux-more-left::before,.ux-tabrow.ux-more-right::after{opacity:1}
+  .ux-tabs{display:flex;gap:4px;border-bottom:1px solid #e4e4e7;padding:0 16px;overflow-x:auto}
+  .ux-tab{flex:none;border:0;border-radius:0;background:none;margin:0;font:inherit;font-size:14px;padding:8px 12px;color:#52525b;border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap}
+  .ux-tab[aria-selected="true"]{color:#18181b;border-bottom-color:#7c3aed;font-weight:600}
+  .ux-tag{display:inline-block;font-size:11px;border-radius:999px;padding:1px 7px;margin-left:6px;font-weight:600}
+  .ux-rec{background:#ede9fe;color:#5b21b6}
+  .ux-agreed{background:#dcfce7;color:#166534}
+  .ux-panel[hidden]{display:none!important}
+  .ux-intro{padding:12px 16px 4px}
+  .ux-name{margin:0;font-size:16px}
+  .ux-cost{margin:3px 0 0;font-size:13px;color:#52525b}
+  .ux-why{margin:3px 0 0;font-size:13px;color:#5b21b6}
+  .ux-draw{padding:12px 16px 16px}
+</style></head><body>
+
+<style>
+.app{font-family:system-ui,sans-serif;font-size:16px;line-height:1.4;background:#10243e;color:#fff;border-radius:8px;overflow:hidden;padding-bottom:24px;text-align:left}
+.app *{box-sizing:border-box}
+.app .top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:12px 16px;background:rgb(0 0 0/.25)}
+.app .top b{font-size:20px}.app .top .nav{flex:1;display:flex;gap:16px}.app .top .nav span{opacity:.75}.app .top .nav span.on{opacity:1;border-bottom:2px solid #ffb703}
+.app .top .who{opacity:.75;overflow-wrap:anywhere}
+.app .pg{width:min(704px,100% - 32px);margin:24px auto 0;display:flex;flex-direction:column;gap:16px}
+.app .cen{width:min(448px,100% - 32px);margin:0 auto;padding:40px 0 16px;text-align:center}
+.app .cen .card{text-align:left;margin:20px 0 16px}
+.app .logo{font-size:56px;font-weight:700;line-height:1.2}
+.app h1,.app h2{margin:0;color:#fff;font-weight:700}.app h1{font-size:32px;line-height:1.4}.app h2{font-size:24px;line-height:1.4}
+.app p{margin:0;font-size:16px}
+.app .r{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px}.app .g{flex:1;overflow-wrap:anywhere}.app .g.w{min-width:180px}
+.app .rows{display:flex;flex-direction:column;gap:8px}
+.app .card{background:rgb(255 255 255/.1);border-radius:12px;padding:16px 20px;display:flex;flex-direction:column;gap:12px}
+.app .m{opacity:.7}.app .sm{font-size:14.4px}
+.app .b{font:600 16px/1.4 system-ui,sans-serif;padding:9.6px 16px;border-radius:8px;border:1px solid transparent;background:#ffb703;color:#10243e;white-space:nowrap}
+.app .b.q{background:transparent;border-color:rgb(255 255 255/.25);color:#fff;font-weight:400}.app .b.q.d{color:#ff8a80}.app .b.red{background:#ff8a80;color:#3b0a05}.app .b.off{opacity:.5}
+.app .bad{font-size:12px;padding:1.6px 8px;border-radius:16px;border:1px solid rgb(255 255 255/.25);white-space:nowrap}
+.app .seg{display:flex}.app .seg span{padding:6px 14px;border:1px solid rgb(255 255 255/.25)}
+.app .seg span:first-child{border-radius:8px 0 0 8px}.app .seg span:last-child{border-radius:0 8px 8px 0;border-left:0}
+.app .seg span.on{background:#ffb703;border-color:#ffb703;color:#10243e;font-weight:700}
+.app .foc{outline:3px solid #ffb703;outline-offset:2px}
+.app .err,.app .ok{padding:8px 12px;border-radius:8px;background:rgb(0 0 0/.25)}.app .err{color:#ff8a80}.app .ok{color:#7dffa0}
+.app .lk{color:#ffb703;text-decoration:underline}
+.app .goo{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:44px;padding:10px 16px;border-radius:8px;border:1px solid #747775;background:#fff;color:#1f1f1f;font:500 16px/1.4 Roboto,system-ui,sans-serif}
+.app .goo svg{width:20px;height:20px;flex:none}.app .goo.off{opacity:.5}
+.cap{font:600 14px/1.4 system-ui,sans-serif;color:#3f3f46;margin:20px 0 6px}.cap:first-child{margin-top:0}
+.app .f{display:flex;flex-direction:column;gap:4px;font-size:14.4px}
+.app .in{display:flex;align-items:center;gap:8px;min-height:44px;padding:9.6px 12px;border-radius:8px;border:1px solid rgb(255 255 255/.25);background:rgb(0 0 0/.25);font-size:16px;overflow-wrap:anywhere}
+.app .in .v{flex:1;min-width:0}.app .in.code{justify-content:center;font-size:32px;letter-spacing:.3em;padding-left:.7em;font-variant-numeric:tabular-nums;min-height:64px}
+.app .wide{display:block;width:100%;text-align:center}
+.app .or{display:flex;align-items:center;gap:12px;opacity:.7}.app .or::before,.app .or::after{content:"";flex:1;border-top:1px solid rgb(255 255 255/.35)}
+.app .hint{opacity:.7;font-size:14.4px}
+.app .bad2{color:#ff8a80;font-size:14.4px}
+.mail{font-family:system-ui,sans-serif;font-size:16px;line-height:1.5;background:#fff;color:#1f1f1f;border:1px solid #d4d4d8;border-radius:8px;max-width:520px;overflow:hidden;text-align:left}
+.mail .hd{background:#f4f4f5;padding:12px 16px;font-size:14px;border-bottom:1px solid #e4e4e7}.mail .hd b{display:block;font-size:16px}
+.mail .bd{padding:16px}.mail p{margin:0 0 12px}.mail .cd{font-size:32px;font-weight:700;letter-spacing:.12em;margin:4px 0 12px}
+
+.app .top .who.lkk{opacity:1;color:#ffb703;text-decoration:underline}
+.app .top .who.on{opacity:1;border-bottom:2px solid #ffb703}
+.app .ar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}.app .ar .t{flex:1 1 130px;min-width:0;overflow-wrap:anywhere}
+.app .ar .t strong{display:block}
+.ph{max-width:360px}
+.app .slim{max-width:416px;display:flex;flex-direction:column;gap:12px}
+.app .ico{width:18px;height:18px;vertical-align:-3px;margin-right:6px}
+
+.app .stp{margin:0;padding-left:24px;display:flex;flex-direction:column;gap:12px}.app .stp li{padding-left:4px}
+.app .in.ad{font-family:ui-monospace,Menlo,monospace;font-size:14.4px}
+.app .adr{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;margin-top:6px}.app .adr .in{flex:1 1 250px;min-width:0;max-width:100%}.app .adr .b{align-self:center}
+.app .ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}.app .ul li{display:flex;gap:10px}.app .ul i{font-style:normal;flex:none;width:18px;text-align:center}
+.app .gd{color:#7dffa0}.app .no{color:#ff8a80}
+.app .cn{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding-top:12px;border-top:1px solid rgb(255 255 255/.15)}.app .cn .t{flex:1 1 150px;min-width:0;overflow-wrap:anywhere}.app .cn strong{display:block}
+.two{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}.two>div{flex:1 1 300px;min-width:0}
+
+.chat{font:16px/1.5 system-ui,sans-serif;background:#fff;color:#1f1f1f;border:1px solid #d4d4d8;border-radius:8px;padding:16px;max-width:560px;text-align:left}
+.chat p{margin:0 0 10px}.chat .you{background:#f4f4f5;border-radius:12px;padding:10px 14px;margin-left:15%}.chat ul{margin:0 0 4px;padding-left:22px}
+.chat .tool{border:1px solid #d4d4d8;border-radius:8px;padding:6px 12px;font-size:14px;color:#52525b}
+</style>
+<div class="ux-page">
+<header class="ux-head">
+<div class="ux-work">Letting AI assistants read your quizzes</div>
+<h1 class="ux-heading">Every state, with its words</h1>
+</header>
+<div class="ux-tabrow"><div class="ux-tabs" role="tablist">
+<button type="button" class="ux-tab" role="tab" data-ux-tab="1" id="ux-tab-1" aria-controls="ux-panel-1" aria-selected="true" tabindex="0">The row, nothing connected</button>
+<button type="button" class="ux-tab" role="tab" data-ux-tab="2" id="ux-tab-2" aria-controls="ux-panel-2" aria-selected="false" tabindex="-1">Connected</button>
+<button type="button" class="ux-tab" role="tab" data-ux-tab="3" id="ux-tab-3" aria-controls="ux-panel-3" aria-selected="false" tabindex="-1">Disconnecting</button>
+<button type="button" class="ux-tab" role="tab" data-ux-tab="4" id="ux-tab-4" aria-controls="ux-panel-4" aria-selected="false" tabindex="-1">Asking to be let in</button>
+<button type="button" class="ux-tab" role="tab" data-ux-tab="5" id="ux-tab-5" aria-controls="ux-panel-5" aria-selected="false" tabindex="-1">Could not connect</button>
+<button type="button" class="ux-tab" role="tab" data-ux-tab="6" id="ux-tab-6" aria-controls="ux-panel-6" aria-selected="false" tabindex="-1">New password</button>
+<button type="button" class="ux-tab" role="tab" data-ux-tab="7" id="ux-tab-7" aria-controls="ux-panel-7" aria-selected="false" tabindex="-1">In the assistant</button>
+<button type="button" class="ux-tab" role="tab" data-ux-tab="8" id="ux-tab-8" aria-controls="ux-panel-8" aria-selected="false" tabindex="-1">Personal data</button>
+</div></div>
+<section class="ux-panel" role="tabpanel" id="ux-panel-1" aria-labelledby="ux-tab-1">
+<div class="ux-intro">
+<h2 class="ux-name">The row, nothing connected</h2>
+<p class="ux-cost">Opening it puts the keyboard on &quot;Kopiera&quot;. Escape or &quot;Stäng&quot; closes it.</p>
+</div>
+<div class="ux-draw">
+<div class="cap">Closed</div><div class="app"><div class="top"><b>Kohaat</b><span class="nav"><span>Quiz</span></span><span class="who on"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>Karin</span><span class="b q">Logga ut</span></div><div class="pg"><h1>Mitt konto</h1><div class="card"><div class="r" style="align-items:flex-start;flex-wrap:nowrap"><div class="g"><h2 style="font-size:17.6px">AI-assistenter</h2><p class="m" style="margin-top:4px">Låt en AI-assistent läsa dina quiz.</p></div><span class="b q">Anslut</span></div></div></div></div><div class="cap">Open</div><div class="app"><div class="top"><b>Kohaat</b><span class="nav"><span>Quiz</span></span><span class="who on"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>Karin</span><span class="b q">Logga ut</span></div><div class="pg"><h1>Mitt konto</h1><div class="card"><h2 style="font-size:17.6px">AI-assistenter</h2><p>Claude, ChatGPT och andra AI-assistenter kan läsa dina quiz och dem som andra har delat, men inte ändra något.</p><ol class="stp"><li>Kopiera adressen till Kohaat:<div class="adr"><div class="in ad"><span class="v">https://kohaat.rmstdope.eu/mcp</span></div><span class="b q">Kopiera</span></div></li><li>Lägg till adressen i din AI-assistent. Leta i inställningarna efter connector, app eller MCP-server.</li><li>Logga in på Kohaat när assistenten ber om det, och tryck på Tillåt.</li></ol><div class="r"><span class="b q">Stäng</span></div></div></div></div><div class="cap">"Kopiera" pressed; it says "Kopiera" again after a few seconds</div><div class="app"><div class="top"><b>Kohaat</b><span class="nav"><span>Quiz</span></span><span class="who on"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>Karin</span><span class="b q">Logga ut</span></div><div class="pg"><h1>Mitt konto</h1><div class="card"><h2 style="font-size:17.6px">AI-assistenter</h2><p>Claude, ChatGPT och andra AI-assistenter kan läsa dina quiz och dem som andra har delat, men inte ändra något.</p><ol class="stp"><li>Kopiera adressen till Kohaat:<div class="adr"><div class="in ad"><span class="v">https://kohaat.rmstdope.eu/mcp</span></div><span class="b q">Kopierad</span></div></li><li>Lägg till adressen i din AI-assistent. Leta i inställningarna efter connector, app eller MCP-server.</li><li>Logga in på Kohaat när assistenten ber om det, och tryck på Tillåt.</li></ol><div class="r"><span class="b q">Stäng</span></div></div></div></div><div class="cap">The browser would not copy; the address is now marked</div><div class="app"><div class="top"><b>Kohaat</b><span class="nav"><span>Quiz</span></span><span class="who on"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>Karin</span><span class="b q">Logga ut</span></div><div class="pg"><h1>Mitt konto</h1><div class="card"><h2 style="font-size:17.6px">AI-assistenter</h2><p>Claude, ChatGPT och andra AI-assistenter kan läsa dina quiz och dem som andra har delat, men inte ändra något.</p><ol class="stp"><li>Kopiera adressen till Kohaat:<div class="adr"><div class="in ad"><span class="v">https://kohaat.rmstdope.eu/mcp</span></div><span class="b q">Kopiera</span></div><p class="bad2" style="margin-top:6px">Det gick inte att kopiera. Markera adressen och kopiera den själv.</p></li><li>Lägg till adressen i din AI-assistent. Leta i inställningarna efter connector, app eller MCP-server.</li><li>Logga in på Kohaat när assistenten ber om det, och tryck på Tillåt.</li></ol><div class="r"><span class="b q">Stäng</span></div></div></div></div>
+</div>
+</section>
+<section class="ux-panel" role="tabpanel" id="ux-panel-2" aria-labelledby="ux-tab-2" hidden>
+<div class="ux-intro">
+<h2 class="ux-name">Connected</h2>
+<p class="ux-cost">The newest is first. A long name wraps. An assistant that gives no name is called &quot;Okänd assistent&quot;.</p>
+</div>
+<div class="ux-draw">
+<div class="cap">Closed, one connected</div><div class="app"><div class="top"><b>Kohaat</b><span class="nav"><span>Quiz</span></span><span class="who on"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>Karin</span><span class="b q">Logga ut</span></div><div class="pg"><h1>Mitt konto</h1><div class="card"><div class="r" style="align-items:flex-start;flex-wrap:nowrap"><div class="g"><h2 style="font-size:17.6px">AI-assistenter</h2><p class="m" style="margin-top:4px">1 anslutning</p></div><span class="b q">Visa</span></div></div></div></div><div class="cap">Closed, several</div><div class="app"><div class="top"><b>Kohaat</b><span class="nav"><span>Quiz</span></span><span class="who on"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>Karin</span><span class="b q">Logga ut</span></div><div class="pg"><h1>Mitt konto</h1><div class="card"><div class="r" style="align-items:flex-start;flex-wrap:nowrap"><div class="g"><h2 style="font-size:17.6px">AI-assistenter</h2><p class="m" style="margin-top:4px">2 anslutningar</p></div><span class="b q">Visa</span></div></div></div></div><div class="cap">Open</div><div class="app"><div class="top"><b>Kohaat</b><span class="nav"><span>Quiz</span></span><span class="who on"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>Karin</span><span class="b q">Logga ut</span></div><div class="pg"><h1>Mitt konto</h1><div class="card"><h2 style="font-size:17.6px">AI-assistenter</h2><p>De här kan läsa dina quiz och dem som andra har delat, men inte ändra något.</p><div class="cn"><div class="t"><strong>ChatGPT</strong><span class="m sm">Ansluten 26 december 2026. Användes senast i dag.</span></div><span class="b q d">Koppla från</span></div><div class="cn"><div class="t"><strong>Claude Code</strong><span class="m sm">Ansluten 3 november 2026. Användes senast 12 november 2026.</span></div><span class="b q d">Koppla från</span></div><div class="r"><span class="b q">Anslut en till</span><span class="b q">Stäng</span></div></div></div></div><div class="cap">Not used yet, and without a name</div><div class="app"><div class="top"><b>Kohaat</b><span class="nav"><span>Quiz</span></span><span class="who on"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>Karin</span><span class="b q">Logga ut</span></div><div class="pg"><h1>Mitt konto</h1><div class="card"><h2 style="font-size:17.6px">AI-assistenter</h2><p>De här kan läsa dina quiz och dem som andra har delat, men inte ändra något.</p><div class="cn"><div class="t"><strong>Okänd assistent</strong><span class="m sm">Ansluten 26 december 2026. Inte använd än.</span></div><span class="b q d">Koppla från</span></div><div class="r"><span class="b q">Anslut en till</span><span class="b q">Stäng</span></div></div></div></div><div class="cap">"Anslut en till" pressed</div><div class="app"><div class="top"><b>Kohaat</b><span class="nav"><span>Quiz</span></span><span class="who on"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>Karin</span><span class="b q">Logga ut</span></div><div class="pg"><h1>Mitt konto</h1><div class="card"><h2 style="font-size:17.6px">AI-assistenter</h2><p>De här kan läsa dina quiz och dem som andra har delat, men inte ändra något.</p><div class="cn"><div class="t"><strong>ChatGPT</strong><span class="m sm">Ansluten 26 december 2026. Användes senast i dag.</span></div><span class="b q d">Koppla från</span></div><div class="cn" style="display:block"><strong>Anslut en till</strong><ol class="stp" style="margin-top:10px"><li>Kopiera adressen till Kohaat:<div class="adr"><div class="in ad"><span class="v">https://kohaat.rmstdope.eu/mcp</span></div><span class="b q">Kopiera</span></div></li><li>Lägg till adressen i din AI-assistent. Leta i inställningarna efter connector, app eller MCP-server.</li><li>Logga in på Kohaat när assistenten ber om det, och tryck på Tillåt.</li></ol></div><div class="r"><span class="b q">Stäng</span></div></div></div></div>
+</div>
+</section>
+<section class="ux-panel" role="tabpanel" id="ux-panel-3" aria-labelledby="ux-tab-3" hidden>
+<div class="ux-intro">
+<h2 class="ux-name">Disconnecting</h2>
+</div>
+<div class="ux-draw">
+<div class="cap">While it happens</div><div class="app"><div class="top"><b>Kohaat</b><span class="nav"><span>Quiz</span></span><span class="who on"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>Karin</span><span class="b q">Logga ut</span></div><div class="pg"><h1>Mitt konto</h1><div class="card"><h2 style="font-size:17.6px">AI-assistenter</h2><p>De här kan läsa dina quiz och dem som andra har delat, men inte ändra något.</p><div class="cn"><div class="t"><strong>ChatGPT</strong><span class="m sm">Ansluten 26 december 2026. Användes senast i dag.</span></div><span class="b q d">Koppla från</span></div><div class="cn"><div class="t"><strong>Claude Code</strong><span class="m sm">Ansluten 3 november 2026. Användes senast 12 november 2026.</span></div><span class="b q d off">Kopplar från …</span></div><div class="r"><span class="b q">Anslut en till</span><span class="b q">Stäng</span></div></div></div></div><div class="cap">Done</div><div class="app"><div class="top"><b>Kohaat</b><span class="nav"><span>Quiz</span></span><span class="who on"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>Karin</span><span class="b q">Logga ut</span></div><div class="pg"><h1>Mitt konto</h1><div class="card"><h2 style="font-size:17.6px">AI-assistenter</h2><p class="ok">Claude Code kan inte längre läsa dina quiz.</p><p>De här kan läsa dina quiz och dem som andra har delat, men inte ändra något.</p><div class="cn"><div class="t"><strong>ChatGPT</strong><span class="m sm">Ansluten 26 december 2026. Användes senast i dag.</span></div><span class="b q d">Koppla från</span></div><div class="r"><span class="b q">Anslut en till</span><span class="b q">Stäng</span></div></div></div></div><div class="cap">Done, and it was the last one: the row closes</div><div class="app"><div class="top"><b>Kohaat</b><span class="nav"><span>Quiz</span></span><span class="who on"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>Karin</span><span class="b q">Logga ut</span></div><div class="pg"><h1>Mitt konto</h1><div class="card"><div class="r" style="align-items:flex-start;flex-wrap:nowrap"><div class="g"><h2 style="font-size:17.6px">AI-assistenter</h2><p class="m" style="margin-top:4px">Låt en AI-assistent läsa dina quiz.</p></div><span class="b q">Anslut</span></div><p class="ok">ChatGPT kan inte längre läsa dina quiz.</p></div></div></div><div class="cap">It could not be done; it is still connected</div><div class="app"><div class="top"><b>Kohaat</b><span class="nav"><span>Quiz</span></span><span class="who on"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>Karin</span><span class="b q">Logga ut</span></div><div class="pg"><h1>Mitt konto</h1><div class="card"><h2 style="font-size:17.6px">AI-assistenter</h2><p class="err">Något gick fel. Försök igen.</p><p>De här kan läsa dina quiz och dem som andra har delat, men inte ändra något.</p><div class="cn"><div class="t"><strong>ChatGPT</strong><span class="m sm">Ansluten 26 december 2026. Användes senast i dag.</span></div><span class="b q d">Koppla från</span></div><div class="cn"><div class="t"><strong>Claude Code</strong><span class="m sm">Ansluten 3 november 2026. Användes senast 12 november 2026.</span></div><span class="b q d">Koppla från</span></div><div class="r"><span class="b q">Anslut en till</span><span class="b q">Stäng</span></div></div></div></div>
+</div>
+</section>
+<section class="ux-panel" role="tabpanel" id="ux-panel-4" aria-labelledby="ux-tab-4" hidden>
+<div class="ux-intro">
+<h2 class="ux-name">Asking to be let in</h2>
+<p class="ux-cost">&quot;Tillåt&quot; and &quot;Avbryt&quot; both lead back to the assistant. &quot;Byt konto&quot; logs out and shows the login page, and then this page again.</p>
+</div>
+<div class="ux-draw">
+<div class="cap">An assistant on the web</div><div class="app"><div class="cen"><div class="logo">Kohaat</div><div class="card"><h2 style="overflow-wrap:anywhere">Låt ChatGPT läsa dina quiz?</h2><div><p style="overflow-wrap:anywhere">ChatGPT kan:</p><ul class="ul" style="margin-top:6px"><li><i class="gd">✓</i><span>läsa dina quiz, med frågor och rätta svar</span></li><li><i class="gd">✓</i><span>läsa quiz som andra har delat</span></li></ul></div>
+<div><p style="overflow-wrap:anywhere">ChatGPT kan inte:</p><ul class="ul" style="margin-top:6px"><li><i class="no">✕</i><span>ändra eller ta bort något</span></li><li><i class="no">✕</i><span>starta spel eller ändra ditt konto</span></li></ul></div>
+<p>Du skickas tillbaka till <strong>chatgpt.com</strong>. Tillåt bara om det var du som började ansluta därifrån.</p>
+<p class="m sm">Du är inloggad som Karin (karin@example.com). <span class="lk">Byt konto</span></p><div class="r"><span class="b ">Tillåt</span><span class="b q">Avbryt</span></div><p class="m sm">Du kan koppla från när du vill, i Mitt konto.</p></div></div></div><div class="cap">A program on your own computer</div><div class="app"><div class="cen"><div class="logo">Kohaat</div><div class="card"><h2 style="overflow-wrap:anywhere">Låt Claude Code läsa dina quiz?</h2><div><p style="overflow-wrap:anywhere">Claude Code kan:</p><ul class="ul" style="margin-top:6px"><li><i class="gd">✓</i><span>läsa dina quiz, med frågor och rätta svar</span></li><li><i class="gd">✓</i><span>läsa quiz som andra har delat</span></li></ul></div>
+<div><p style="overflow-wrap:anywhere">Claude Code kan inte:</p><ul class="ul" style="margin-top:6px"><li><i class="no">✕</i><span>ändra eller ta bort något</span></li><li><i class="no">✕</i><span>starta spel eller ändra ditt konto</span></li></ul></div>
+<p>Du skickas tillbaka till <strong>ett program på den här datorn</strong>. Tillåt bara om det var du som började ansluta därifrån.</p>
+<p class="m sm">Du är inloggad som Karin (karin@example.com). <span class="lk">Byt konto</span></p><div class="r"><span class="b ">Tillåt</span><span class="b q">Avbryt</span></div><p class="m sm">Du kan koppla från när du vill, i Mitt konto.</p></div></div></div><div class="cap">After pressing "Tillåt"</div><div class="app"><div class="cen"><div class="logo">Kohaat</div><div class="card"><h2 style="overflow-wrap:anywhere">Låt ChatGPT läsa dina quiz?</h2><div><p style="overflow-wrap:anywhere">ChatGPT kan:</p><ul class="ul" style="margin-top:6px"><li><i class="gd">✓</i><span>läsa dina quiz, med frågor och rätta svar</span></li><li><i class="gd">✓</i><span>läsa quiz som andra har delat</span></li></ul></div>
+<div><p style="overflow-wrap:anywhere">ChatGPT kan inte:</p><ul class="ul" style="margin-top:6px"><li><i class="no">✕</i><span>ändra eller ta bort något</span></li><li><i class="no">✕</i><span>starta spel eller ändra ditt konto</span></li></ul></div>
+<p>Du skickas tillbaka till <strong>chatgpt.com</strong>. Tillåt bara om det var du som började ansluta därifrån.</p>
+<p class="m sm">Du är inloggad som Karin (karin@example.com). <span class="lk">Byt konto</span></p><div class="r"><span class="b  off">Tillåter …</span><span class="b q off">Avbryt</span></div><p class="m sm">Du kan koppla från när du vill, i Mitt konto.</p></div></div></div><div class="cap">It could not be saved</div><div class="app"><div class="cen"><div class="logo">Kohaat</div><div class="card"><h2 style="overflow-wrap:anywhere">Låt ChatGPT läsa dina quiz?</h2><p class="err">Något gick fel. Försök igen.</p><div><p style="overflow-wrap:anywhere">ChatGPT kan:</p><ul class="ul" style="margin-top:6px"><li><i class="gd">✓</i><span>läsa dina quiz, med frågor och rätta svar</span></li><li><i class="gd">✓</i><span>läsa quiz som andra har delat</span></li></ul></div>
+<div><p style="overflow-wrap:anywhere">ChatGPT kan inte:</p><ul class="ul" style="margin-top:6px"><li><i class="no">✕</i><span>ändra eller ta bort något</span></li><li><i class="no">✕</i><span>starta spel eller ändra ditt konto</span></li></ul></div>
+<p>Du skickas tillbaka till <strong>chatgpt.com</strong>. Tillåt bara om det var du som började ansluta därifrån.</p>
+<p class="m sm">Du är inloggad som Karin (karin@example.com). <span class="lk">Byt konto</span></p><div class="r"><span class="b ">Tillåt</span><span class="b q">Avbryt</span></div><p class="m sm">Du kan koppla från när du vill, i Mitt konto.</p></div></div></div>
+</div>
+</section>
+<section class="ux-panel" role="tabpanel" id="ux-panel-5" aria-labelledby="ux-tab-5" hidden>
+<div class="ux-intro">
+<h2 class="ux-name">Could not connect</h2>
+</div>
+<div class="ux-draw">
+<div class="cap">The page was left open too long, or already used</div><div class="app"><div class="cen"><div class="logo">Kohaat</div><div class="card"><h2>Det gick inte att ansluta</h2><p>Det tog för lång tid. Börja om från din AI-assistent.</p></div><p><span class="lk">Till startsidan</span></p></div></div><div class="cap">The assistant asked in a way Kohaat does not understand</div><div class="app"><div class="cen"><div class="logo">Kohaat</div><div class="card"><h2>Det gick inte att ansluta</h2><p>Något är fel med länken hit. Börja om från din AI-assistent.</p></div><p><span class="lk">Till startsidan</span></p></div></div>
+</div>
+</section>
+<section class="ux-panel" role="tabpanel" id="ux-panel-6" aria-labelledby="ux-tab-6" hidden>
+<div class="ux-intro">
+<h2 class="ux-name">New password</h2>
+<p class="ux-cost">The longer line is there only if an assistant was connected. Otherwise the words are as today.</p>
+</div>
+<div class="ux-draw">
+<div class="cap">Changed in "Mitt konto"</div><div class="app"><div class="top"><b>Kohaat</b><span class="nav"><span>Quiz</span></span><span class="who on"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>Karin</span><span class="b q">Logga ut</span></div><div class="pg"><h1>Mitt konto</h1><div class="card"><div class="r" style="align-items:flex-start;flex-wrap:nowrap"><div class="g"><h2 style="font-size:17.6px">Lösenord</h2><p class="m" style="margin-top:4px">••••••••</p></div><span class="b q">Ändra</span></div><p class="ok">Nu gäller ditt nya lösenord. Du har loggats ut på alla andra enheter, och dina AI-assistenter har kopplats från.</p></div><div class="card"><div class="r" style="align-items:flex-start;flex-wrap:nowrap"><div class="g"><h2 style="font-size:17.6px">AI-assistenter</h2><p class="m" style="margin-top:4px">Låt en AI-assistent läsa dina quiz.</p></div><span class="b q">Anslut</span></div></div></div></div><div class="cap">Chosen after forgetting the old one, on "Mina quiz"</div><div class="app"><div class="pg"><p class="ok">Nu gäller ditt nya lösenord. Du har loggats ut på alla andra enheter, och dina AI-assistenter har kopplats från.</p><h1>Mina quiz</h1></div></div>
+</div>
+</section>
+<section class="ux-panel" role="tabpanel" id="ux-panel-7" aria-labelledby="ux-tab-7" hidden>
+<div class="ux-intro">
+<h2 class="ux-name">In the assistant</h2>
+<p class="ux-cost">How an assistant phrases its answers is its own. What Kohaat decides is the name &quot;Kohaat&quot;, the words &quot;Lista quiz&quot; and &quot;Läs quiz&quot;, and what can be read.</p>
+</div>
+<div class="ux-draw">
+<div class="chat"><p class="you">Vilka quiz har jag?</p><p class="tool">Kohaat · Lista quiz</p><p>Du har två quiz:</p><ul><li>Julafton, 12 frågor, delat</li><li>Sommarstugan, 5 frågor, privat</li></ul><p style="margin-top:10px">Anna har delat ett: Julquiz, 10 frågor.</p>
+<p class="you">Vad är första frågan i Julafton?</p><p class="tool">Kohaat · Läs quiz</p><p>”Vad heter tomtens första ren?” Den har fyra svar, rätt svar är Rudolf, och man har 20 sekunder. Frågan har en bild.</p></div>
+</div>
+</section>
+<section class="ux-panel" role="tabpanel" id="ux-panel-8" aria-labelledby="ux-tab-8" hidden>
+<div class="ux-intro">
+<h2 class="ux-name">Personal data</h2>
+<p class="ux-cost">One new part, and one sentence changed in each of two others.</p>
+</div>
+<div class="ux-draw">
+<div class="app"><div class="pg"><p><span class="lk">← Till startsidan</span></p><h1>Så används dina uppgifter</h1><p class="m">(… de andra delarna är som i dag …)</p><div><h2 style="font-size:20px">När du ansluter en AI-assistent</h2><p style="margin-top:4px">Assistenten läser dina quiz och dem som andra har delat, med namnet på den som har gjort dem. Det den läser skickas till företaget bakom den, och där gäller deras regler. Kohaat sparar assistentens namn, när du anslöt den och när den användes senast, tills du kopplar från den.</p></div><div><h2 style="font-size:20px">Vad de används till</h2><p style="margin-top:4px">Uppgifterna används för att logga in dig, för att skicka koder till dig och för att visa vem som har gjort ett quiz. De lämnas inte vidare, utom till AI-assistenter som läser delade quiz och till tjänsten som skickar våra mejl, som får din e-postadress. En kaka håller dig inloggad i högst 30 dagar.</p></div><div><h2 style="font-size:20px">Vem som ser dem</h2><p style="margin-top:4px">Andra som skapar quiz ser ditt förnamn, eller namnet du har valt, när du delar ett quiz. Det gör också AI-assistenter som de har anslutit. Administratören ser hela ditt namn, eller namnet du har valt, din e-postadress och alla dina quiz.</p></div></div></div>
+</div>
+</section>
+</div>
+<script>
+// Tabs: one panel on screen, the left and right arrow keys move between them, nothing persists.
+(function(){
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('.ux-tabs > .ux-tab'));
+  if (!tabs.length) return;
+  var row = tabs[0].parentNode, wrap = row.parentNode;
+  function selected(){ return tabs.findIndex(function(t){ return t.getAttribute('aria-selected') === 'true'; }); }
+  // A faded edge on whichever side has tabs out of view.
+  function fade(){
+    wrap.classList.toggle('ux-more-left', row.scrollLeft > 1);
+    wrap.classList.toggle('ux-more-right', row.scrollLeft + row.clientWidth < row.scrollWidth - 1);
+  }
+  // Scrolls the row alone: scrollIntoView would move the page too.
+  function reveal(tab){
+    var t = tab.getBoundingClientRect(), r = row.getBoundingClientRect();
+    if (t.left < r.left) row.scrollLeft -= r.left - t.left + 16;
+    else if (t.right > r.right) row.scrollLeft += t.right - r.right + 16;
+    fade();
+  }
+  function select(i){
+    tabs.forEach(function(t, n){
+      t.setAttribute('aria-selected', n === i ? 'true' : 'false');
+      t.tabIndex = n === i ? 0 : -1;
+      document.getElementById(t.getAttribute('aria-controls')).hidden = n !== i;
+    });
+    reveal(tabs[i]);
+  }
+  tabs.forEach(function(t, i){ t.addEventListener('click', function(){ select(i); }); });
+  document.addEventListener('keydown', function(e){
+    var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (!step || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    // A control a drawing carries (a field, a button, a slider) keeps its own arrows.
+    if (e.target.closest && e.target.closest('.ux-draw')) return;
+    e.preventDefault();
+    var focused = tabs.indexOf(document.activeElement) >= 0;
+    var i = (selected() + step + tabs.length) % tabs.length;
+    select(i);
+    if (focused) tabs[i].focus({preventScroll: true});
+  });
+  row.addEventListener('scroll', fade);
+  window.addEventListener('resize', fade);
+  window.addEventListener('load', function(){ reveal(tabs[selected()]); });
+  reveal(tabs[selected()]);
+})();
+</script></body></html>
