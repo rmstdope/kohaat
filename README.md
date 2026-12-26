@@ -19,9 +19,9 @@ answers on their phone. Runs at <https://kohaat.rmstdope.eu>.
 - A quiz is private, seen only by its creator and the admin, until its creator
   shares it with every creator. Only the creator and the admin can change it.
 - A creator can connect an **AI assistant** to their account, from "Mitt konto".
-  It reads their quizzes and shared ones over [MCP](https://modelcontextprotocol.io)
-  at `/mcp`, and can change nothing. Kohaat is its own OAuth authorization server
-  for this; a new password disconnects every assistant.
+  Over [MCP](https://modelcontextprotocol.io) at `/mcp` it reads their quizzes and
+  shared ones, and creates, changes, deletes and shares their own. Kohaat is its own
+  OAuth authorization server for this; a new password disconnects every assistant.
 - A game lives in the server's memory. Quizzes, accounts and images are stored
   in SQLite and on disk under the data directory.
 

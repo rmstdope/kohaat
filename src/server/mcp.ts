@@ -1,18 +1,22 @@
 /**
- * The MCP server: what a connected AI assistant can read. It reads as the creator who let it
- * in, but never as the administrator, so others' private quizzes reach no AI company.
+ * The MCP server: what a connected AI assistant can read and change. It acts as the creator
+ * who let it in, but never as the administrator, so others' private quizzes reach no AI
+ * company and nobody else's quiz is changed.
  */
 import { McpServer, createMcpHandler } from "@modelcontextprotocol/server";
 import * as z from "zod/v4";
+import { describeProblem } from "../client/describeProblem";
 import { texts } from "../client/texts";
 import type { User } from "../shared/api";
+import { DEFAULT_TIME_LIMIT_SECONDS, type Question, validateQuiz } from "../shared/quiz";
 import type { Accounts } from "./accounts";
 import type { Connections } from "./connections";
 import { HttpError, siteOrigin } from "./http";
 import { resourceMetadataPath } from "./oauth";
 import type { Quizzes } from "./quizzes";
 
-const MAX_REQUEST_BYTES = 64 * 1024;
+/** Room for a quiz at the editor's limits. */
+const MAX_REQUEST_BYTES = 512 * 1024;
 
 export interface McpContext {
   accounts: Accounts;
@@ -22,64 +26,199 @@ export interface McpContext {
 }
 
 const answer = (value: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(value) }] });
-const notFound = { isError: true, content: [{ type: "text" as const, text: texts.errors["not-found"] }] };
+const refuse = (text: string) => ({ isError: true, content: [{ type: "text" as const, text }] });
 const readOnly = { readOnlyHint: true, openWorldHint: false };
+const adds = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
+const overwrites = { ...adds, destructiveHint: true };
+
+/** Why a change is not made, in words for the assistant. */
+class Refused extends Error {}
+
+const words = texts.mcp;
+const refusals: Partial<Record<string, string>> = {
+  "not-found": texts.errors["not-found"],
+  forbidden: words.notYours,
+  "quiz-changed": words.changed,
+};
+
+/** A question as an assistant writes it: as it reads one. */
+const writtenQuestion = z.object({
+  question: z.string().describe(words.question),
+  answers: z.array(z.object({ text: z.string(), correct: z.boolean() })).describe(words.answers),
+  timeLimitSeconds: z.number().optional().describe(words.timeLimit),
+});
+type WrittenQuestion = z.infer<typeof writtenQuestion>;
+
+const asQuestion = ({ question, answers, timeLimitSeconds = DEFAULT_TIME_LIMIT_SECONDS }: WrittenQuestion, imageId?: string): Question => ({
+  text: question,
+  answers: answers.map((answer) => answer.text),
+  // Not exactly one is none the rules accept.
+  correctIndex: answers.filter((answer) => answer.correct).length === 1 ? answers.findIndex((answer) => answer.correct) : -1,
+  timeLimitSeconds,
+  ...(imageId === undefined ? {} : { imageId }),
+});
+
+/** The editor's rules, and its words for what breaks them. */
+function checked(title: string, description: string, questions: Question[], written: WrittenQuestion[] = []) {
+  const result = validateQuiz({ title, description, questions });
+  if (result.ok) return result.quiz;
+  const { problem } = result;
+  const several = problem.field === "correct" && (written[problem.question]?.answers.filter((a) => a.correct).length ?? 0) > 1;
+  throw new Refused(several ? words.onlyOneCorrect(problem.question + 1) : describeProblem(problem));
+}
 
 export function createMcp({ accounts, connections, quizzes, revision }: McpContext) {
-  function serverFor(user: User, connectionId: number): McpServer {
+  function serverFor(user: User, connectionId: number, canChange: boolean): McpServer {
+    /** Runs a tool, telling the assistant why it is refused and nothing of what broke. */
+    function attempt(work: () => unknown) {
+      connections.used(connectionId);
+      try {
+        return answer(work());
+      } catch (error) {
+        if (error instanceof Refused) return refuse(error.message);
+        const refusal = error instanceof HttpError ? refusals[error.code] : undefined;
+        if (refusal) return refuse(refusal);
+        // The assistant gets the message of what is thrown, so the real one stays here.
+        console.error(error);
+        throw new Error(texts.unknownError);
+      }
+    }
+    /** For what only a connection that may change things does. */
+    const change = (work: () => unknown) =>
+      attempt(() => {
+        if (!canChange) throw new Refused(words.readOnly);
+        return work();
+      });
+    /** The quiz, if it is the creator's own to change. */
+    const own = (id: number) => {
+      const quiz = quizzes.get(id, user);
+      if (!quiz.canEdit) throw new HttpError(403, "forbidden");
+      return quiz;
+    };
+    const quizId = z.number().int().describe(words.read.id);
+
     const server = new McpServer({ name: "Kohaat", version: revision });
 
     server.registerTool(
       "list_quizzes",
       { title: texts.mcp.list.title, description: texts.mcp.list.description, inputSchema: z.object({}), annotations: readOnly },
-      async () => {
-        connections.used(connectionId);
-        return answer({
+      async () =>
+        attempt(() => ({
           quizzes: quizzes.list(user).map(({ id, title, questionCount, own, shared, ownerName }) =>
             own ? { id, title, questionCount, own, shared } : { id, title, questionCount, own, ...(ownerName ? { madeBy: ownerName } : {}) },
           ),
-        });
-      },
+        })),
     );
 
     server.registerTool(
       "read_quiz",
-      {
-        title: texts.mcp.read.title,
-        description: texts.mcp.read.description,
-        inputSchema: z.object({ id: z.number().int().describe(texts.mcp.read.id) }),
-        annotations: readOnly,
-      },
-      async ({ id }) => {
-        connections.used(connectionId);
-        let quiz;
-        try {
-          quiz = quizzes.get(id, user);
-        } catch (error) {
-          if (error instanceof HttpError && error.code === "not-found") return notFound;
-          // The assistant gets the message of what is thrown, so the real one stays here.
-          console.error(error);
-          throw new Error(texts.unknownError);
-        }
-        return answer({
-          title: quiz.title,
-          description: quiz.description,
-          questions: quiz.questions.map(({ text, answers, correctIndex, timeLimitSeconds, imageId }) => ({
-            question: text,
-            answers: answers.map((answerText, index) => ({ text: answerText, correct: index === correctIndex })),
-            timeLimitSeconds,
-            hasPicture: imageId !== undefined,
-          })),
-        });
-      },
+      { title: words.read.title, description: words.read.description, inputSchema: z.object({ id: quizId }), annotations: readOnly },
+      async ({ id }) =>
+        attempt(() => {
+          const quiz = quizzes.get(id, user);
+          return {
+            title: quiz.title,
+            description: quiz.description,
+            version: quiz.version,
+            questions: quiz.questions.map(({ text, answers, correctIndex, timeLimitSeconds, imageId }, position) => ({
+              number: position + 1,
+              question: text,
+              answers: answers.map((answerText, index) => ({ text: answerText, correct: index === correctIndex })),
+              timeLimitSeconds,
+              hasPicture: imageId !== undefined,
+            })),
+          };
+        }),
     );
+
+    server.registerTool(
+      "create_quiz",
+      {
+        title: words.create.title,
+        description: words.create.description,
+        inputSchema: z.object({
+          title: z.string().describe(words.quizTitle),
+          description: z.string().optional().describe(words.quizDescription),
+          questions: z.array(writtenQuestion).optional().describe(words.questions),
+        }),
+        annotations: adds,
+      },
+      async ({ title, description = "", questions = [] }) =>
+        change(() => {
+          const input = checked(title, description, questions.map((question) => asQuestion(question)), questions);
+          const { id, title: saved, version } = quizzes.create(input, user);
+          return { id, title: saved, version };
+        }),
+    );
+
+    server.registerTool(
+      "update_quiz",
+      {
+        title: words.update.title,
+        description: words.update.description,
+        inputSchema: z.object({
+          id: quizId,
+          version: z.string().describe(words.update.version),
+          title: z.string().optional().describe(words.quizTitle),
+          description: z.string().optional().describe(words.quizDescription),
+          questions: z
+            .array(writtenQuestion.extend({ previousNumber: z.number().int().nullable().describe(words.update.previousNumber) }))
+            .optional()
+            .describe(words.questions),
+        }),
+        annotations: overwrites,
+      },
+      async ({ id, version, title, description, questions }) =>
+        change(() => {
+          const quiz = own(id);
+          // Before anything else: the numbers below are those of the version that was read.
+          if (quiz.version !== version) throw new Refused(words.changed);
+          const written = questions?.map((question, position) => {
+            const { previousNumber } = question;
+            if (previousNumber === null) return asQuestion(question);
+            const previous = quiz.questions[previousNumber - 1];
+            if (!previous) throw new Refused(words.noSuchQuestion(position + 1, previousNumber));
+            return asQuestion(question, previous.imageId);
+          });
+          const input = checked(title ?? quiz.title, description ?? quiz.description, written ?? quiz.questions, questions);
+          const saved = quizzes.update(id, input, user, version);
+          return { id, title: saved.title, version: saved.version };
+        }),
+    );
+
+    server.registerTool(
+      "delete_quiz",
+      { title: words.remove.title, description: words.remove.description, inputSchema: z.object({ id: quizId }), annotations: overwrites },
+      async ({ id }) =>
+        change(() => {
+          const { title } = own(id);
+          quizzes.delete(id, user);
+          return { id, title, deleted: true };
+        }),
+    );
+
+    for (const [name, sharing, shared] of [
+      ["share_quiz", words.share, true],
+      ["unshare_quiz", words.unshare, false],
+    ] as const) {
+      server.registerTool(
+        name,
+        { title: sharing.title, description: sharing.description, inputSchema: z.object({ id: quizId }), annotations: adds },
+        async ({ id }) =>
+          change(() => {
+            const { title } = own(id);
+            quizzes.setShared(id, shared, user);
+            return { id, title, shared };
+          }),
+      );
+    }
 
     return server;
   }
 
   const handler = createMcpHandler((context) => {
-    const { user, connectionId } = context.authInfo!.extra as { user: User; connectionId: number };
-    return serverFor(user, connectionId);
+    const { user, connectionId, canChange } = context.authInfo!.extra as { user: User; connectionId: number; canChange: boolean };
+    return serverFor(user, connectionId, canChange);
   });
 
   /** An assistant that is not, or no longer, let in is told where to ask. */
@@ -104,7 +243,7 @@ export function createMcp({ accounts, connections, quizzes, revision }: McpConte
         clientId: connection.clientId,
         scopes: [],
         expiresAt: Math.floor(connection.expiresAt / 1000),
-        extra: { user: { ...user, isAdmin: false }, connectionId: connection.connectionId },
+        extra: { user: { ...user, isAdmin: false }, connectionId: connection.connectionId, canChange: connection.canChange },
       },
     });
   };

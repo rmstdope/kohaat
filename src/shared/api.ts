@@ -62,6 +62,7 @@ export type ApiErrorCode =
   | "rate-limited"
   | "cannot-delete-self"
   | "quiz-invalid"
+  | "quiz-changed"
   | "image-invalid"
   | "image-too-large"
   | "import-invalid"

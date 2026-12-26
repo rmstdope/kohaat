@@ -236,7 +236,7 @@ export function AccountPage() {
           clear();
           setOpen(undefined);
         }
-        setNotice({ row: "assistants", text: texts.account.assistants.disconnected(assistantName(assistant)) });
+        setNotice({ row: "assistants", text: texts.account.assistants.disconnected(assistantName(assistant), assistant.canChange) });
         setFocus(first ? `cut-${first.id}` : "assistants-button");
       } catch (caught) {
         setAssistantsError(errorMessage(caught));

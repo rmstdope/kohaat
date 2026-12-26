@@ -13,7 +13,7 @@ let server: {
   loggedIn: boolean;
   /** The paths that answer with an error. */
   failing: string[];
-  assistants: { id: number; name: string; connectedAt: number; lastUsedAt: number | null }[];
+  assistants: { id: number; name: string; connectedAt: number; lastUsedAt: number | null; canChange: boolean }[];
   posted: { path: string; body: unknown }[];
   /** Who another tab has logged in as since the page was drawn. */
   switchedTo?: string;
@@ -163,8 +163,8 @@ describe("the page that asks, after a failure", () => {
 
 describe("the focus on \"Mitt konto\"", () => {
   const two = () => [
-    { id: 2, name: "ChatGPT", connectedAt: 2, lastUsedAt: null },
-    { id: 1, name: "Claude", connectedAt: 1, lastUsedAt: null },
+    { id: 2, name: "ChatGPT", connectedAt: 2, lastUsedAt: null, canChange: true },
+    { id: 1, name: "Claude", connectedAt: 1, lastUsedAt: null, canChange: true },
   ];
   const words = texts.account.assistants;
 
@@ -187,7 +187,7 @@ describe("the focus on \"Mitt konto\"", () => {
     expect(focusKey()).toBe("cut-1");
     await press(words.disconnect);
     expect(focusKey()).toBe("assistants-button");
-    expect(shown()).toContain(words.disconnected("Claude"));
+    expect(shown()).toContain(words.disconnected("Claude", true));
   });
 
   test("one that could not be disconnected", async () => {

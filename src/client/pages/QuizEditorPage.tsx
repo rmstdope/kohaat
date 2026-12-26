@@ -11,12 +11,12 @@ import {
   type Question,
   type Quiz,
   type QuizInput,
-  type QuizProblem,
   TIME_LIMITS_SECONDS,
   newQuestion,
   validateQuiz,
 } from "../../shared/quiz";
 import { ApiError, api, errorMessage } from "../api";
+import { describeProblem } from "../describeProblem";
 import { imageUrl, uploadImage } from "../image";
 import { texts } from "../texts";
 import { QuizGone } from "./QuizGone";
@@ -37,11 +37,6 @@ const toInput = (draft: Draft): QuizInput => ({
   questions: draft.questions.map(({ key: _key, ...question }) => question),
 });
 const serialize = (draft: Draft) => JSON.stringify(toInput(draft));
-
-function describeProblem(problem: QuizProblem): string {
-  const problems = texts.editor.problems;
-  return "question" in problem ? problems[problem.field](problem.question + 1) : problems[problem.field];
-}
 
 export function QuizEditorPage() {
   const { quizId } = useParams();

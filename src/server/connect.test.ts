@@ -298,11 +298,16 @@ describe("reading", () => {
     const who = await as(maja);
     const client = await reader((await connect(who)).access_token, mode);
     const { tools } = await client.listTools();
-    expect(tools.map((tool) => [tool.name, tool.title])).toEqual([
-      ["list_quizzes", "Lista quiz"],
-      ["read_quiz", "Läs quiz"],
+    expect(tools.map((tool) => [tool.name, tool.title, tool.annotations?.readOnlyHint])).toEqual([
+      ["list_quizzes", "Lista quiz", true],
+      ["read_quiz", "Läs quiz", true],
+      ["create_quiz", "Skapa quiz", false],
+      ["update_quiz", "Ändra quiz", false],
+      ["delete_quiz", "Ta bort quiz", false],
+      ["share_quiz", "Dela quiz", false],
+      ["unshare_quiz", "Sluta dela quiz", false],
     ]);
-    expect(tools.every((tool) => tool.annotations?.readOnlyHint === true)).toBe(true);
+    expect(tools.find((tool) => tool.name === "delete_quiz")!.description).toContain("går inte att ångra");
     expect(client.getServerVersion()?.name).toBe("Kohaat");
     expect(await listed(client)).toEqual([]);
   });
@@ -323,8 +328,10 @@ describe("reading", () => {
     expect(JSON.parse((await call(client, "read_quiz", { id: pictured })).text)).toEqual({
       title: "Bilder",
       description: "Om julen",
+      version: expect.any(String),
       questions: [
         {
+          number: 1,
           question: question.text,
           answers: [
             { text: "Rudolf", correct: true },
@@ -356,6 +363,171 @@ describe("reading", () => {
     const client = await reader((await connect(await as(admin))).access_token);
     expect(await listed(client)).toEqual([]);
     expect((await call(client, "read_quiz", { id: hidden })).isError).toBe(true);
+  });
+});
+
+const asked = (text: string, previousNumber: number | null = null, correct = [true, false]) => ({
+  previousNumber,
+  question: text,
+  answers: [
+    { text: "Rudolf", correct: correct[0]! },
+    { text: "Dasher", correct: correct[1]! },
+  ],
+});
+const read = async (client: Client, id: number) =>
+  JSON.parse((await call(client, "read_quiz", { id })).text) as {
+    title: string;
+    description: string;
+    version: string;
+    questions: { number: number; question: string; timeLimitSeconds: number; hasPicture: boolean }[];
+  };
+const stored = async (who: Browser, id: number) => ((await (await who.fetch(`/api/quizzes/${id}`)).json()) as { quiz: Quiz }).quiz;
+const PICTURE = "0123456789abcdef0123456789abcdef";
+
+describe("changing", () => {
+  test("creates a private quiz, also one without questions", async () => {
+    const who = await as(maja);
+    const client = await reader((await connect(who)).access_token);
+    const made = JSON.parse((await call(client, "create_quiz", { title: " Rymden ", questions: [asked("Vad?")] })).text);
+    expect(made).toEqual({ id: expect.any(Number), title: "Rymden", version: expect.any(String) });
+    expect(await stored(who, made.id)).toMatchObject({
+      title: "Rymden",
+      description: "",
+      questions: [{ text: "Vad?", answers: ["Rudolf", "Dasher"], correctIndex: 0, timeLimitSeconds: 20 }],
+    });
+    expect((await call(client, "create_quiz", { title: "Tomt" })).isError).toBe(false);
+    expect((await listed(client)) as object[]).toEqual([
+      expect.objectContaining({ title: "Rymden", shared: false }),
+      expect.objectContaining({ title: "Tomt", questionCount: 0, shared: false }),
+    ]);
+  });
+
+  test("what is not accepted is named with its question, and nothing is saved", async () => {
+    const who = await as(maja);
+    const client = await reader((await connect(who)).access_token);
+    const create = (questions: unknown[], title = "Rymden") => call(client, "create_quiz", { title, questions });
+    expect(await create([], "  ")).toEqual({ isError: true, text: "Quizet behöver en titel (högst 100 tecken)." });
+    expect(await create([asked("Ett?"), asked("x".repeat(301))])).toEqual({
+      isError: true,
+      text: "Fråga 2 saknar frågetext (högst 300 tecken).",
+    });
+    expect(await create([asked("Ett?", null, [false, false])])).toEqual({ isError: true, text: "Fråga 1 saknar ett rätt svar." });
+    expect(await create([asked("Ett?", null, [true, true])])).toEqual({ isError: true, text: "Fråga 1 får bara ha ett rätt svar." });
+    expect(await create([{ ...asked("Ett?"), timeLimitSeconds: 15 }])).toEqual({ isError: true, text: "Fråga 1 har en ogiltig tid." });
+    expect(await listed(client)).toEqual([]);
+  });
+
+  test("a quiz at the editor's limits fits", async () => {
+    const client = await reader((await connect(await as(maja))).access_token);
+    const answer = (correct: boolean) => ({ text: "å".repeat(100), correct });
+    const full = { previousNumber: null, question: "ö".repeat(300), answers: [answer(true), answer(false), answer(false), answer(false)] };
+    const made = await call(client, "create_quiz", { title: "Stort", questions: Array.from({ length: 100 }, () => full) });
+    expect(made.isError).toBe(false);
+  });
+
+  test("changes what is given, keeps sharing, and pictures follow their questions", async () => {
+    const who = await as(maja);
+    const pictured = { ...question, text: "Med bild?", imageId: PICTURE };
+    const id = await makeQuiz(who, "Julafton", true, [question, pictured]);
+    const client = await reader((await connect(who)).access_token);
+    const before = await read(client, id);
+
+    const renamed = JSON.parse((await call(client, "update_quiz", { id, version: before.version, title: "Jul" })).text);
+    expect(await stored(who, id)).toMatchObject({ title: "Jul", description: "Om julen", questions: [question, pictured] });
+
+    const answered = await call(client, "update_quiz", {
+      id,
+      version: renamed.version,
+      description: "Ny",
+      questions: [{ ...asked("Nu med bild?", 2), timeLimitSeconds: 30 }, asked("Ny fråga?")],
+    });
+    expect(answered.isError).toBe(false);
+    const after = await stored(who, id);
+    expect(after.questions).toEqual([
+      { text: "Nu med bild?", answers: ["Rudolf", "Dasher"], correctIndex: 0, timeLimitSeconds: 30, imageId: PICTURE },
+      { text: "Ny fråga?", answers: ["Rudolf", "Dasher"], correctIndex: 0, timeLimitSeconds: 20 },
+    ]);
+    expect((await listed(client)) as object[]).toEqual([expect.objectContaining({ shared: true })]);
+  });
+
+  test("a question that says it was one that never was", async () => {
+    const who = await as(maja);
+    const id = await makeQuiz(who, "Julafton");
+    const client = await reader((await connect(who)).access_token);
+    const { version } = await read(client, id);
+    expect(await call(client, "update_quiz", { id, version, questions: [asked("Ett?", 2)] })).toEqual({
+      isError: true,
+      text: "Fråga 1: det fanns ingen fråga 2 i quizet du läste.",
+    });
+  });
+
+  test("not written over a change made since it was read", async () => {
+    const who = await as(maja);
+    const id = await makeQuiz(who, "Julafton");
+    const client = await reader((await connect(who)).access_token);
+    const { version } = await read(client, id);
+    await who.fetch(`/api/quizzes/${id}`, { method: "PUT", body: { title: "Ändrat", questions: [question] } });
+    expect(await call(client, "update_quiz", { id, version, title: "Mitt" })).toEqual({
+      isError: true,
+      text: "Quizet har ändrats sedan du läste det. Läs det igen innan du ändrar det.",
+    });
+    expect((await stored(who, id)).title).toBe("Ändrat");
+  });
+
+  test("shares, stops sharing and deletes", async () => {
+    const who = await as(maja);
+    const id = await makeQuiz(who, "Julafton");
+    const client = await reader((await connect(who)).access_token);
+    const shared = async () => ((await listed(client)) as { shared: boolean }[])[0]!.shared;
+    expect((await call(client, "share_quiz", { id })).isError).toBe(false);
+    expect(await shared()).toBe(true);
+    expect((await call(client, "unshare_quiz", { id })).isError).toBe(false);
+    expect(await shared()).toBe(false);
+    expect((await call(client, "delete_quiz", { id })).isError).toBe(false);
+    expect(await listed(client)).toEqual([]);
+    expect(await call(client, "delete_quiz", { id })).toEqual({ isError: true, text: "Hittades inte." });
+  });
+
+  test.each([maja, admin])("nobody else's quiz is touched, by $name's assistant either", async (person) => {
+    const other = await as({ email: "anna@example.com", name: "Anna Ek", given_name: "Anna" });
+    const theirs = await makeQuiz(other, "Julquiz", true);
+    const hidden = await makeQuiz(other, "Hemligt");
+    const client = await reader((await connect(await as(person))).access_token);
+    const { version } = await read(client, theirs);
+    const changes = (id: number) =>
+      [
+        ["update_quiz", { id, version, title: "Kapat" }],
+        ["delete_quiz", { id }],
+        ["share_quiz", { id }],
+        ["unshare_quiz", { id }],
+      ] as const;
+    for (const [tool, args] of changes(theirs)) {
+      expect(await call(client, tool, args)).toEqual({ isError: true, text: "Du kan bara ändra dina egna quiz." });
+    }
+    for (const [tool, args] of changes(hidden)) {
+      expect(await call(client, tool, args)).toEqual({ isError: true, text: "Hittades inte." });
+    }
+    expect((await stored(other, theirs)).title).toBe("Julquiz");
+    expect((await stored(other, hidden)).title).toBe("Hemligt");
+  });
+
+  test("one connected while it could only read is told so, goes on reading, and changes nothing", async () => {
+    const who = await as(maja);
+    const id = await makeQuiz(who, "Julafton");
+    const tokens = await connect(who);
+    const db = new Database(join(dataDir, "kohaat.sqlite"));
+    db.run("UPDATE connections SET can_change = 0");
+    db.close();
+    const client = await reader(tokens.access_token);
+    const { version } = await read(client, id);
+    const refused = {
+      isError: true,
+      text: "Du får bara läsa dina quiz. Anslut Kohaat igen och tryck på Tillåt, så kan du ändra dem.",
+    };
+    expect(await call(client, "create_quiz", { title: "Nytt" })).toEqual(refused);
+    expect(await call(client, "update_quiz", { id, version, title: "Nytt" })).toEqual(refused);
+    for (const tool of ["delete_quiz", "share_quiz", "unshare_quiz"]) expect(await call(client, tool, { id })).toEqual(refused);
+    expect((await listed(client)) as object[]).toEqual([expect.objectContaining({ title: "Julafton", shared: false })]);
   });
 });
 

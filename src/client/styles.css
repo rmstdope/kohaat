@@ -931,6 +931,10 @@ button.open-game:focus {
   display: block;
 }
 
+.connection .only-reads {
+  margin-top: 0.25rem;
+}
+
 .connection-more {
   padding-top: 0.75rem;
   border-top: 1px solid rgb(255 255 255 / 0.15);

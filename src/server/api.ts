@@ -298,7 +298,9 @@ export function createApi(context: ApiContext): Api {
       } else if (method === "GET") {
         return json({ quiz: quizzes.get(quizId, user) });
       } else if (method === "PUT") {
-        return json({ quiz: quizzes.update(quizId, await readJson(request), user) });
+        const body = await readJson(request);
+        const seen = typeof body.version === "string" ? body.version : undefined;
+        return json({ quiz: quizzes.update(quizId, body, user, seen) });
       } else if (method === "DELETE") {
         quizzes.delete(quizId, user);
         return json({});
