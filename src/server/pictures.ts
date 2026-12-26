@@ -13,6 +13,8 @@ const TIMEOUT_MS = 20_000;
 const MAX_DOWNLOAD_BYTES = 15 * 1024 * 1024;
 /** Four bytes each while being worked on. */
 const MAX_PIXELS = 40_000_000;
+/** Bounds what downloads hold in memory at once, whoever asks. */
+const MAX_FETCHES_AT_ONCE = 4;
 
 export type PictureRefusal = "address" | "unreachable" | "too-large" | "unreadable";
 
@@ -94,7 +96,7 @@ async function download(net: PictureNet, address: string, userAgent: string): Pr
   const headers = { "User-Agent": userAgent, Accept: "image/jpeg, image/png, image/webp, image/gif" };
   let url = parsed(address);
   for (let redirects = 0; redirects <= MAX_REDIRECTS; redirects++) {
-    const addresses = await net.resolve(bare(url.hostname));
+    const addresses = await within(signal, net.resolve(bare(url.hostname)));
     if (!addresses.every(isPublic)) throw new PictureRefused("address");
     const first = addresses[0];
     if (first === undefined) break;
@@ -112,6 +114,15 @@ async function download(net: PictureNet, address: string, userAgent: string): Pr
     return read(response.body, Number(response.headers.get("Content-Length") ?? 0));
   }
   throw new PictureRefused("unreachable");
+}
+
+/** For what cannot be told to stop: it is no longer waited for. */
+function within<T>(signal: AbortSignal, work: Promise<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const late = () => reject(signal.reason);
+    signal.addEventListener("abort", late, { once: true });
+    work.then(resolve, reject).finally(() => signal.removeEventListener("abort", late));
+  });
 }
 
 async function read(body: ReadableStream<Uint8Array>, said: number): Promise<Uint8Array> {
@@ -136,12 +147,16 @@ async function read(body: ReadableStream<Uint8Array>, said: number): Promise<Uin
 }
 
 async function toJpeg(bytes: Uint8Array): Promise<Uint8Array> {
+  // Bun.Image answers this with an error of its own sort.
+  if (bytes.length === 0) throw new PictureRefused("unreadable");
+  const scaled = (from: Uint8Array) =>
+    new Bun.Image(from, { maxPixels: MAX_PIXELS }).resize(MAX_IMAGE_SIDE_PX, MAX_IMAGE_SIDE_PX, { fit: "inside", withoutEnlargement: true });
   try {
-    const scaled = await new Bun.Image(bytes, { maxPixels: MAX_PIXELS })
-      .resize(MAX_IMAGE_SIDE_PX, MAX_IMAGE_SIDE_PX, { fit: "inside", withoutEnlargement: true })
-      .png()
-      .bytes();
-    return await new Bun.Image(onWhite(Buffer.from(scaled))).jpeg({ quality: 85 }).bytes();
+    // A JPEG has no transparency, so it is spared the work on single pixels, which
+    // holds up everything else the server does, running games included.
+    if ((await new Bun.Image(bytes).metadata()).format === "jpeg") return await scaled(bytes).jpeg({ quality: 85 }).bytes();
+    const png = await scaled(bytes).png().bytes();
+    return await new Bun.Image(onWhite(Buffer.from(png))).jpeg({ quality: 85 }).bytes();
   } catch (error) {
     const code = (error as { code?: unknown }).code;
     if (code === "ERR_IMAGE_TOO_MANY_PIXELS") throw new PictureRefused("too-large");
@@ -205,7 +220,7 @@ function unfiltered(rows: Buffer, stride: number): Buffer {
   return rows;
 }
 
-function chunk(type: string, data: Buffer): Buffer {
+export function chunk(type: string, data: Buffer): Buffer {
   const out = Buffer.alloc(12 + data.length);
   out.writeUInt32BE(data.length, 0);
   out.write(type, 4, "latin1");
@@ -219,7 +234,21 @@ export type FetchPicture = (address: string) => Promise<Uint8Array>;
 export function createPictures(net: PictureNet = realNet, userAgent = "Kohaat"): FetchPicture {
   /** Pictures are worked on one at a time, which bounds the memory they take. */
   let queue: Promise<unknown> = Promise.resolve();
-  return async (address) => {
+  let free = MAX_FETCHES_AT_ONCE;
+  const waiting: (() => void)[] = [];
+  /** One of the few places there are; a place given up goes to whoever has waited longest. */
+  async function inTurn<T>(work: () => Promise<T>): Promise<T> {
+    if (free > 0) free -= 1;
+    else await new Promise<void>((resolve) => waiting.push(resolve));
+    try {
+      return await work();
+    } finally {
+      const next = waiting.shift();
+      if (next) next();
+      else free += 1;
+    }
+  }
+  const fetchOne = async (address: string) => {
     let bytes: Uint8Array;
     try {
       bytes = await download(net, address, userAgent);
@@ -232,4 +261,5 @@ export function createPictures(net: PictureNet = realNet, userAgent = "Kohaat"):
     queue = result.catch(() => {});
     return result;
   };
+  return (address) => inTurn(() => fetchOne(address));
 }

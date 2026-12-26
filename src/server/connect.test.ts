@@ -18,10 +18,16 @@ let clock: number;
 
 /** The web an assistant's pictures come from: one red square. */
 const PICTURE_URL = "https://pictures.example/ren.png";
+/** What happens while the web is asked, once. */
+let meanwhile: (() => Promise<unknown>) | undefined;
 const pictureNet = {
   resolve: async (host: string) => [host === "inside.example" ? "10.0.0.1" : "93.184.215.14"],
-  get: async (url: URL) =>
-    url.href === PICTURE_URL ? new Response(new Uint8Array(png(8, 8))) : new Response("Not found", { status: 404 }),
+  get: async (url: URL) => {
+    const work = meanwhile;
+    meanwhile = undefined;
+    await work?.();
+    return url.href === PICTURE_URL ? new Response(new Uint8Array(png(8, 8))) : new Response("Not found", { status: 404 });
+  },
 };
 
 beforeEach(async () => {
@@ -581,6 +587,13 @@ describe("pictures", () => {
     await who.fetch(`/api/quizzes/${id}`, { method: "PUT", body: { title: "Ändrat", questions: [question] } });
     expect(await set()).toEqual({ isError: true, text: "Quizet har ändrats sedan du läste det. Läs det igen innan du ändrar det." });
     expect(pictures()).toEqual([]);
+  });
+
+  test("not written over a change made while the picture was fetched", async () => {
+    const { who, id, set } = await setUp();
+    meanwhile = () => who.fetch(`/api/quizzes/${id}`, { method: "PUT", body: { title: "Ändrat", questions: [question] } });
+    expect(await set()).toEqual({ isError: true, text: "Quizet har ändrats sedan du läste det. Läs det igen innan du ändrar det." });
+    expect(await stored(who, id)).toMatchObject({ title: "Ändrat", questions: [question] });
   });
 
   test.each([

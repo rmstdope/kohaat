@@ -66,6 +66,32 @@ describe("a picture from a web address", () => {
     for (const value of await firstPixel(await fetchPicture("https://pictures.example/clear.png"))) expect(value).toBeGreaterThan(250);
   });
 
+  test("that is a JPEG already is scaled too", async () => {
+    const jpeg = Buffer.from(await new Bun.Image(png(3200, 800)).jpeg().bytes());
+    const { fetchPicture } = web({ "https://pictures.example/wide.jpg": serving(jpeg, "image/jpeg") });
+    const out = await fetchPicture("https://pictures.example/wide.jpg");
+    expect(await new Bun.Image(out).metadata()).toMatchObject({ format: "jpeg", width: 1600, height: 400 });
+  });
+
+  test("is fetched a few at a time", async () => {
+    let busy = 0;
+    let most = 0;
+    const fetchPicture = createPictures(
+      {
+        resolve: async () => [PUBLIC],
+        get: async () => {
+          most = Math.max(most, ++busy);
+          await Bun.sleep(5);
+          busy -= 1;
+          return new Response(new Uint8Array(png(2, 2)));
+        },
+      },
+      "Kohaat/test",
+    );
+    await Promise.all(Array.from({ length: 12 }, () => fetchPicture("https://pictures.example/a.png")));
+    expect(most).toBe(4);
+  });
+
   test("is followed to where it has moved", async () => {
     const { fetchPicture, asked } = web({
       "https://pictures.example/old": to("/new"),
@@ -142,6 +168,11 @@ describe("what is not taken", () => {
   test("a host that cannot be found", async () => {
     const fetchPicture = createPictures({ resolve: async () => Promise.reject(new Error("ENOTFOUND")), get: async () => new Response() }, "Kohaat/test");
     expect(await refusal(fetchPicture("https://nowhere.example/a.png"))).toBe("unreachable");
+  });
+
+  test("nothing at all", async () => {
+    const { fetchPicture } = web({ "https://pictures.example/empty": serving(Buffer.alloc(0)) });
+    expect(await refusal(fetchPicture("https://pictures.example/empty"))).toBe("unreadable");
   });
 
   test("something that is not a picture", async () => {

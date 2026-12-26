@@ -129,7 +129,11 @@ export async function startApp(options: AppOptions): Promise<App> {
           : new Response("Expected a WebSocket upgrade", { status: 426 });
       }
       if (pathname.startsWith("/api/")) return api.handle(request, address);
-      if (pathname === MCP_PATH) return mcp(request);
+      if (pathname === MCP_PATH) {
+        // An assistant may wait on another site's picture: longer than the usual ten seconds.
+        server.timeout(request, 60);
+        return mcp(request);
+      }
       // Never the application itself: a program reading these expects an answer or none.
       if (pathname.startsWith("/oauth/") || pathname.startsWith("/.well-known/")) return oauth.handle(request);
       if (request.method !== "GET" && request.method !== "HEAD") {

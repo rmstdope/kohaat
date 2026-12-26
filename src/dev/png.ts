@@ -1,14 +1,6 @@
 /** Small PNG files for tests: every pixel the same RGBA colour. */
-import { crc32, deflateSync } from "node:zlib";
-
-function chunk(type: string, data: Buffer): Buffer {
-  const out = Buffer.alloc(12 + data.length);
-  out.writeUInt32BE(data.length, 0);
-  out.write(type, 4, "latin1");
-  data.copy(out, 8);
-  out.writeUInt32BE(crc32(out.subarray(4, 8 + data.length)), 8 + data.length);
-  return out;
-}
+import { deflateSync } from "node:zlib";
+import { chunk } from "../server/pictures";
 
 export function png(width: number, height: number, [r, g, b, a]: [number, number, number, number] = [200, 30, 30, 255]): Buffer {
   const header = Buffer.alloc(13);

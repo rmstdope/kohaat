@@ -217,7 +217,8 @@ export function createMcp({ accounts, connections, quizzes, revision, fetchPictu
           number: z.number().int().describe(words.picture.number),
           url: z.string().describe(words.picture.url),
         }),
-        annotations: overwrites,
+        // The one tool that reaches out to the web.
+        annotations: { ...overwrites, openWorldHint: true },
       },
       async ({ id, version, number, url }) =>
         change(async () => {
