@@ -1,15 +1,28 @@
 import { describe, expect, test } from "bun:test";
-import { nameHasWrapped } from "./topbarName";
+import { needsOwnLine } from "./topbarName";
 
-describe("whether the name in the bar is too long for the first line", () => {
+describe("whether the name in the bar is to have a line of its own", () => {
   const brand = { offsetTop: 16, offsetHeight: 28 };
+  const beside = { offsetTop: 18 };
+  const beneath = { offsetTop: 60 };
+  const short = { ...beside, offsetWidth: 85 };
+  const long = { ...beside, offsetWidth: 260 };
 
-  test("beside the brand it stays where it is", () => {
-    expect(nameHasWrapped(brand, { offsetTop: 18 })).toBe(false);
+  test("not while everything is on the first line", () => {
+    expect(needsOwnLine(brand, short, beside)).toBe(false);
+    expect(needsOwnLine(brand, long, beside)).toBe(false);
   });
 
-  test("wrapped beneath the brand it is to have a line of its own", () => {
-    expect(nameHasWrapped(brand, { offsetTop: 52 })).toBe(true);
+  test("when it has wrapped beneath the brand", () => {
+    expect(needsOwnLine(brand, { offsetTop: 52, offsetWidth: 85 }, beneath)).toBe(true);
+  });
+
+  test("when it is long and only \"Logga ut\" was pushed down", () => {
+    expect(needsOwnLine(brand, long, beneath)).toBe(true);
+  });
+
+  test("not when it is short and only \"Logga ut\" was pushed down", () => {
+    expect(needsOwnLine(brand, short, beneath)).toBe(false);
   });
 });
 

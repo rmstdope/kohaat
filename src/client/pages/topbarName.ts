@@ -1,8 +1,19 @@
 import { type RefObject, useLayoutEffect } from "react";
 
-/** Whether the name has been pushed off the first line, the one the brand is on. */
-export function nameHasWrapped(brand: { offsetTop: number; offsetHeight: number }, name: { offsetTop: number }): boolean {
-  return name.offsetTop >= brand.offsetTop + brand.offsetHeight;
+/** A name wider than this (10rem) is a long one. */
+const LONG_NAME_PX = 160;
+
+interface Box {
+  offsetTop: number;
+}
+
+/**
+ * Whether the name is too long for the first line of the bar, the one the brand is on: it has been
+ * pushed off that line itself, or it is long and has pushed "Logga ut" off. A short name stays put.
+ */
+export function needsOwnLine(brand: Box & { offsetHeight: number }, name: Box & { offsetWidth: number }, logout: Box): boolean {
+  const beneath = (box: Box) => box.offsetTop >= brand.offsetTop + brand.offsetHeight;
+  return beneath(name) || (beneath(logout) && name.offsetWidth > LONG_NAME_PX);
 }
 
 /**
@@ -11,16 +22,26 @@ export function nameHasWrapped(brand: { offsetTop: number; offsetHeight: number 
  */
 export function useNameLine(bar: RefObject<HTMLElement | null>, name: string | undefined, isAdmin: boolean | undefined): void {
   useLayoutEffect(() => {
+    const header = bar.current;
+    if (!header) return;
     const measure = () => {
-      const brand = bar.current?.querySelector<HTMLElement>(".brand");
-      const who = bar.current?.querySelector<HTMLElement>(".who");
-      if (!bar.current || !brand || !who) return;
+      const brand = header.querySelector<HTMLElement>(".brand");
+      const who = header.querySelector<HTMLElement>(".who");
+      const logout = header.querySelector<HTMLElement>("button");
+      if (!brand || !who || !logout) return;
       // Measured as it would lie by itself.
-      bar.current.classList.remove("name-own-line");
-      bar.current.classList.toggle("name-own-line", nameHasWrapped(brand, who));
+      header.classList.remove("name-own-line");
+      header.classList.toggle("name-own-line", needsOwnLine(brand, who, logout));
     };
     measure();
-    window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
+    // Only a new width can change the answer; the class itself changes the height.
+    let width = header.offsetWidth;
+    const observer = new ResizeObserver(() => {
+      if (header.offsetWidth === width) return;
+      width = header.offsetWidth;
+      measure();
+    });
+    observer.observe(header);
+    return () => observer.disconnect();
   }, [bar, name, isAdmin]);
 }
