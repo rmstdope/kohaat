@@ -492,7 +492,7 @@ export const texts = {
     update: {
       title: "Ändra quiz",
       description:
-        "Ändrar ett av dina quiz. Läs quizet först och skicka med dess version. Det som utelämnas är oförändrat. Skickas frågor med ersätter de alla frågor: ta med även dem som inte ändras. Bilder följer sina frågor. Lägg till eller byt bild med set_picture.",
+        "Ändrar ett av dina quiz. Läs quizet först och skicka med dess version. Det som utelämnas är oförändrat. Skickas frågor med ersätter de alla frågor: ta med även dem som inte ändras. Bilder följer sina frågor. Lägg till eller byt bild med set_picture. För att lägga till, ändra, ta bort eller flytta en enda fråga, använd add_question, update_question, remove_question eller move_question.",
       version: "Versionen från när du läste quizet.",
       previousNumber: "Frågans nummer när du läste quizet, så att bilden följer med. null för en ny fråga.",
     },
@@ -508,13 +508,33 @@ export const texts = {
       title: "Sluta dela quiz",
       description: "Slutar dela ett av dina quiz, så att det blir privat igen.",
     },
+    addQuestion: {
+      title: "Lägg till fråga",
+      description:
+        "Lägger till en fråga i ett av dina quiz, utan att de andra frågorna ändras. Läs quizet först och skicka med dess version; varje ändring ger en ny version.",
+      number: "Platsen den nya frågan ska få. Utelämnas den läggs frågan sist.",
+    },
+    updateQuestion: {
+      title: "Ändra fråga",
+      description:
+        "Ändrar en fråga i ett av dina quiz: text, svar, rätt svar eller svarstid. Det som utelämnas är oförändrat, liksom bilden och de andra frågorna. Skickas svar med ersätter de frågans alla svar. Läs quizet först och skicka med dess version; varje ändring ger en ny version.",
+    },
+    removeQuestion: {
+      title: "Ta bort fråga",
+      description:
+        "Tar bort en fråga och dess bild ur ett av dina quiz, utan att de andra frågorna ändras. Det går inte att ångra. Läs quizet först och skicka med dess version; varje ändring ger en ny version.",
+    },
+    moveQuestion: {
+      title: "Flytta fråga",
+      description:
+        "Flyttar en fråga, med sin bild, till en annan plats i ett av dina quiz. Läs quizet först och skicka med dess version; varje ändring ger en ny version.",
+      to: "Platsen frågan ska få.",
+    },
     picture: {
       title: "Sätt bild",
       description:
         "Sätter en bild på en fråga i ett av dina quiz, hämtad från en webbadress. Har frågan redan en bild byts den ut. Läs quizet först och skicka med dess version; varje ändring ger en ny version.",
-      number: "Frågans nummer när du läste quizet.",
       url: "Bildens egen https-adress, inte sidan den visas på. JPEG, PNG, WebP eller GIF, högst 15 MB.",
-      noQuestion: (number: number) => `Quizet har ingen fråga ${number}.`,
       tooMany: "För många bilder på kort tid. Vänta några minuter och försök igen.",
       refused: {
         address: "Adressen går inte att hämta från. Den måste börja med https:// och vara öppen på internet.",
@@ -523,6 +543,9 @@ export const texts = {
         unreadable: "Det på adressen är inte en bild som går att läsa. Använd JPEG, PNG, WebP eller GIF.",
       },
     },
+    questionNumber: "Frågans nummer när du läste quizet.",
+    noQuestion: (number: number) => `Quizet har ingen fråga ${number}.`,
+    noPlace: (number: number) => `Det finns ingen plats ${number} i quizet.`,
     quizTitle: `Titel, högst ${MAX_TITLE_LENGTH} tecken.`,
     quizDescription: `Beskrivning, högst ${MAX_DESCRIPTION_LENGTH} tecken.`,
     questions: `Frågorna i ordning, högst ${MAX_QUESTIONS}.`,
