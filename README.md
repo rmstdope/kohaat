@@ -20,7 +20,8 @@ answers on their phone. Runs at <https://kohaat.rmstdope.eu>.
   shares it with every creator. Only the creator and the admin can change it.
 - A creator can connect an **AI assistant** to their account, from "Mitt konto".
   Over [MCP](https://modelcontextprotocol.io) at `/mcp` it reads their quizzes and
-  shared ones, and creates, changes, deletes and shares their own. It puts pictures
+  shared ones, and creates, changes, deletes and shares their own; it can add,
+  change, remove or move a single question without sending the others. It puts pictures
   on their questions by giving a public `https` address: Kohaat fetches it (never
   from its own network), scales it, turns it into a JPEG and checks it like any
   other. Kohaat is its own OAuth authorization server for this; a new password

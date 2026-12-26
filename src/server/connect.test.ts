@@ -319,6 +319,10 @@ describe("reading", () => {
       ["create_quiz", "Skapa quiz", false],
       ["update_quiz", "Ändra quiz", false],
       ["delete_quiz", "Ta bort quiz", false],
+      ["add_question", "Lägg till fråga", false],
+      ["update_question", "Ändra fråga", false],
+      ["remove_question", "Ta bort fråga", false],
+      ["move_question", "Flytta fråga", false],
       ["set_picture", "Sätt bild", false],
       ["share_quiz", "Dela quiz", false],
       ["unshare_quiz", "Sluta dela quiz", false],
@@ -514,6 +518,10 @@ describe("changing", () => {
       [
         ["update_quiz", { id, version, title: "Kapat" }],
         ["set_picture", { id, version, number: 1, url: PICTURE_URL }],
+        ["add_question", { id, version, ...asked("Kapat?") }],
+        ["update_question", { id, version, number: 1, question: "Kapat?" }],
+        ["remove_question", { id, version, number: 1 }],
+        ["move_question", { id, version, number: 1, to: 1 }],
         ["delete_quiz", { id }],
         ["share_quiz", { id }],
         ["unshare_quiz", { id }],
@@ -544,8 +552,121 @@ describe("changing", () => {
     expect(await call(client, "create_quiz", { title: "Nytt" })).toEqual(refused);
     expect(await call(client, "update_quiz", { id, version, title: "Nytt" })).toEqual(refused);
     expect(await call(client, "set_picture", { id, version, number: 1, url: PICTURE_URL })).toEqual(refused);
+    expect(await call(client, "add_question", { id, version, ...asked("Nytt?") })).toEqual(refused);
+    expect(await call(client, "update_question", { id, version, number: 1, question: "Nytt?" })).toEqual(refused);
+    expect(await call(client, "remove_question", { id, version, number: 1 })).toEqual(refused);
+    expect(await call(client, "move_question", { id, version, number: 1, to: 1 })).toEqual(refused);
     for (const tool of ["delete_quiz", "share_quiz", "unshare_quiz"]) expect(await call(client, tool, { id })).toEqual(refused);
     expect((await listed(client)) as object[]).toEqual([expect.objectContaining({ title: "Julafton", shared: false })]);
+  });
+});
+
+describe("one question at a time", () => {
+  const first = { ...question, text: "Ett?", imageId: PICTURE };
+  const second = { ...question, text: "Två?", timeLimitSeconds: 60, imageId: "f".repeat(32) };
+  const third = { ...question, text: "Tre?" };
+
+  async function setUp(questions = [first, second, third]) {
+    const who = await as(maja);
+    const id = await makeQuiz(who, "Julafton", true, questions);
+    const client = await reader((await connect(who)).access_token);
+    const { version } = await read(client, id);
+    const run = (tool: string, args: Record<string, unknown>) => call(client, tool, { id, version, ...args });
+    const questionsNow = async () => (await stored(who, id)).questions;
+    return { who, id, client, version, run, questionsNow };
+  }
+
+  test("adds a question last, or at the place asked for", async () => {
+    const { who, id, client, run, questionsNow } = await setUp();
+    const added = JSON.parse((await run("add_question", asked("Sist?"))).text);
+    expect(added).toEqual({ id, title: "Julafton", number: 4, version: (await read(client, id)).version, questionCount: 4 });
+    const last = { text: "Sist?", answers: ["Rudolf", "Dasher"], correctIndex: 0, timeLimitSeconds: 20 };
+    expect(await questionsNow()).toEqual([first, second, third, last]);
+    const between = await call(client, "add_question", { id, version: added.version, number: 2, ...asked("Mellan?"), timeLimitSeconds: 10 });
+    expect(JSON.parse(between.text)).toMatchObject({ number: 2, questionCount: 5 });
+    expect(await questionsNow()).toEqual([first, { ...last, text: "Mellan?", timeLimitSeconds: 10 }, second, third, last]);
+    expect(await stored(who, id)).toMatchObject({ title: "Julafton", description: "Om julen" });
+    expect((await listed(client)) as object[]).toEqual([expect.objectContaining({ shared: true })]);
+  });
+
+  test("changes only what is given of one question, and its picture stays", async () => {
+    const { client, id, run, questionsNow } = await setUp();
+    const worded = JSON.parse((await run("update_question", { number: 2, question: "Andra?" })).text);
+    expect(worded).toMatchObject({ number: 2, questionCount: 3 });
+    expect(await questionsNow()).toEqual([first, { ...second, text: "Andra?" }, third]);
+    const answers = [
+      { text: "Nej", correct: false },
+      { text: "Kanske", correct: false },
+      { text: "Ja", correct: true },
+    ];
+    const answered = await call(client, "update_question", { id, version: worded.version, number: 2, answers, timeLimitSeconds: 30 });
+    expect(answered.isError).toBe(false);
+    const changed = { ...second, text: "Andra?", answers: ["Nej", "Kanske", "Ja"], correctIndex: 2, timeLimitSeconds: 30 };
+    expect(await questionsNow()).toEqual([first, changed, third]);
+  });
+
+  test("removes one question, also the last one left", async () => {
+    const { run, questionsNow } = await setUp();
+    const removed = JSON.parse((await run("remove_question", { number: 2 })).text);
+    expect(removed).toMatchObject({ number: 2, questionCount: 2 });
+    expect(await questionsNow()).toEqual([first, third]);
+    const only = await setUp([first]);
+    expect((await only.run("remove_question", { number: 1 })).isError).toBe(false);
+    expect(await only.questionsNow()).toEqual([]);
+  });
+
+  test("moves a question, with its picture, to another place", async () => {
+    const { client, id, run, questionsNow } = await setUp();
+    const down = JSON.parse((await run("move_question", { number: 1, to: 3 })).text);
+    expect(down).toMatchObject({ number: 3, questionCount: 3 });
+    expect(await questionsNow()).toEqual([second, third, first]);
+    expect((await call(client, "move_question", { id, version: down.version, number: 2, to: 1 })).isError).toBe(false);
+    expect(await questionsNow()).toEqual([third, second, first]);
+  });
+
+  test.each([
+    ["update_question", { number: 4, question: "Fyra?" }, "Quizet har ingen fråga 4."],
+    ["remove_question", { number: 0 }, "Quizet har ingen fråga 0."],
+    ["move_question", { number: 4, to: 1 }, "Quizet har ingen fråga 4."],
+    ["move_question", { number: 1, to: 4 }, "Det finns ingen plats 4 i quizet."],
+    ["add_question", { ...asked("Fem?"), number: 5 }, "Det finns ingen plats 5 i quizet."],
+    ["add_question", { ...asked("Ett?", null, [true, true]), number: 2 }, "Fråga 2 får bara ha ett rätt svar."],
+    ["update_question", { number: 3, answers: asked("", null, [true, true]).answers }, "Fråga 3 får bara ha ett rätt svar."],
+    ["update_question", { number: 3, question: " " }, "Fråga 3 saknar frågetext (högst 300 tecken)."],
+    ["update_question", { number: 2, timeLimitSeconds: 15 }, "Fråga 2 har en ogiltig tid."],
+  ])("%s with %o is refused, and nothing is changed", async (tool, args, text) => {
+    const { run, questionsNow } = await setUp();
+    expect(await run(tool, args)).toEqual({ isError: true, text });
+    expect(await questionsNow()).toEqual([first, second, third]);
+  });
+
+  test("no question is added to a full quiz", async () => {
+    const full = Array.from({ length: 100 }, () => third);
+    const { run, questionsNow } = await setUp(full);
+    expect(await run("add_question", asked("En till?"))).toEqual({ isError: true, text: "Ett quiz får ha högst 100 frågor." });
+    expect(await questionsNow()).toEqual(full);
+  });
+
+  test("a time left out of a change is not said to become the default", async () => {
+    const { client } = await setUp();
+    const { tools } = await client.listTools();
+    const schema = tools.find((tool) => tool.name === "update_question")!.inputSchema;
+    const { timeLimitSeconds } = schema.properties as Record<string, { description: string }>;
+    expect(timeLimitSeconds!.description).toBe("Sekunder att svara: 10, 20, 30, 60.");
+  });
+
+  test("not written over a change made since the quiz was read", async () => {
+    const { who, id, run, questionsNow } = await setUp();
+    await who.fetch(`/api/quizzes/${id}`, { method: "PUT", body: { title: "Ändrat", questions: [third] } });
+    for (const [tool, args] of [
+      ["add_question", asked("Ny?")],
+      ["update_question", { number: 1, question: "Ny?" }],
+      ["remove_question", { number: 1 }],
+      ["move_question", { number: 1, to: 1 }],
+    ] as const) {
+      expect(await run(tool, args)).toEqual({ isError: true, text: "Quizet har ändrats sedan du läste det. Läs det igen innan du ändrar det." });
+    }
+    expect(await questionsNow()).toEqual([third]);
   });
 });
 

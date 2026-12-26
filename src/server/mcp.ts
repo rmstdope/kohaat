@@ -65,6 +65,19 @@ const asQuestion = ({ question, answers, timeLimitSeconds = DEFAULT_TIME_LIMIT_S
   ...(imageId === undefined ? {} : { imageId }),
 });
 
+/** The question of that number, as the quiz was read. */
+function numbered(questions: Question[], number: number): Question {
+  const question = questions[number - 1];
+  if (!question) throw new Refused(words.noQuestion(number));
+  return question;
+}
+
+/** Puts a question in the list so that it gets that number. */
+function place(questions: Question[], number: number, question: Question): void {
+  if (number < 1 || number > questions.length + 1) throw new Refused(words.noPlace(number));
+  questions.splice(number - 1, 0, question);
+}
+
 /** The editor's rules, and its words for what breaks them. */
 function checked(title: string, description: string, questions: Question[], written: WrittenQuestion[] = []) {
   const result = validateQuiz({ title, description, questions });
@@ -105,6 +118,26 @@ export function createMcp({ accounts, connections, quizzes, revision, fetchPictu
       return quiz;
     };
     const quizId = z.number().int().describe(words.read.id);
+    /** What every tool that changes one question is told first. */
+    const oneQuestion = { id: quizId, version: z.string().describe(words.update.version) };
+    const questionNumber = z.number().int().describe(words.questionNumber);
+
+    /**
+     * Changes the list of questions of the creator's own quiz, as it was read. `edit` gives
+     * the number the question it touched has, and what the assistant wrote of its answers.
+     */
+    const editQuestions = (id: number, version: string, edit: (questions: Question[]) => { number: number; written?: WrittenQuestion }) =>
+      change(() => {
+        const quiz = own(id);
+        if (quiz.version !== version) throw new Refused(words.changed);
+        const questions = [...quiz.questions];
+        const { number, written } = edit(questions);
+        const writtenAt: WrittenQuestion[] = [];
+        if (written) writtenAt[number - 1] = written;
+        const input = checked(quiz.title, quiz.description, questions, writtenAt);
+        const saved = quizzes.update(id, input, user, version);
+        return { id, title: saved.title, number, version: saved.version, questionCount: saved.questions.length };
+      });
 
     const server = new McpServer({ name: "Kohaat", version: revision });
 
@@ -207,6 +240,85 @@ export function createMcp({ accounts, connections, quizzes, revision, fetchPictu
     );
 
     server.registerTool(
+      "add_question",
+      {
+        title: words.addQuestion.title,
+        description: words.addQuestion.description,
+        inputSchema: z.object({ ...oneQuestion, ...writtenQuestion.shape, number: z.number().int().optional().describe(words.addQuestion.number) }),
+        annotations: adds,
+      },
+      async ({ id, version, number, ...written }) =>
+        editQuestions(id, version, (questions) => {
+          const at = number ?? questions.length + 1;
+          place(questions, at, asQuestion(written));
+          return { number: at, written };
+        }),
+    );
+
+    server.registerTool(
+      "update_question",
+      {
+        title: words.updateQuestion.title,
+        description: words.updateQuestion.description,
+        // Nothing has a default here: what is left out stays as it is.
+        inputSchema: z.object({
+          ...oneQuestion,
+          number: questionNumber,
+          ...writtenQuestion.partial().shape,
+          timeLimitSeconds: z.number().optional().describe(words.updateQuestion.timeLimit),
+        }),
+        annotations: overwrites,
+      },
+      async ({ id, version, number, question, answers, timeLimitSeconds }) =>
+        editQuestions(id, version, (questions) => {
+          const previous = numbered(questions, number);
+          const written = answers && { question: question ?? previous.text, answers };
+          const rewritten = written && asQuestion(written);
+          questions[number - 1] = {
+            ...previous,
+            text: question ?? previous.text,
+            answers: rewritten?.answers ?? previous.answers,
+            correctIndex: rewritten?.correctIndex ?? previous.correctIndex,
+            timeLimitSeconds: timeLimitSeconds ?? previous.timeLimitSeconds,
+          };
+          return { number, written };
+        }),
+    );
+
+    server.registerTool(
+      "remove_question",
+      {
+        title: words.removeQuestion.title,
+        description: words.removeQuestion.description,
+        inputSchema: z.object({ ...oneQuestion, number: questionNumber }),
+        annotations: overwrites,
+      },
+      async ({ id, version, number }) =>
+        editQuestions(id, version, (questions) => {
+          numbered(questions, number);
+          questions.splice(number - 1, 1);
+          return { number };
+        }),
+    );
+
+    server.registerTool(
+      "move_question",
+      {
+        title: words.moveQuestion.title,
+        description: words.moveQuestion.description,
+        inputSchema: z.object({ ...oneQuestion, number: questionNumber, to: z.number().int().describe(words.moveQuestion.to) }),
+        annotations: adds,
+      },
+      async ({ id, version, number, to }) =>
+        editQuestions(id, version, (questions) => {
+          const moved = numbered(questions, number);
+          questions.splice(number - 1, 1);
+          place(questions, to, moved);
+          return { number: to };
+        }),
+    );
+
+    server.registerTool(
       "set_picture",
       {
         title: words.picture.title,
@@ -214,7 +326,7 @@ export function createMcp({ accounts, connections, quizzes, revision, fetchPictu
         inputSchema: z.object({
           id: quizId,
           version: z.string().describe(words.update.version),
-          number: z.number().int().describe(words.picture.number),
+          number: questionNumber,
           url: z.string().describe(words.picture.url),
         }),
         // The one tool that reaches out to the web.
@@ -224,7 +336,7 @@ export function createMcp({ accounts, connections, quizzes, revision, fetchPictu
         change(async () => {
           const quiz = own(id);
           if (quiz.version !== version) throw new Refused(words.changed);
-          if (!quiz.questions[number - 1]) throw new Refused(words.picture.noQuestion(number));
+          numbered(quiz.questions, number);
           if (!pictures.attempt(String(user.id), now())) throw new Refused(words.picture.tooMany);
           const imageId = await quizzes.saveImage(await fetchPicture(url));
           const questions = quiz.questions.map((question, index) => (index === number - 1 ? { ...question, imageId } : question));
