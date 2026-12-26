@@ -57,8 +57,9 @@ export function createMcp({ accounts, connections, quizzes, revision }: McpConte
           quiz = quizzes.get(id, user);
         } catch (error) {
           if (error instanceof HttpError && error.code === "not-found") return notFound;
+          // The assistant gets the message of what is thrown, so the real one stays here.
           console.error(error);
-          throw error;
+          throw new Error(texts.unknownError);
         }
         return answer({
           title: quiz.title,

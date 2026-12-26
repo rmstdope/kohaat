@@ -15,6 +15,8 @@ let server: {
   failing: string[];
   assistants: { id: number; name: string; connectedAt: number; lastUsedAt: number | null }[];
   posted: { path: string; body: unknown }[];
+  /** Who another tab has logged in as since the page was drawn. */
+  switchedTo?: string;
 };
 
 beforeAll(() => {
@@ -25,12 +27,13 @@ beforeAll(() => {
     const method = init?.method ?? "GET";
     if (init?.body) server.posted.push({ path, body: JSON.parse(String(init.body)) });
     if (server.failing.includes(path)) return Response.json({}, { status: 500 });
+    if (path === "/api/connect/t/allow" && server.switchedTo) return Response.json({ error: "account-changed" }, { status: 409 });
     const user = server.loggedIn ? { id: 1, name: "Karin", isAdmin: false } : null;
     if (path === "/api/me") return Response.json({ user, emailLogin: true });
     if (path === "/api/logout") server.loggedIn = false;
     if (path === "/api/status") return Response.json({ revision: "test", starts: 1 });
     if (path === "/api/connect/t") {
-      const account = user && { name: "Karin", email: "karin@example.com" };
+      const account = user && { name: "Karin", email: server.switchedTo ?? "karin@example.com" };
       return Response.json({ name: "ChatGPT", destination: "chatgpt.com", account });
     }
     if (path === "/api/account") {
@@ -138,6 +141,15 @@ describe("the page that asks, after a failure", () => {
     await visit("/connect/t");
     await press(texts.connect.allow);
     expect(server.posted).toContainEqual({ path: "/api/connect/t/allow", body: { account: "karin@example.com" } });
+  });
+
+  test("another account logged in meanwhile is shown, and can then be connected", async () => {
+    await visit("/connect/t");
+    server.switchedTo = "anna@example.com";
+    await press(texts.connect.allow);
+    expect(shown()).toContain("anna@example.com");
+    await press(texts.connect.allow);
+    expect(server.posted.at(-1)).toEqual({ path: "/api/connect/t/allow", body: { account: "anna@example.com" } });
   });
 
   test("when it cannot be read there is a way out", async () => {

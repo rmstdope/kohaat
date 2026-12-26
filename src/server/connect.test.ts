@@ -1,6 +1,6 @@
 /** An AI assistant connecting and reading, with the official MCP client doing the assistant's part. */
 import { Database } from "bun:sqlite";
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -338,6 +338,17 @@ describe("reading", () => {
     expect(await call(client, "read_quiz", { id: hidden })).toEqual({ isError: true, text: "Hittades inte." });
     await other.fetch(`/api/quizzes/${theirs}/shared`, { method: "PUT", body: { shared: false } });
     expect(await call(client, "read_quiz", { id: theirs })).toEqual({ isError: true, text: "Hittades inte." });
+
+    // What went wrong inside stays on the server.
+    const db = new Database(join(dataDir, "kohaat.sqlite"));
+    db.query("UPDATE quizzes SET questions = 'broken' WHERE id = ?").run(hidden);
+    db.close();
+    await who.fetch(`/api/quizzes/${theirs}`);
+    const logged = spyOn(console, "error").mockImplementation(() => {});
+    const again = await connect(other);
+    expect(await call(await reader(again.access_token), "read_quiz", { id: hidden })).toEqual({ isError: true, text: "Något gick fel. Försök igen." });
+    expect(logged).toHaveBeenCalled();
+    logged.mockRestore();
   });
 
   test("the administrator's assistant reads no more than anybody's", async () => {
