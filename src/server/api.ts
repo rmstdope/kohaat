@@ -3,13 +3,15 @@ import type { Status } from "../shared/status";
 import type { Accounts } from "./accounts";
 import { SESSION_LIFETIME_MS } from "./accounts";
 import { type GoogleConfig, authorizationUrl, challengeFor, exchangeCode } from "./google";
-import { HttpError, errorResponse, isCrossSite, json, readCookie, readJson } from "./http";
+import { HttpError, errorResponse, isCrossSite, isHttps, json, readCookie, readJson, siteOrigin } from "./http";
 import { ADVANCE_SECONDS, type CreatedGame, DEFAULT_GAME_SETTINGS, type GameInfo, type GameSettings, READING_SECONDS } from "../shared/protocol";
 import { TIME_LIMITS_SECONDS } from "../shared/quiz";
 import { isThemeId } from "../shared/themes";
 import { createAccountApi } from "./accountApi";
 import { createEmailApi } from "./emailApi";
+import type { Connections } from "./connections";
 import type { Games } from "./games";
+import type { OAuth } from "./oauth";
 import type { Quizzes } from "./quizzes";
 import { RateLimiter } from "./rateLimit";
 import type { Resets } from "./resets";
@@ -33,12 +35,8 @@ const PIN_WINDOW_MS = 5 * 60 * 1000;
 
 const secret = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64url");
 
-/** Caddy terminates TLS; plain HTTP only happens in local development. */
-const isHttps = (request: Request) => request.headers.get("X-Forwarded-Proto") === "https";
-
 /** Where Google is to send the person back: this same site. */
-const redirectUri = (request: Request) =>
-  `${isHttps(request) ? "https" : "http"}://${request.headers.get("Host")}/api/auth/google/callback`;
+const redirectUri = (request: Request) => `${siteOrigin(request)}/api/auth/google/callback`;
 
 function redirect(location: string, cookies: string[] = []): Response {
   const headers = new Headers({ Location: location, "Cache-Control": "no-store" });
@@ -75,6 +73,8 @@ export interface ApiContext {
   accounts: Accounts;
   quizzes: Quizzes;
   games: Games;
+  connections: Connections;
+  oauth: OAuth;
   status: Status;
   now: () => number;
   google?: GoogleConfig;
@@ -145,6 +145,7 @@ export function createApi(context: ApiContext): Api {
     endCookie: (request) => sessionCookie(request, "", 0),
     logOutScreens: (userId) => games.logOutScreens(userId),
     logOutHost: (userId) => games.logOutHost(userId),
+    connections: context.connections,
   });
   const email = createEmailApi({
     accounts,
@@ -252,6 +253,8 @@ export function createApi(context: ApiContext): Api {
       }
     }
 
+    const connectResponse = context.oauth.page(request, currentUser(request));
+    if (connectResponse) return connectResponse;
     const emailResponse = await email(request, address);
     if (emailResponse) return emailResponse;
     const accountResponse = await account(request, address);

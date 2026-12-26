@@ -1,0 +1,371 @@
+/** An AI assistant connecting and reading, with the official MCP client doing the assistant's part. */
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Client, type OAuthClientProvider, StreamableHTTPClientTransport, auth } from "@modelcontextprotocol/client";
+import { Browser, type Person, admin, loggedIn, maja, testGoogle } from "../dev/signIn";
+import type { AssistantConnection, ConnectRequest } from "../shared/api";
+import type { Quiz } from "../shared/quiz";
+import { type App, startApp } from "./app";
+import { challengeFor } from "./google";
+
+let dataDir: string;
+let app: App;
+let clock: number;
+
+beforeEach(async () => {
+  dataDir = mkdtempSync(join(tmpdir(), "kohaat-"));
+  clock = Date.now();
+  app = await startApp({ port: 0, dataDir, revision: "test", google: testGoogle, adminEmail: admin.email, now: () => clock });
+});
+
+afterEach(async () => {
+  await app.stop();
+  rmSync(dataDir, { recursive: true, force: true });
+});
+
+const as = (person: Person) => loggedIn(at("/"), person);
+/** By a loopback address, which is the one the client accepts without TLS. */
+const at = (path: string) => {
+  const url = new URL(path, app.url);
+  url.hostname = "127.0.0.1";
+  return url;
+};
+const location = (response: Response) => response.headers.get("Location")!;
+const CALLBACK = "https://chatgpt.com/connector/callback";
+const VERIFIER = "a-verifier-that-is-long-enough-to-be-one-0123456789";
+
+async function register(body: unknown = { client_name: "ChatGPT", redirect_uris: [CALLBACK] }): Promise<Response> {
+  return fetch(at("/oauth/register"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+}
+const clientId = async (body?: unknown) => ((await (await register(body)).json()) as { client_id: string }).client_id;
+
+function authorizeUrl(client: string, change: Record<string, string> = {}): string {
+  const query = new URLSearchParams({
+    response_type: "code",
+    client_id: client,
+    redirect_uri: CALLBACK,
+    code_challenge: challengeFor(VERIFIER),
+    code_challenge_method: "S256",
+    state: "xyz",
+    resource: at("/mcp").href,
+    ...change,
+  });
+  return `/oauth/authorize?${query}`;
+}
+
+/** The assistant sends the person here; gives the ticket the page that asks is opened with. */
+async function ticketFor(client: string, change: Record<string, string> = {}): Promise<string> {
+  const response = await fetch(at(authorizeUrl(client, change)), { redirect: "manual" });
+  expect(response.status).toBe(302);
+  return location(response).replace("/connect/", "");
+}
+
+const token = (body: Record<string, string>) => fetch(at("/oauth/token"), { method: "POST", body: new URLSearchParams(body) });
+
+interface Tokens {
+  access_token: string;
+  refresh_token: string;
+  expires_in: number;
+  token_type: string;
+}
+
+/** The whole way by hand: register, ask, allow, fetch the token. */
+async function connect(who: Browser, name = "ChatGPT"): Promise<Tokens> {
+  const client = await clientId({ client_name: name, redirect_uris: [CALLBACK] });
+  const ticket = await ticketFor(client);
+  const allowed = (await (await who.fetch(`/api/connect/${ticket}/allow`, { method: "POST", body: {} })).json()) as { redirectTo: string };
+  const code = new URL(allowed.redirectTo).searchParams.get("code")!;
+  const response = await token({ grant_type: "authorization_code", client_id: client, redirect_uri: CALLBACK, code, code_verifier: VERIFIER });
+  expect(response.status).toBe(200);
+  return (await response.json()) as Tokens;
+}
+
+async function reader(access: string, mode: "auto" | "legacy" = "auto"): Promise<Client> {
+  const client = new Client({ name: "test", version: "1" }, { versionNegotiation: { mode } });
+  await client.connect(new StreamableHTTPClientTransport(at("/mcp"), { requestInit: { headers: { Authorization: `Bearer ${access}` } } }));
+  return client;
+}
+
+async function call(client: Client, name: string, args: Record<string, unknown> = {}) {
+  const result = await client.callTool({ name, arguments: args });
+  const [first] = result.content as { text: string }[];
+  return { isError: result.isError === true, text: first!.text };
+}
+const listed = async (client: Client) => (JSON.parse((await call(client, "list_quizzes")).text) as { quizzes: unknown[] }).quizzes;
+
+const question = { text: "Vad heter tomtens första ren?", answers: ["Rudolf", "Dasher"], correctIndex: 0, timeLimitSeconds: 20 };
+
+async function makeQuiz(who: Browser, title: string, shared = false, questions = [question]): Promise<number> {
+  const created = await who.fetch("/api/quizzes", { method: "POST", body: { title, description: "Om julen", questions } });
+  const { quiz } = (await created.json()) as { quiz: Quiz };
+  if (shared) await who.fetch(`/api/quizzes/${quiz.id}/shared`, { method: "PUT", body: { shared: true } });
+  return quiz.id;
+}
+
+const assistants = async (who: Browser) =>
+  ((await (await who.fetch("/api/account/assistants")).json()) as { assistants: AssistantConnection[] }).assistants;
+
+describe("what an assistant finds out", () => {
+  test("a request without a token is sent to the metadata", async () => {
+    const response = await fetch(at("/mcp"), { method: "POST", body: "{}" });
+    expect(response.status).toBe(401);
+    const origin = at("/").origin;
+    expect(response.headers.get("WWW-Authenticate")).toBe(`Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource/mcp"`);
+    const resource = await (await fetch(at("/.well-known/oauth-protected-resource/mcp"))).json();
+    expect(resource).toMatchObject({ resource: `${origin}/mcp`, authorization_servers: [origin] });
+    const server = await (await fetch(at("/.well-known/oauth-authorization-server"))).json();
+    expect(server).toMatchObject({
+      issuer: origin,
+      authorization_endpoint: `${origin}/oauth/authorize`,
+      token_endpoint: `${origin}/oauth/token`,
+      registration_endpoint: `${origin}/oauth/register`,
+      code_challenge_methods_supported: ["S256"],
+      authorization_response_iss_parameter_supported: true,
+    });
+  });
+
+  test("an unknown well-known address is not the application", async () => {
+    expect((await fetch(at("/.well-known/openid-configuration"))).status).toBe(404);
+  });
+
+  test("a bad token says that it is bad", async () => {
+    const response = await fetch(at("/mcp"), { method: "POST", headers: { Authorization: "Bearer nonsense" }, body: "{}" });
+    expect(response.status).toBe(401);
+    expect(response.headers.get("WWW-Authenticate")).toContain('error="invalid_token"');
+  });
+});
+
+describe("registering", () => {
+  test.each([
+    ["https://chatgpt.com/cb", 201],
+    ["http://localhost:4000/callback", 201],
+    ["http://127.0.0.1/", 201],
+    ["cursor://anysphere.cursor-mcp/oauth/callback", 201],
+    ["http://evil.example/cb", 400],
+    ["javascript:alert(1)", 400],
+    ["data:text/html,hi", 400],
+    ["https://chatgpt.com/cb#part", 400],
+    ["not an address", 400],
+  ])("%s answers %i", async (uri, status) => {
+    expect((await register({ redirect_uris: [uri] })).status).toBe(status);
+  });
+
+  test("needs an address to go back to", async () => {
+    expect((await register({ redirect_uris: [] })).status).toBe(400);
+    expect((await register("nonsense")).status).toBe(400);
+  });
+});
+
+describe("the page that asks", () => {
+  test("shows the assistant's name, where one goes back, and who is logged in", async () => {
+    const ticket = await ticketFor(await clientId());
+    const asked = async (who: Browser) => (await (await who.fetch(`/api/connect/${ticket}`)).json()) as ConnectRequest;
+    expect(await asked(new Browser(app.url))).toEqual({ name: "ChatGPT", destination: "chatgpt.com", account: null });
+    expect(await asked(await as(maja))).toEqual({ name: "ChatGPT", destination: "chatgpt.com", account: { name: "Maja", email: maja.email } });
+  });
+
+  test("a program on this computer, on any port, and without a name", async () => {
+    const client = await clientId({ redirect_uris: ["http://localhost:3000/callback"] });
+    const ticket = await ticketFor(client, { redirect_uri: "http://localhost:51234/callback" });
+    const asked = await (await fetch(at(`/api/connect/${ticket}`))).json();
+    expect(asked).toEqual({ name: null, destination: null, account: null });
+  });
+
+  test.each([
+    ["an unknown client", { client_id: "nonsense" }],
+    ["another address than the registered", { redirect_uri: "https://evil.example/cb" }],
+    ["no PKCE", { code_challenge: "" }],
+    ["plain PKCE", { code_challenge_method: "plain" }],
+    ["another response type", { response_type: "token" }],
+    ["another resource", { resource: "https://elsewhere.example/mcp" }],
+  ])("a wrong link (%s) sends nobody anywhere", async (_, change) => {
+    const response = await fetch(at(authorizeUrl(await clientId(), change as Record<string, string>)), { redirect: "manual" });
+    expect(location(response)).toBe("/connect?error=link");
+  });
+
+  test("a ticket is used once, and not after an hour, and cannot be made up", async () => {
+    const who = await as(maja);
+    const client = await clientId();
+    const used = await ticketFor(client);
+    expect((await who.fetch(`/api/connect/${used}/allow`, { method: "POST", body: {} })).status).toBe(200);
+    const again = await who.fetch(`/api/connect/${used}/allow`, { method: "POST", body: {} });
+    expect(await again.json()).toEqual({ error: "connect-late" });
+    expect((await who.fetch(`/api/connect/${used}`)).status).toBe(404);
+
+    const old = await ticketFor(client);
+    clock += 60 * 60 * 1000;
+    expect((await who.fetch(`/api/connect/${old}`)).status).toBe(404);
+    expect((await who.fetch("/api/connect/made.up")).status).toBe(404);
+    const fresh = await ticketFor(client);
+    expect((await who.fetch(`/api/connect/${fresh}x`)).status).toBe(404);
+  });
+
+  test("allowing needs a login, and no other site may do it", async () => {
+    const ticket = await ticketFor(await clientId());
+    expect((await new Browser(app.url).fetch(`/api/connect/${ticket}/allow`, { method: "POST", body: {} })).status).toBe(401);
+    const who = await as(maja);
+    const crossSite = await who.fetch(`/api/connect/${ticket}/allow`, { method: "POST", body: {}, headers: { Origin: "https://evil.example" } });
+    expect(crossSite.status).toBe(403);
+  });
+
+  test("\"Avbryt\" connects nothing and leads back", async () => {
+    const who = await as(maja);
+    const ticket = await ticketFor(await clientId());
+    const answer = (await (await who.fetch(`/api/connect/${ticket}/deny`, { method: "POST", body: {} })).json()) as { redirectTo: string };
+    const back = new URL(answer.redirectTo);
+    expect(back.origin + back.pathname).toBe(CALLBACK);
+    expect(Object.fromEntries(back.searchParams)).toEqual({ error: "access_denied", state: "xyz", iss: at("/").origin });
+    expect(await assistants(who)).toEqual([]);
+  });
+
+  test("the page is not to be framed", async () => {
+    const response = await fetch(at("/connect/abc"));
+    expect(response.headers.get("Content-Security-Policy")).toBe("frame-ancestors 'none'");
+  });
+});
+
+describe("tokens", () => {
+  test("the official client finds its way in by itself", async () => {
+    const who = await as(maja);
+    let saved: unknown;
+    let information: unknown;
+    let verifier = "";
+    let sentTo: URL | undefined;
+    const provider = {
+      redirectUrl: "http://localhost:8976/callback",
+      clientMetadata: { client_name: "Claude Code", redirect_uris: ["http://localhost:8976/callback"] },
+      clientInformation: () => information,
+      saveClientInformation: (value: unknown) => void (information = value),
+      tokens: () => saved,
+      saveTokens: (value: unknown) => void (saved = value),
+      redirectToAuthorization: (url: URL) => void (sentTo = url),
+      saveCodeVerifier: (value: string) => void (verifier = value),
+      codeVerifier: () => verifier,
+    } as unknown as OAuthClientProvider;
+
+    expect(await auth(provider, { serverUrl: at("/mcp") })).toBe("REDIRECT");
+    const asked = await fetch(sentTo!, { redirect: "manual" });
+    const ticket = location(asked).replace("/connect/", "");
+    const allowed = (await (await who.fetch(`/api/connect/${ticket}/allow`, { method: "POST", body: {} })).json()) as { redirectTo: string };
+    const back = new URL(allowed.redirectTo).searchParams;
+    expect(await auth(provider, { serverUrl: at("/mcp"), authorizationCode: back.get("code")!, iss: back.get("iss")! })).toBe("AUTHORIZED");
+    const client = await reader((saved as { access_token: string }).access_token);
+    expect(await listed(client)).toEqual([]);
+    expect((await assistants(who)).map((a) => a.name)).toEqual(["Claude Code"]);
+  });
+
+  test("the access token is renewed with the refresh token", async () => {
+    const who = await as(maja);
+    const client = await clientId();
+    const ticket = await ticketFor(client);
+    const allowed = (await (await who.fetch(`/api/connect/${ticket}/allow`, { method: "POST", body: {} })).json()) as { redirectTo: string };
+    const code = new URL(allowed.redirectTo).searchParams.get("code")!;
+    const exchange = { grant_type: "authorization_code", client_id: client, redirect_uri: CALLBACK, code, code_verifier: VERIFIER };
+    const first = (await (await token(exchange)).json()) as Tokens;
+    expect(first).toMatchObject({ token_type: "Bearer", expires_in: 3600 });
+    expect(await (await token(exchange)).json()).toEqual({ error: "invalid_grant" });
+    const renewed = await token({ grant_type: "refresh_token", client_id: client, refresh_token: first.refresh_token });
+    expect(renewed.status).toBe(200);
+    expect(renewed.headers.get("Cache-Control")).toBe("no-store");
+  });
+
+  test.each([
+    [{ grant_type: "password" }, "unsupported_grant_type"],
+    [{ grant_type: "refresh_token" }, "invalid_request"],
+    [{ grant_type: "refresh_token", client_id: "c", refresh_token: "nonsense" }, "invalid_grant"],
+  ])("%j is refused with %s", async (body, error) => {
+    const response = await token(body as Record<string, string>);
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error });
+  });
+});
+
+describe("reading", () => {
+  test.each(["auto", "legacy"] as const)("the tools, over the %s protocol", async (mode) => {
+    const who = await as(maja);
+    const client = await reader((await connect(who)).access_token, mode);
+    const { tools } = await client.listTools();
+    expect(tools.map((tool) => [tool.name, tool.title])).toEqual([
+      ["list_quizzes", "Lista quiz"],
+      ["read_quiz", "Läs quiz"],
+    ]);
+    expect(tools.every((tool) => tool.annotations?.readOnlyHint === true)).toBe(true);
+    expect(client.getServerVersion()?.name).toBe("Kohaat");
+    expect(await listed(client)).toEqual([]);
+  });
+
+  test("one's own and others' shared, and nothing else", async () => {
+    const who = await as(maja);
+    const other = await as({ email: "anna@example.com", name: "Anna Ek", given_name: "Anna" });
+    const own = await makeQuiz(who, "Julafton");
+    const theirs = await makeQuiz(other, "Julquiz", true);
+    const hidden = await makeQuiz(other, "Hemligt");
+    const client = await reader((await connect(who)).access_token);
+    expect(await listed(client)).toEqual([
+      { id: own, title: "Julafton", questionCount: 1, own: true, shared: false },
+      { id: theirs, title: "Julquiz", questionCount: 1, own: false, madeBy: "Anna" },
+    ]);
+    const image = "0123456789abcdef0123456789abcdef";
+    const pictured = await makeQuiz(who, "Bilder", false, [{ ...question, imageId: image } as typeof question]);
+    expect(JSON.parse((await call(client, "read_quiz", { id: pictured })).text)).toEqual({
+      title: "Bilder",
+      description: "Om julen",
+      questions: [
+        {
+          question: question.text,
+          answers: [
+            { text: "Rudolf", correct: true },
+            { text: "Dasher", correct: false },
+          ],
+          timeLimitSeconds: 20,
+          hasPicture: true,
+        },
+      ],
+    });
+    expect(await call(client, "read_quiz", { id: hidden })).toEqual({ isError: true, text: "Hittades inte." });
+    await other.fetch(`/api/quizzes/${theirs}/shared`, { method: "PUT", body: { shared: false } });
+    expect(await call(client, "read_quiz", { id: theirs })).toEqual({ isError: true, text: "Hittades inte." });
+  });
+
+  test("the administrator's assistant reads no more than anybody's", async () => {
+    const hidden = await makeQuiz(await as(maja), "Hemligt");
+    const client = await reader((await connect(await as(admin))).access_token);
+    expect(await listed(client)).toEqual([]);
+    expect((await call(client, "read_quiz", { id: hidden })).isError).toBe(true);
+  });
+});
+
+describe("on the account's own page", () => {
+  test("listed with when it was last used, and gone at once when disconnected", async () => {
+    const who = await as(maja);
+    const tokens = await connect(who);
+    const client = await reader(tokens.access_token);
+    await client.listTools();
+    const [before] = await assistants(who);
+    expect(before).toEqual({ id: before!.id, name: "ChatGPT", connectedAt: clock, lastUsedAt: null });
+    clock += 1000;
+    await listed(client);
+    expect((await assistants(who))[0]!.lastUsedAt).toBe(clock);
+
+    const response = await who.fetch(`/api/account/assistants/${before!.id}`, { method: "DELETE" });
+    expect(response.status).toBe(200);
+    expect(await assistants(who)).toEqual([]);
+    expect(client.callTool({ name: "list_quizzes", arguments: {} })).rejects.toThrow();
+  });
+
+  test("logging out keeps it, deleting the account ends it", async () => {
+    const who = await as(maja);
+    const tokens = await connect(who);
+    await who.fetch("/api/logout", { method: "POST", body: {} });
+    await reader(tokens.access_token);
+    const again = await as(maja);
+    await again.fetch("/api/account", { method: "DELETE" });
+    expect(reader(tokens.access_token)).rejects.toThrow();
+  });
+
+  test("needs a login", async () => {
+    expect((await fetch(at("/api/account/assistants"))).status).toBe(401);
+  });
+});

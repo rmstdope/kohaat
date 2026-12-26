@@ -3,12 +3,15 @@ import { join, normalize } from "node:path";
 import type { Status } from "../shared/status";
 import { Accounts } from "./accounts";
 import { MAX_IMPORT_BYTES, createApi } from "./api";
+import { Connections } from "./connections";
 import { openDatabase, recordStart } from "./db";
 import { PIN_LENGTH } from "../shared/protocol";
 import type { GoogleConfig } from "./google";
 import { Games, type SocketData } from "./games";
 import { clientAddress, isCrossSite } from "./http";
 import type { Mailer } from "./mail";
+import { createMcp } from "./mcp";
+import { MCP_PATH, createOAuth } from "./oauth";
 import { Quizzes } from "./quizzes";
 import { Resets } from "./resets";
 import { SendLimit } from "./sendLimit";
@@ -57,6 +60,9 @@ export async function startApp(options: AppOptions): Promise<App> {
   const sendLimit = new SendLimit();
   const signups = new Signups(db, accounts, options.mailer, now, sendLimit);
   const resets = new Resets(accounts, options.mailer, now, sendLimit);
+  const connections = new Connections(db, accounts, now);
+  const oauth = createOAuth({ accounts, connections, now });
+  const mcp = createMcp({ accounts, connections, quizzes, revision: options.revision });
   signups.sweep();
   const sweeping = setInterval(() => {
     signups.sweep();
@@ -66,6 +72,8 @@ export async function startApp(options: AppOptions): Promise<App> {
     accounts,
     quizzes,
     games,
+    connections,
+    oauth,
     status,
     now,
     google: options.google,
@@ -117,12 +125,20 @@ export async function startApp(options: AppOptions): Promise<App> {
           : new Response("Expected a WebSocket upgrade", { status: 426 });
       }
       if (pathname.startsWith("/api/")) return api.handle(request, address);
+      if (pathname === MCP_PATH) return mcp(request);
+      // Never the application itself: a program reading these expects an answer or none.
+      if (pathname.startsWith("/oauth/") || pathname.startsWith("/.well-known/")) return oauth.handle(request);
       if (request.method !== "GET" && request.method !== "HEAD") {
         return new Response("Method not allowed", { status: 405 });
       }
-      return options.staticDir
-        ? serveStatic(options.staticDir, pathname)
+      const response = options.staticDir
+        ? await serveStatic(options.staticDir, pathname)
         : new Response("Not found", { status: 404 });
+      // Nobody may put the page that asks inside their own, to have it pressed unseen.
+      if (pathname === "/connect" || pathname.startsWith("/connect/")) {
+        response.headers.set("Content-Security-Policy", "frame-ancestors 'none'");
+      }
+      return response;
     },
     websocket: {
       open: (socket) => games.opened(socket),

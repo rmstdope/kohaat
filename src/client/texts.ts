@@ -393,6 +393,19 @@ export const texts = {
     alone: "Ingen annan har något konto än.",
   },
 
+  /** What an AI assistant is told Kohaat can do. */
+  mcp: {
+    list: {
+      title: "Lista quiz",
+      description: "Listar dina quiz i Kohaat och dem som andra har delat.",
+    },
+    read: {
+      title: "Läs quiz",
+      description: "Läser ett quiz: titel, beskrivning, frågor, svar, vilka svar som är rätt, svarstid och om frågan har en bild.",
+      id: "Quizets id, från listan.",
+    },
+  },
+
   errors: {
     "bad-request": "Förfrågan var felaktig.",
     unauthorized: "Du behöver logga in.",

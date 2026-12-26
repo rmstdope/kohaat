@@ -59,12 +59,14 @@ export class Connections {
   }
 
   /** Trades a code, once, for a new connection's tokens. */
-  redeem(code: string, request: { clientId: string; redirectUri: string; verifier: string }): Tokens | undefined {
+  redeem(code: string, request: { clientId: string; redirectUri: string | null; verifier: string }): Tokens | undefined {
     const key = hashToken(code);
     const grant = this.codes.get(key);
     this.codes.delete(key);
     if (!grant || grant.expiresAt <= this.now()) return undefined;
-    if (grant.clientId !== request.clientId || grant.redirectUri !== request.redirectUri) return undefined;
+    if (grant.clientId !== request.clientId) return undefined;
+    // OAuth 2.1 no longer asks for the address here; one that is sent has to be the same.
+    if (request.redirectUri !== null && request.redirectUri !== grant.redirectUri) return undefined;
     if (challengeFor(request.verifier) !== grant.challenge) return undefined;
     if (this.accounts.passwordHash(grant.userId) !== grant.passwordHash) return undefined;
     return this.db.transaction(() => {
