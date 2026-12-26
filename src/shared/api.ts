@@ -34,6 +34,8 @@ export interface AssistantConnection {
   /** Milliseconds. */
   connectedAt: number;
   lastUsedAt: number | null;
+  /** False for one let in while assistants could only read. */
+  canChange: boolean;
 }
 
 /** What the page that asks shows. */
@@ -60,6 +62,7 @@ export type ApiErrorCode =
   | "rate-limited"
   | "cannot-delete-self"
   | "quiz-invalid"
+  | "quiz-changed"
   | "image-invalid"
   | "image-too-large"
   | "import-invalid"

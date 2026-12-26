@@ -1,5 +1,5 @@
 import type { Database } from "bun:sqlite";
-import { mkdirSync, readdirSync, statSync, unlinkSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, statSync, unlinkSync, utimesSync } from "node:fs";
 import { join } from "node:path";
 import type { User } from "../shared/api";
 import {
@@ -79,6 +79,7 @@ export class Quizzes {
       ownerName: row.owner_name,
       canEdit: canEdit(row, user),
       updatedAt: row.updated_at,
+      version: versionOf(row),
     };
   }
 
@@ -90,9 +91,12 @@ export class Quizzes {
     return this.get(id, user);
   }
 
-  update(id: number, input: unknown, user: User): Quiz {
-    this.requireEditable(id, user);
+  /** With `seen`, the version the caller read: nothing is saved if the content is another now. */
+  update(id: number, input: unknown, user: User, seen?: string): Quiz {
+    const row = this.requireEditable(id, user);
     const quiz = this.validated(input);
+    if (seen !== undefined && seen !== versionOf(row)) throw new HttpError(409, "quiz-changed");
+    this.keepDropped(row, quiz.questions);
     this.db
       .query("UPDATE quizzes SET title = ?, description = ?, questions = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?")
       .run(quiz.title, quiz.description, JSON.stringify(quiz.questions), id);
@@ -100,7 +104,7 @@ export class Quizzes {
   }
 
   delete(id: number, user: User): void {
-    this.requireEditable(id, user);
+    this.keepDropped(this.requireEditable(id, user), []);
     this.db.query("DELETE FROM quizzes WHERE id = ?").run(id);
   }
 
@@ -195,6 +199,19 @@ export class Quizzes {
     return join(this.imageDir, `${id}.jpg`);
   }
 
+  /**
+   * A picture that leaves a quiz gets a new day before it is collected: an editor
+   * may still show it, and can save it again.
+   */
+  private keepDropped(row: QuizRow, questions: Question[]): void {
+    const kept = new Set(questions.map((question) => question.imageId));
+    const now = new Date();
+    for (const { imageId } of JSON.parse(row.questions) as Question[]) {
+      if (!imageId || kept.has(imageId) || !existsSync(this.imagePath(imageId))) continue;
+      utimesSync(this.imagePath(imageId), now, now);
+    }
+  }
+
   /** A quiz the user may not see is answered like one that does not exist. */
   private row(id: number, user: User): QuizRow {
     const row = this.db.query(`${SELECT} WHERE quizzes.id = ?`).get(id) as QuizRow | null;
@@ -213,6 +230,10 @@ export class Quizzes {
     if (!result.ok) throw new HttpError(400, "quiz-invalid");
     return result.quiz;
   }
+}
+
+function versionOf({ title, description, questions }: QuizRow): string {
+  return new Bun.CryptoHasher("sha256").update(JSON.stringify([title, description, questions])).digest("base64url");
 }
 
 function canEdit(row: QuizRow, user: User): boolean {

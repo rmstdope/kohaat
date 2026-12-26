@@ -307,3 +307,46 @@ describe("export and import", () => {
     expect(readdirSync(join(dataDir, "images"))).toEqual([]);
   });
 });
+
+describe("saving over a change made elsewhere", () => {
+  test("a save that names the version it saw is refused once the content has changed", async () => {
+    const maja = await userClient("Maja");
+    const { quiz } = (await maja.request("POST", "/api/quizzes", sample())).body;
+    const path = `/api/quizzes/${quiz.id}`;
+
+    const first = await maja.request("PUT", path, { ...sample({ title: "Ett" }), version: quiz.version });
+    expect(first.status).toBe(200);
+    expect(first.body.quiz.version).not.toBe(quiz.version);
+
+    const stale = await maja.request("PUT", path, { ...sample({ title: "Två" }), version: quiz.version });
+    expect(stale.status).toBe(409);
+    expect(stale.body).toEqual({ error: "quiz-changed" });
+    expect((await maja.request("GET", path)).body.quiz.title).toBe("Ett");
+
+    // Without a version it is saved over.
+    expect((await maja.request("PUT", path, sample({ title: "Två" }))).status).toBe(200);
+  });
+
+  test("sharing is not a change to the content", async () => {
+    const maja = await userClient("Maja");
+    const { quiz } = (await maja.request("POST", "/api/quizzes", sample())).body;
+    await maja.request("PUT", `/api/quizzes/${quiz.id}/shared`, { shared: true });
+    expect((await maja.request("PUT", `/api/quizzes/${quiz.id}`, { ...sample(), version: quiz.version })).status).toBe(200);
+  });
+
+  test.each(["deleted", "changed"])("a picture dropped when the quiz was %s is kept for a day from then", async (how) => {
+    const maja = await userClient("Maja");
+    const imageId = (await maja.upload(jpeg)).body.imageId;
+    const pictured = sample({ questions: [{ ...sample().questions[0]!, imageId }] });
+    const { quiz } = (await maja.request("POST", "/api/quizzes", pictured)).body;
+    const longAgo = new Date(clock - 3 * 24 * 60 * 60 * 1000);
+    utimesSync(join(dataDir, "images", `${imageId}.jpg`), longAgo, longAgo);
+
+    if (how === "deleted") await maja.request("DELETE", `/api/quizzes/${quiz.id}`);
+    else await maja.request("PUT", `/api/quizzes/${quiz.id}`, sample());
+    await app.stop();
+    app = await start();
+
+    expect(readdirSync(join(dataDir, "images"))).toEqual([`${imageId}.jpg`]);
+  });
+});

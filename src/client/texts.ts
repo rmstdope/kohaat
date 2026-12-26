@@ -1,4 +1,15 @@
 import type { ApiErrorCode } from "../shared/api";
+import {
+  DEFAULT_TIME_LIMIT_SECONDS,
+  MAX_ANSWERS,
+  MAX_ANSWER_LENGTH,
+  MAX_DESCRIPTION_LENGTH,
+  MAX_QUESTIONS,
+  MAX_QUESTION_LENGTH,
+  MAX_TITLE_LENGTH,
+  MIN_ANSWERS,
+  TIME_LIMITS_SECONDS,
+} from "../shared/quiz";
 import type { ThemeId } from "../shared/themes";
 
 /** ", och 3 av dem är delade", as far as there is anything shared to say. */
@@ -233,7 +244,7 @@ export const texts = {
       },
       {
         title: "När du ansluter en AI-assistent",
-        body: "Assistenten läser dina quiz och dem som andra har delat, med namnet på den som har gjort dem. Det den läser skickas till företaget bakom den, och där gäller deras regler. Kohaat sparar assistentens namn, när du anslöt den och när den användes senast, tills du kopplar från den.",
+        body: "Assistenten läser dina quiz och dem som andra har delat, med namnet på den som har gjort dem. Den kan också skapa, ändra, ta bort och dela dina quiz. När den delar ett quiz ser andra vem som har gjort det, precis som när du delar det själv. Det den läser skickas till företaget bakom den, och där gäller deras regler. Kohaat sparar assistentens namn, vad den får göra, när du anslöt den och när den användes senast, tills du kopplar från den.",
       },
       {
         title: "Vad de används till",
@@ -319,6 +330,12 @@ export const texts = {
     unsaved: "Osparade ändringar",
     back: "Tillbaka till alla quiz",
     confirmLeave: "Du har osparade ändringar. Vill du lämna sidan ändå?",
+    changedElsewhere:
+      "Quizet har ändrats på ett annat ställe sedan du öppnade det. Om du sparar försvinner de ändringarna. Om du hämtar det nya försvinner det du har skrivit här.",
+    takeNew: "Hämta det nya",
+    saveAnyway: "Spara ändå",
+    goneElsewhere: "Quizet har tagits bort på ett annat ställe. Det du har skrivit finns bara här.",
+    saveAsNew: "Spara som nytt quiz",
     problems: {
       title: "Quizet behöver en titel (högst 100 tecken).",
       description: "Beskrivningen får vara högst 500 tecken.",
@@ -364,11 +381,11 @@ export const texts = {
     },
     assistants: {
       label: "AI-assistenter",
-      intro: "Låt en AI-assistent läsa dina quiz.",
+      intro: "Låt en AI-assistent läsa och ändra dina quiz.",
       connect: "Anslut",
       show: "Visa",
       count: (count: number) => (count === 1 ? "1 anslutning" : `${count} anslutningar`),
-      about: "Claude, ChatGPT och andra AI-assistenter kan läsa dina quiz och dem som andra har delat, men inte ändra något.",
+      about: "Claude, ChatGPT och andra AI-assistenter kan skapa, ändra, dela och ta bort dina quiz, och läsa dem som andra har delat.",
       copyStep: "Kopiera adressen till Kohaat:",
       copy: "Kopiera",
       copied: "Kopierad",
@@ -376,14 +393,18 @@ export const texts = {
       addStep: "Lägg till adressen i din AI-assistent. Leta i inställningarna efter connector, app eller MCP-server.",
       allowStep: "Logga in på Kohaat när assistenten ber om det, och tryck på Tillåt.",
       close: "Stäng",
-      connected: "De här kan läsa dina quiz och dem som andra har delat, men inte ändra något.",
+      connected: "De här kan läsa och ändra dina quiz, och läsa dem som andra har delat.",
+      /** When none of them can change anything. */
+      connectedReading: "De här kan läsa dina quiz och dem som andra har delat.",
+      onlyReads: "Kan bara läsa. Anslut den igen för att den ska kunna ändra.",
       since: (date: string) => `Ansluten ${date}.`,
       usedToday: "Användes senast i dag.",
       used: (date: string) => `Användes senast ${date}.`,
       unused: "Inte använd än.",
       disconnect: "Koppla från",
       disconnecting: "Kopplar från …",
-      disconnected: (name: string) => `${name} kan inte längre läsa dina quiz.`,
+      disconnected: (name: string, couldChange: boolean) =>
+        couldChange ? `${name} kan inte längre läsa eller ändra dina quiz.` : `${name} kan inte längre läsa dina quiz.`,
       more: "Anslut en till",
       unnamed: "Okänd assistent",
     },
@@ -426,13 +447,18 @@ export const texts = {
     alone: "Ingen annan har något konto än.",
   },
 
-  /** The page that asks whether an AI assistant may read, and what leads to it. */
+  /** The page that asks whether an AI assistant may read and change, and what leads to it. */
   connect: {
-    title: (name: string) => `Låt ${name} läsa dina quiz?`,
+    title: (name: string) => `Låt ${name} läsa och ändra dina quiz?`,
     can: (name: string) => `${name} kan:`,
-    canDo: ["läsa dina quiz, med frågor och rätta svar", "läsa quiz som andra har delat"],
+    canDo: [
+      "läsa dina quiz, med frågor och rätta svar",
+      "läsa quiz som andra har delat",
+      "skapa, ändra och ta bort dina quiz",
+      "dela dina quiz med andra, och sluta dela dem",
+    ],
     cannot: (name: string) => `${name} kan inte:`,
-    cannotDo: ["ändra eller ta bort något", "starta spel eller ändra ditt konto"],
+    cannotDo: ["ändra quiz som andra har gjort", "starta spel eller ändra ditt konto"],
     /** Where one is sent back to stands between the two halves. */
     back: ["Du skickas tillbaka till ", ". Tillåt bara om det var du som började ansluta därifrån."],
     thisComputer: "ett program på den här datorn",
@@ -459,6 +485,40 @@ export const texts = {
       description: "Läser ett quiz: titel, beskrivning, frågor, svar, vilka svar som är rätt, svarstid och om frågan har en bild.",
       id: "Quizets id, från listan.",
     },
+    create: {
+      title: "Skapa quiz",
+      description: "Skapar ett nytt quiz bland dina. Det är privat tills det delas.",
+    },
+    update: {
+      title: "Ändra quiz",
+      description:
+        "Ändrar ett av dina quiz. Läs quizet först och skicka med dess version. Det som utelämnas är oförändrat. Skickas frågor med ersätter de alla frågor: ta med även dem som inte ändras. Bilder följer sina frågor. Du kan inte lägga till eller byta bild.",
+      version: "Versionen från när du läste quizet.",
+      previousNumber: "Frågans nummer när du läste quizet, så att bilden följer med. null för en ny fråga.",
+    },
+    remove: {
+      title: "Ta bort quiz",
+      description: "Tar bort ett av dina quiz för gott. Det går inte att ångra, så fråga personen innan du gör det.",
+    },
+    share: {
+      title: "Dela quiz",
+      description: "Delar ett av dina quiz: alla som skapar quiz kan se, spela och exportera det, och ser vem som har gjort det.",
+    },
+    unshare: {
+      title: "Sluta dela quiz",
+      description: "Slutar dela ett av dina quiz, så att det blir privat igen.",
+    },
+    quizTitle: `Titel, högst ${MAX_TITLE_LENGTH} tecken.`,
+    quizDescription: `Beskrivning, högst ${MAX_DESCRIPTION_LENGTH} tecken.`,
+    questions: `Frågorna i ordning, högst ${MAX_QUESTIONS}.`,
+    question: `Frågetext, högst ${MAX_QUESTION_LENGTH} tecken.`,
+    answers: `${MIN_ANSWERS} till ${MAX_ANSWERS} svar, vart och ett högst ${MAX_ANSWER_LENGTH} tecken. Exakt ett är rätt.`,
+    timeLimit: `Sekunder att svara: ${TIME_LIMITS_SECONDS.join(", ")}. ${DEFAULT_TIME_LIMIT_SECONDS} om inget anges.`,
+    readOnly: "Du får bara läsa dina quiz. Anslut Kohaat igen och tryck på Tillåt, så kan du ändra dem.",
+    notYours: "Du kan bara ändra dina egna quiz.",
+    changed: "Quizet har ändrats sedan du läste det. Läs det igen innan du ändrar det.",
+    onlyOneCorrect: (number: number) => `Fråga ${number} får bara ha ett rätt svar.`,
+    noSuchQuestion: (number: number, previous: number) => `Fråga ${number}: det fanns ingen fråga ${previous} i quizet du läste.`,
   },
 
   errors: {
@@ -469,6 +529,7 @@ export const texts = {
     "rate-limited": "För många försök. Vänta några minuter och försök igen.",
     "cannot-delete-self": "Du kan inte ta bort ditt eget konto.",
     "quiz-invalid": "Quizet kunde inte sparas. Kontrollera innehållet.",
+    "quiz-changed": "Quizet har ändrats på ett annat ställe.",
     "image-invalid": "Bilden kunde inte läsas.",
     "image-too-large": "Bilden är för stor.",
     "import-invalid": "Filen är inte ett giltigt Kohaat-quiz.",

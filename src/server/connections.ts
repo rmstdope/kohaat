@@ -1,6 +1,7 @@
 /**
  * The AI assistants a creator has let in. A connection lasts until it is disconnected, the
- * password changes or the account is deleted. It reads with a short-lived access token and
+ * password changes or the account is deleted. Those let in before assistants could change
+ * anything can still only read. It works with a short-lived access token and
  * gets new ones with a refresh token, which is replaced every time; only hashes are stored.
  *
  * The codes that start a connection are kept in memory: a restart ends them, and the
@@ -70,8 +71,11 @@ export class Connections {
     if (challengeFor(request.verifier) !== grant.challenge) return undefined;
     if (this.accounts.passwordHash(grant.userId) !== grant.passwordHash) return undefined;
     return this.db.transaction(() => {
+      // The same client id is all there is to tell that it is the same assistant (two
+      // installations that register alike share it): its line that could only read is replaced.
+      this.db.query("DELETE FROM connections WHERE user_id = ? AND client_id = ? AND can_change = 0").run(grant.userId, grant.clientId);
       const { id } = this.db
-        .query("INSERT INTO connections (user_id, client_id, name, created_at) VALUES (?, ?, ?, ?) RETURNING id")
+        .query("INSERT INTO connections (user_id, client_id, name, created_at, can_change) VALUES (?, ?, ?, ?, 1) RETURNING id")
         .get(grant.userId, grant.clientId, grant.name, this.now()) as { id: number };
       return this.issueTokens(id);
     })();
@@ -97,15 +101,17 @@ export class Connections {
     })();
   }
 
-  /** Whose connection an access token belongs to. */
-  authenticate(token: string): { connectionId: number; userId: number; clientId: string; expiresAt: number } | undefined {
+  /** Whose connection an access token belongs to, and what it may do. */
+  authenticate(token: string): { connectionId: number; userId: number; clientId: string; expiresAt: number; canChange: boolean } | undefined {
     const row = this.db
       .query(
-        `SELECT connections.id, user_id, client_id, expires_at FROM connection_tokens JOIN connections ON connections.id = connection_id
-         WHERE token_hash = ? AND kind = 'access' AND expires_at > ?`,
+        `SELECT connections.id, user_id, client_id, can_change, expires_at FROM connection_tokens
+         JOIN connections ON connections.id = connection_id WHERE token_hash = ? AND kind = 'access' AND expires_at > ?`,
       )
-      .get(hashToken(token), this.now()) as { id: number; user_id: number; client_id: string; expires_at: number } | null;
-    return row ? { connectionId: row.id, userId: row.user_id, clientId: row.client_id, expiresAt: row.expires_at } : undefined;
+      .get(hashToken(token), this.now()) as { id: number; user_id: number; client_id: string; can_change: number; expires_at: number } | null;
+    if (!row) return undefined;
+    const { id: connectionId, user_id: userId, client_id: clientId, expires_at: expiresAt, can_change } = row;
+    return { connectionId, userId, clientId, expiresAt, canChange: can_change === 1 };
   }
 
   used(connectionId: number): void {
@@ -114,12 +120,13 @@ export class Connections {
 
   /** The newest first. */
   list(userId: number): AssistantConnection[] {
-    return this.db
+    const rows = this.db
       .query(
-        `SELECT id, name, created_at AS connectedAt, last_used_at AS lastUsedAt FROM connections
+        `SELECT id, name, created_at AS connectedAt, last_used_at AS lastUsedAt, can_change AS canChange FROM connections
          WHERE user_id = ? ORDER BY created_at DESC, id DESC`,
       )
-      .all(userId) as AssistantConnection[];
+      .all(userId) as (Omit<AssistantConnection, "canChange"> & { canChange: number })[];
+    return rows.map((row) => ({ ...row, canChange: row.canChange === 1 }));
   }
 
   disconnect(userId: number, id: number): void {

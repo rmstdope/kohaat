@@ -102,12 +102,13 @@ export function AssistantsRow(props: AssistantsRowProps) {
           <h2 id="account-assistants">{words.label}</h2>
           <Alert text={props.assistantsError} />
           <Notice text={disconnected} />
-          <p className="account-value">{words.connected}</p>
+          <p className="account-value">{assistants.some((assistant) => assistant.canChange) ? words.connected : words.connectedReading}</p>
           {assistants.map((assistant) => (
             <div key={assistant.id} className="connection">
               <div>
                 <strong id={`assistant-${assistant.id}`}>{assistantName(assistant)}</strong>
                 <span className="muted small-text">{history(assistant, props.now)}</span>
+                {!assistant.canChange && <span className="small-text only-reads">{words.onlyReads}</span>}
               </div>
               <button
                 type="button"

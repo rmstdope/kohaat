@@ -91,6 +91,11 @@ const migrations: string[][] = [
        used_at INTEGER
      ) STRICT`,
   ],
+  [
+    // An assistant let in while it could only read stays so. The previous release
+    // inserts without the column, and it asked only about reading.
+    `ALTER TABLE connections ADD COLUMN can_change INTEGER NOT NULL DEFAULT 0`,
+  ],
 ];
 
 export function openDatabase(dataDir: string): Database {

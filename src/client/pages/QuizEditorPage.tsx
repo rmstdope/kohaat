@@ -11,12 +11,12 @@ import {
   type Question,
   type Quiz,
   type QuizInput,
-  type QuizProblem,
   TIME_LIMITS_SECONDS,
   newQuestion,
   validateQuiz,
 } from "../../shared/quiz";
 import { ApiError, api, errorMessage } from "../api";
+import { describeProblem } from "../describeProblem";
 import { imageUrl, uploadImage } from "../image";
 import { texts } from "../texts";
 import { QuizGone } from "./QuizGone";
@@ -38,11 +38,6 @@ const toInput = (draft: Draft): QuizInput => ({
 });
 const serialize = (draft: Draft) => JSON.stringify(toInput(draft));
 
-function describeProblem(problem: QuizProblem): string {
-  const problems = texts.editor.problems;
-  return "question" in problem ? problems[problem.field](problem.question + 1) : problems[problem.field];
-}
-
 export function QuizEditorPage() {
   const { quizId } = useParams();
   const navigate = useNavigate();
@@ -52,6 +47,22 @@ export function QuizEditorPage() {
   const [error, setError] = useState<string>();
   const [saving, setSaving] = useState(false);
   const [gone, setGone] = useState(false);
+  /** The content the screen was read or saved from. */
+  const [version, setVersion] = useState<string>();
+  /** A save found the quiz changed, or deleted, elsewhere. */
+  const [ask, setAsk] = useState<"changed" | "gone">();
+  const askButton = useRef<HTMLButtonElement>(null);
+  const saveButton = useRef<HTMLButtonElement>(null);
+  /** The question has been taken away: the focus goes back to "Spara" once it is there. */
+  const backToSave = useRef(false);
+
+  const load = (quiz: Quiz) => {
+    const loaded: Draft = { title: quiz.title, description: quiz.description, questions: quiz.questions.map(withKey) };
+    setDraft(loaded);
+    setSavedState(serialize(loaded));
+    setVersion(quiz.version);
+    setReadOnly(!quiz.canEdit);
+  };
 
   useEffect(() => {
     if (quizId === undefined) {
@@ -61,12 +72,7 @@ export function QuizEditorPage() {
       return;
     }
     api<{ quiz: Quiz }>("GET", `/api/quizzes/${quizId}`)
-      .then(({ quiz }) => {
-        const loaded: Draft = { title: quiz.title, description: quiz.description, questions: quiz.questions.map(withKey) };
-        setDraft(loaded);
-        setSavedState(serialize(loaded));
-        setReadOnly(!quiz.canEdit);
-      })
+      .then(({ quiz }) => load(quiz))
       .catch((caught) => {
         if (caught instanceof ApiError && caught.code === "not-found") setGone(true);
         else setError(errorMessage(caught));
@@ -81,6 +87,27 @@ export function QuizEditorPage() {
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
+
+  useEffect(() => {
+    if (saving) return;
+    if (ask) askButton.current?.focus();
+    else if (backToSave.current) {
+      backToSave.current = false;
+      saveButton.current?.focus();
+    }
+  }, [ask, saving]);
+
+  useEffect(() => {
+    if (!ask || saving) return;
+    const dismiss = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      backToSave.current = true;
+      setAsk(undefined);
+      setError(undefined);
+    };
+    window.addEventListener("keydown", dismiss);
+    return () => window.removeEventListener("keydown", dismiss);
+  }, [ask, saving]);
 
   if (gone) return <QuizGone />;
 
@@ -110,23 +137,82 @@ export function QuizEditorPage() {
     setQuestions(questions);
   };
 
-  const save = async () => {
+  /** What is on the screen, if it may be saved; otherwise what is wrong is said. */
+  const valid = (): QuizInput | undefined => {
     setError(undefined);
     const checked = validateQuiz(toInput(draft));
-    if (!checked.ok) {
-      setError(describeProblem(checked.problem));
+    if (checked.ok) return checked.quiz;
+    setError(describeProblem(checked.problem));
+    return undefined;
+  };
+
+  /** Takes the question away after something else went wrong. */
+  const fail = (caught: unknown) => {
+    backToSave.current = true;
+    setAsk(undefined);
+    setError(errorMessage(caught));
+  };
+
+  /** What a save or a fetch of a stored quiz failed with. */
+  const failStored = (caught: unknown) => {
+    const code = caught instanceof ApiError ? caught.code : undefined;
+    if (code === "quiz-changed") setAsk("changed");
+    else if (code === "not-found") setAsk("gone");
+    else fail(caught);
+  };
+
+  const create = async (input: QuizInput) => {
+    const { quiz } = await api<{ quiz: Quiz }>("POST", "/api/quizzes", input);
+    setSavedState(serialize(draft));
+    setVersion(quiz.version);
+    setAsk(undefined);
+    void navigate(`/quizzes/${quiz.id}`, { replace: true });
+  };
+
+  /** `over` saves also when the quiz has been changed elsewhere. */
+  const save = async (over = false) => {
+    const input = valid();
+    if (!input) {
+      if (ask) backToSave.current = true;
+      setAsk(undefined);
       return;
     }
     setSaving(true);
     try {
       if (quizId === undefined) {
-        const { quiz } = await api<{ quiz: Quiz }>("POST", "/api/quizzes", checked.quiz);
-        setSavedState(serialize(draft));
-        void navigate(`/quizzes/${quiz.id}`, { replace: true });
+        await create(input);
       } else {
-        await api("PUT", `/api/quizzes/${quizId}`, checked.quiz);
+        const { quiz } = await api<{ quiz: Quiz }>("PUT", `/api/quizzes/${quizId}`, over ? input : { ...input, version });
         setSavedState(serialize(draft));
+        setVersion(quiz.version);
+        setAsk(undefined);
       }
+    } catch (caught) {
+      failStored(caught);
+    }
+    setSaving(false);
+  };
+
+  /** "Hämta det nya": the stored quiz takes the place of what is on the screen. */
+  const takeNew = async () => {
+    setError(undefined);
+    setSaving(true);
+    try {
+      load((await api<{ quiz: Quiz }>("GET", `/api/quizzes/${quizId}`)).quiz);
+      setAsk(undefined);
+    } catch (caught) {
+      failStored(caught);
+    }
+    setSaving(false);
+  };
+
+  /** The quiz is gone: what is on the screen becomes a new one. It stays asked until that works. */
+  const saveAsNew = async () => {
+    const input = valid();
+    if (!input) return;
+    setSaving(true);
+    try {
+      await create(input);
     } catch (caught) {
       setError(errorMessage(caught));
     }
@@ -199,19 +285,38 @@ export function QuizEditorPage() {
             + {texts.editor.addQuestion}
           </button>
 
-          <div className="savebar">
+          <div className={ask ? "savebar asking" : "savebar"}>
             {error ? (
               <span className="error grow" role="alert">
                 {error}
+              </span>
+            ) : ask ? (
+              <span key={ask} className={ask === "gone" ? "error grow" : "grow"} role="alert">
+                {ask === "gone" ? texts.editor.goneElsewhere : texts.editor.changedElsewhere}
               </span>
             ) : (
               <span className="muted grow" role="status">
                 {dirty ? texts.editor.unsaved : texts.editor.saved}
               </span>
             )}
-            <button type="button" disabled={saving || !dirty} onClick={() => void save()}>
-              {saving ? texts.editor.saving : texts.editor.save}
-            </button>
+            {ask === "changed" ? (
+              <>
+                <button key="take" ref={askButton} type="button" className="quiet" disabled={saving} onClick={() => void takeNew()}>
+                  {texts.editor.takeNew}
+                </button>
+                <button key="over" type="button" className="quiet danger" disabled={saving} onClick={() => void save(true)}>
+                  {texts.editor.saveAnyway}
+                </button>
+              </>
+            ) : ask === "gone" ? (
+              <button key="new" ref={askButton} type="button" disabled={saving} onClick={() => void saveAsNew()}>
+                {texts.editor.saveAsNew}
+              </button>
+            ) : (
+              <button key="save" ref={saveButton} type="button" disabled={saving || !dirty} onClick={() => void save()}>
+                {saving ? texts.editor.saving : texts.editor.save}
+              </button>
+            )}
           </div>
         </>
       )}

@@ -39,8 +39,8 @@ test("a code gives tokens once, and the connection is listed from then on", () =
   const code = connections.issueCode(grant());
   expect(connections.list(userId)).toEqual([]);
   const tokens = redeem(code)!;
-  expect(connections.list(userId)).toEqual([{ id: expect.any(Number), name: "ChatGPT", connectedAt: now, lastUsedAt: null }]);
-  expect(connections.authenticate(tokens.access)).toMatchObject({ userId });
+  expect(connections.list(userId)).toEqual([{ id: expect.any(Number), name: "ChatGPT", connectedAt: now, lastUsedAt: null, canChange: true }]);
+  expect(connections.authenticate(tokens.access)).toMatchObject({ userId, canChange: true });
   expect(redeem(code)).toBeUndefined();
 });
 
@@ -137,4 +137,39 @@ test("signing up again replaces the password and disconnects; a first password c
   expect(connections.list(userId)).toHaveLength(1);
   await withPassword("hemligt-nog-2");
   expect(connections.list(userId)).toEqual([]);
+});
+
+/** A connection as the release that could only read left it. */
+const onlyReading = () => {
+  const tokens = connect();
+  db.run("UPDATE connections SET can_change = 0");
+  return tokens;
+};
+
+test("a connection from before stays one that only reads, also with new tokens", () => {
+  const old = onlyReading();
+  expect(connections.list(userId)[0]!.canChange).toBe(false);
+  expect(connections.authenticate(connections.refresh(old.refresh, "client-1")!.access)).toMatchObject({ canChange: false });
+});
+
+test("connecting the same assistant again takes the place of the one that only reads", () => {
+  const old = onlyReading();
+  const again = connect();
+  expect(connections.list(userId)).toEqual([expect.objectContaining({ canChange: true })]);
+  expect(connections.authenticate(old.access)).toBeUndefined();
+  expect(connections.authenticate(again.access)).toMatchObject({ canChange: true });
+});
+
+test("another assistant leaves the old one, and so does another person", () => {
+  onlyReading();
+  redeem(connections.issueCode({ ...grant(), clientId: "client-2" }), { clientId: "client-2" });
+  const other = accounts.signIn({ sub: "2", email: "olle@example.com", fullName: "Olle Ek", firstName: "Olle" }).user.id;
+  redeem(connections.issueCode({ ...grant(), userId: other }));
+  expect(connections.list(userId).map((c) => c.canChange)).toEqual([true, false]);
+});
+
+test("one that can change is not replaced by connecting again", () => {
+  connect();
+  connect();
+  expect(connections.list(userId)).toHaveLength(2);
 });

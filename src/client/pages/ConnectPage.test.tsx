@@ -23,8 +23,9 @@ const text = (html: string) => html.replace(/<[^>]+>/g, "|").replace(/\|+/g, "|"
 
 test("the page that asks: what the assistant can and cannot do, where one goes back, and who one is", () => {
   expect(text(render())).toBe(
-    "|Kohaat|Låt ChatGPT läsa dina quiz?|ChatGPT kan:|✓|läsa dina quiz, med frågor och rätta svar|✓|läsa quiz som andra har delat|" +
-      "ChatGPT kan inte:|✕|ändra eller ta bort något|✕|starta spel eller ändra ditt konto|" +
+    "|Kohaat|Låt ChatGPT läsa och ändra dina quiz?|ChatGPT kan:|✓|läsa dina quiz, med frågor och rätta svar|✓|läsa quiz som andra har delat|" +
+      "✓|skapa, ändra och ta bort dina quiz|✓|dela dina quiz med andra, och sluta dela dem|" +
+      "ChatGPT kan inte:|✕|ändra quiz som andra har gjort|✕|starta spel eller ändra ditt konto|" +
       "Du skickas tillbaka till |chatgpt.com|. Tillåt bara om det var du som började ansluta därifrån.|" +
       "Du är inloggad som Karin (karin@example.com). |Byt konto|Tillåt|Avbryt|Du kan koppla från när du vill, i Mitt konto.|",
   );
@@ -33,7 +34,7 @@ test("the page that asks: what the assistant can and cannot do, where one goes b
 
 test("a program on this computer, and one without a name", () => {
   const html = render({ destination: null, name: null });
-  expect(text(html)).toContain("|Låt Okänd assistent läsa dina quiz?|");
+  expect(text(html)).toContain("|Låt Okänd assistent läsa och ändra dina quiz?|");
   expect(text(html)).toContain("|Du skickas tillbaka till |ett program på den här datorn|. Tillåt bara");
 });
 
@@ -44,7 +45,7 @@ test("while it is allowed nothing can be pressed", () => {
 });
 
 test("that could not be saved is said under the heading", () => {
-  expect(text(render({ error: texts.unknownError }))).toContain("|Låt ChatGPT läsa dina quiz?|Något gick fel. Försök igen.|ChatGPT kan:|");
+  expect(text(render({ error: texts.unknownError }))).toContain("|Låt ChatGPT läsa och ändra dina quiz?|Något gick fel. Försök igen.|ChatGPT kan:|");
 });
 
 test.each([

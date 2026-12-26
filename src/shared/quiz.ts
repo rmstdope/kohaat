@@ -40,6 +40,8 @@ export interface Quiz extends QuizInput {
   ownerName: string | null;
   canEdit: boolean;
   updatedAt: string;
+  /** Names the content: it is another one when anything but the sharing has changed. */
+  version: string;
 }
 
 export interface QuizSummary {

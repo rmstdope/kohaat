@@ -9,7 +9,7 @@ import { texts } from "../texts";
 type Answer = "allow" | "deny";
 type Pressed = Answer | "switch";
 
-/** Where an AI assistant sends a person: may it read their quizzes? */
+/** Where an AI assistant sends a person: may it read and change their quizzes? */
 export function ConnectPage() {
   const { ticket } = useParams();
   const [params] = useSearchParams();
