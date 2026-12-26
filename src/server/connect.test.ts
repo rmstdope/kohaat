@@ -366,7 +366,7 @@ describe("on the account's own page", () => {
     const client = await reader(tokens.access_token);
     await client.listTools();
     const [before] = await assistants(who);
-    expect(before).toEqual({ id: before!.id, name: "ChatGPT", connectedAt: clock, lastUsedAt: null });
+    expect(before).toEqual({ id: before!.id, name: "ChatGPT", connectedAt: clock, lastUsedAt: null, canChange: true });
     clock += 1000;
     await listed(client);
     expect((await assistants(who))[0]!.lastUsedAt).toBe(clock);
