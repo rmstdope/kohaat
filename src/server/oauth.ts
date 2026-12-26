@@ -246,7 +246,7 @@ export function createOAuth({ accounts, connections, now }: OAuthContext) {
     },
 
     /** The page that asks, under /api/connect/. Undefined when the request is not one of these. */
-    page(request: Request, user: User | undefined): Response | undefined {
+    async page(request: Request, user: User | undefined): Promise<Response | undefined> {
       const { pathname } = new URL(request.url);
       const match = /^\/api\/connect\/([^/]+)(\/allow|\/deny)?$/.exec(pathname);
       if (!match) return undefined;
@@ -262,6 +262,10 @@ export function createOAuth({ accounts, connections, now }: OAuthContext) {
       }
       if (request.method !== "POST" || !answer) return undefined;
       if (!user) throw new HttpError(401, "unauthorized");
+      const { account } = await readJson(request);
+      // Another tab may have logged in as somebody else since the page was drawn.
+      if (answer === "/allow" && account !== accounts.details(user.id).email) throw new HttpError(409, "account-changed");
+      // Opened after the body is read, so that two answers at once cannot both pass.
       const ticket = open(signed!);
       const issuer = siteOrigin(request);
       const { clientId, redirectUri, challenge } = ticket;

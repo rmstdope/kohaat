@@ -7,6 +7,7 @@ import { forgetConnect, saveConnect } from "../connectDraft";
 import { texts } from "../texts";
 
 type Answer = "allow" | "deny";
+type Pressed = Answer | "switch";
 
 /** Where an AI assistant sends a person: may it read their quizzes? */
 export function ConnectPage() {
@@ -18,7 +19,12 @@ export function ConnectPage() {
   const [failed, setFailed] = useState<"late" | "link" | undefined>(ticket ? undefined : params.get("error") === "link" ? "link" : "late");
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState<Answer>();
-  const allowRef = useRef<HTMLButtonElement>(null);
+  const [pressed, setPressed] = useState<Pressed>("allow");
+  const buttons = {
+    allow: useRef<HTMLButtonElement>(null),
+    deny: useRef<HTMLButtonElement>(null),
+    switch: useRef<HTMLButtonElement>(null),
+  };
 
   const fail = (caught: unknown): boolean => {
     if (!(caught instanceof ApiError) || caught.code !== "connect-late") return false;
@@ -34,8 +40,7 @@ export function ConnectPage() {
     void navigate("/login", { replace: true });
   };
 
-  useEffect(() => {
-    if (!ticket) return;
+  const read = () =>
     api<ConnectRequest>("GET", `/api/connect/${ticket}`).then(
       ({ account, ...asked }) => {
         if (!account) return void logIn(asked.name);
@@ -46,37 +51,56 @@ export function ConnectPage() {
         if (!fail(caught)) setError(errorMessage(caught));
       },
     );
+
+  useEffect(() => {
+    if (ticket) void read();
   }, [ticket]);
 
   // After a failure the focus is on the button that was pressed.
   useEffect(() => {
-    if (error && !busy) allowRef.current?.focus();
+    if (error && !busy) buttons[pressed].current?.focus();
   }, [error, busy]);
 
   if (failed) return <ConnectFailed why={failed} />;
   if (!request) {
     return (
       <main className="centered" role="status">
-        {error ? <p className="error">{error}</p> : texts.loading}
+        {error ? (
+          <>
+            <p className="error">{error}</p>
+            <p>
+              <Link to="/">{texts.connect.toStart}</Link>
+            </p>
+          </>
+        ) : (
+          texts.loading
+        )}
       </main>
     );
   }
 
   const answer = async (choice: Answer) => {
+    setPressed(choice);
     setBusy(choice);
     setError(undefined);
     try {
-      const { redirectTo } = await api<{ redirectTo: string }>("POST", `/api/connect/${ticket}/${choice}`, {});
+      // The account shown is the one to be connected, or none is.
+      const shown = { account: request.account.email };
+      const { redirectTo } = await api<{ redirectTo: string }>("POST", `/api/connect/${ticket}/${choice}`, shown);
       // The buttons stay as they are: the page is left, or a program takes over.
       window.location.assign(redirectTo);
     } catch (caught) {
       if (caught instanceof ApiError && caught.code === "unauthorized") return void logIn(request.name);
       if (!fail(caught)) setError(errorMessage(caught));
+      // Another tab may have logged in as somebody else: then show who it is now.
+      if (caught instanceof ApiError && caught.code === "account-changed") await read();
       setBusy(undefined);
     }
   };
 
   const switchAccount = async () => {
+    setPressed("switch");
+    setError(undefined);
     saveConnect({ ticket: ticket!, name: request.name }, Date.now());
     try {
       await logout(() => void navigate("/login"));
@@ -91,7 +115,7 @@ export function ConnectPage() {
       {...request}
       busy={busy}
       error={error}
-      allowRef={allowRef}
+      buttonRefs={buttons}
       onAllow={() => void answer("allow")}
       onDeny={() => void answer("deny")}
       onSwitch={() => void switchAccount()}
@@ -106,14 +130,14 @@ interface ConnectViewProps {
   account: { name: string; email: string };
   busy?: Answer;
   error?: string;
-  allowRef?: Ref<HTMLButtonElement>;
+  buttonRefs?: Record<Pressed, Ref<HTMLButtonElement>>;
   onAllow(): void;
   onDeny(): void;
   onSwitch(): void;
 }
 
 export function ConnectView(props: ConnectViewProps) {
-  const { destination, account, busy, error, allowRef } = props;
+  const { destination, account, busy, error, buttonRefs } = props;
   const words = texts.connect;
   const name = props.name ?? texts.account.assistants.unnamed;
   const [before, after] = words.back;
@@ -149,15 +173,15 @@ export function ConnectView(props: ConnectViewProps) {
         </p>
         <p className="muted small-text address">
           {words.loggedInAs(account.name, account.email)}
-          <button type="button" className="linkish" disabled={busy !== undefined} onClick={props.onSwitch}>
+          <button type="button" ref={buttonRefs?.switch} className="linkish" disabled={busy !== undefined} onClick={props.onSwitch}>
             {words.switchAccount}
           </button>
         </p>
         <div className="row">
-          <button type="button" ref={allowRef} autoFocus disabled={busy !== undefined} onClick={props.onAllow}>
+          <button type="button" ref={buttonRefs?.allow} autoFocus disabled={busy !== undefined} onClick={props.onAllow}>
             {busy === "allow" ? words.allowing : words.allow}
           </button>
-          <button type="button" className="quiet" disabled={busy !== undefined} onClick={props.onDeny}>
+          <button type="button" ref={buttonRefs?.deny} className="quiet" disabled={busy !== undefined} onClick={props.onDeny}>
             {words.cancel}
           </button>
         </div>

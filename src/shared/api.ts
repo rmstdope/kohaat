@@ -75,7 +75,8 @@ export type ApiErrorCode =
   | "signup-gone"
   | "reset-gone"
   | "reset-late"
-  | "connect-late";
+  | "connect-late"
+  | "account-changed";
 
 /** Who is logged in, and whether an account can be made with email here. */
 export interface MeResponse {

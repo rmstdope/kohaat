@@ -253,7 +253,7 @@ export function createApi(context: ApiContext): Api {
       }
     }
 
-    const connectResponse = context.oauth.page(request, currentUser(request));
+    const connectResponse = await context.oauth.page(request, currentUser(request));
     if (connectResponse) return connectResponse;
     const emailResponse = await email(request, address);
     if (emailResponse) return emailResponse;

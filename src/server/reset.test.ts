@@ -237,7 +237,10 @@ describe("the new password", () => {
     const stillIn = browser("10.0.0.51");
     await post(stillIn, "login", { email: karin.email, password: karin.password });
 
-    expect((await save(who)).status).toBe(200);
+    const saved = await save(who);
+    expect(saved.status).toBe(200);
+    // No assistant was connected to this account.
+    expect(await saved.json()).toEqual({ disconnected: false });
     expect(await me(who)).toMatchObject({ name: "Karin" });
     for (const other of [first, google, stillIn]) expect((await other.fetch("/api/quizzes")).status).toBe(401);
     expect(await errorOf(await logIn())).toBe("login-failed");

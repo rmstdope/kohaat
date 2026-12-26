@@ -1,4 +1,5 @@
 /** An AI assistant connecting and reading, with the official MCP client doing the assistant's part. */
+import { Database } from "bun:sqlite";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -75,7 +76,8 @@ interface Tokens {
 async function connect(who: Browser, name = "ChatGPT"): Promise<Tokens> {
   const client = await clientId({ client_name: name, redirect_uris: [CALLBACK] });
   const ticket = await ticketFor(client);
-  const allowed = (await (await who.fetch(`/api/connect/${ticket}/allow`, { method: "POST", body: {} })).json()) as { redirectTo: string };
+  const { account } = (await (await who.fetch(`/api/connect/${ticket}`)).json()) as ConnectRequest;
+  const allowed = (await (await who.fetch(`/api/connect/${ticket}/allow`, { method: "POST", body: { account: account!.email } })).json()) as { redirectTo: string };
   const code = new URL(allowed.redirectTo).searchParams.get("code")!;
   const response = await token({ grant_type: "authorization_code", client_id: client, redirect_uri: CALLBACK, code, code_verifier: VERIFIER });
   expect(response.status).toBe(200);
@@ -189,8 +191,8 @@ describe("the page that asks", () => {
     const who = await as(maja);
     const client = await clientId();
     const used = await ticketFor(client);
-    expect((await who.fetch(`/api/connect/${used}/allow`, { method: "POST", body: {} })).status).toBe(200);
-    const again = await who.fetch(`/api/connect/${used}/allow`, { method: "POST", body: {} });
+    expect((await who.fetch(`/api/connect/${used}/allow`, { method: "POST", body: { account: maja.email } })).status).toBe(200);
+    const again = await who.fetch(`/api/connect/${used}/allow`, { method: "POST", body: { account: maja.email } });
     expect(await again.json()).toEqual({ error: "connect-late" });
     expect((await who.fetch(`/api/connect/${used}`)).status).toBe(404);
 
@@ -204,10 +206,19 @@ describe("the page that asks", () => {
 
   test("allowing needs a login, and no other site may do it", async () => {
     const ticket = await ticketFor(await clientId());
-    expect((await new Browser(app.url).fetch(`/api/connect/${ticket}/allow`, { method: "POST", body: {} })).status).toBe(401);
+    expect((await new Browser(app.url).fetch(`/api/connect/${ticket}/allow`, { method: "POST", body: { account: maja.email } })).status).toBe(401);
     const who = await as(maja);
     const crossSite = await who.fetch(`/api/connect/${ticket}/allow`, { method: "POST", body: {}, headers: { Origin: "https://evil.example" } });
     expect(crossSite.status).toBe(403);
+  });
+
+  test("another account logged in meanwhile is not connected", async () => {
+    const who = await as(maja);
+    const ticket = await ticketFor(await clientId());
+    const response = await who.fetch(`/api/connect/${ticket}/allow`, { method: "POST", body: { account: "anna@example.com" } });
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: "account-changed" });
+    expect((await who.fetch(`/api/connect/${ticket}`)).status).toBe(200);
   });
 
   test("\"Avbryt\" connects nothing and leads back", async () => {
@@ -248,7 +259,7 @@ describe("tokens", () => {
     expect(await auth(provider, { serverUrl: at("/mcp") })).toBe("REDIRECT");
     const asked = await fetch(sentTo!, { redirect: "manual" });
     const ticket = location(asked).replace("/connect/", "");
-    const allowed = (await (await who.fetch(`/api/connect/${ticket}/allow`, { method: "POST", body: {} })).json()) as { redirectTo: string };
+    const allowed = (await (await who.fetch(`/api/connect/${ticket}/allow`, { method: "POST", body: { account: maja.email } })).json()) as { redirectTo: string };
     const back = new URL(allowed.redirectTo).searchParams;
     expect(await auth(provider, { serverUrl: at("/mcp"), authorizationCode: back.get("code")!, iss: back.get("iss")! })).toBe("AUTHORIZED");
     const client = await reader((saved as { access_token: string }).access_token);
@@ -260,7 +271,7 @@ describe("tokens", () => {
     const who = await as(maja);
     const client = await clientId();
     const ticket = await ticketFor(client);
-    const allowed = (await (await who.fetch(`/api/connect/${ticket}/allow`, { method: "POST", body: {} })).json()) as { redirectTo: string };
+    const allowed = (await (await who.fetch(`/api/connect/${ticket}/allow`, { method: "POST", body: { account: maja.email } })).json()) as { redirectTo: string };
     const code = new URL(allowed.redirectTo).searchParams.get("code")!;
     const exchange = { grant_type: "authorization_code", client_id: client, redirect_uri: CALLBACK, code, code_verifier: VERIFIER };
     const first = (await (await token(exchange)).json()) as Tokens;
@@ -352,7 +363,7 @@ describe("on the account's own page", () => {
     const response = await who.fetch(`/api/account/assistants/${before!.id}`, { method: "DELETE" });
     expect(response.status).toBe(200);
     expect(await assistants(who)).toEqual([]);
-    expect(client.callTool({ name: "list_quizzes", arguments: {} })).rejects.toThrow();
+    await expect(client.callTool({ name: "list_quizzes", arguments: {} })).rejects.toThrow();
   });
 
   test("logging out keeps it, deleting the account ends it", async () => {
@@ -362,7 +373,21 @@ describe("on the account's own page", () => {
     await reader(tokens.access_token);
     const again = await as(maja);
     await again.fetch("/api/account", { method: "DELETE" });
-    expect(reader(tokens.access_token)).rejects.toThrow();
+    await expect(reader(tokens.access_token)).rejects.toThrow();
+  });
+
+  test("a new password says whether assistants were disconnected", async () => {
+    const who = new Browser(at("/"));
+    const email = "anna@example.com";
+    await who.logIn({ email, name: "Anna Ek", given_name: "Anna" });
+    const db = new Database(join(dataDir, "kohaat.sqlite"));
+    db.query("UPDATE users SET password_hash = ? WHERE email = ?").run(await Bun.password.hash("hemligt-nog-1"), email);
+    db.close();
+    await connect(who);
+    const change = async (current: string, password: string) =>
+      (await who.fetch("/api/account/password", { method: "PUT", body: { current, password } })).json();
+    expect(await change("hemligt-nog-1", "hemligt-nog-2")).toEqual({ disconnected: true });
+    expect(await change("hemligt-nog-2", "hemligt-nog-3")).toEqual({ disconnected: false });
   });
 
   test("needs a login", async () => {

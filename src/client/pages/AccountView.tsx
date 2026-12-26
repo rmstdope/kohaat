@@ -72,10 +72,6 @@ interface RowProps extends AccountViewProps {
   details: AccountDetails;
 }
 
-interface RowProps extends AccountViewProps {
-  details: AccountDetails;
-}
-
 function NameRow(props: RowProps) {
   const { details, open, busy, name, nameProblem, nameError } = props;
   const words = texts.account.name;

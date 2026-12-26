@@ -8,7 +8,7 @@ import { texts } from "../client/texts";
 import type { User } from "../shared/api";
 import type { Accounts } from "./accounts";
 import type { Connections } from "./connections";
-import { siteOrigin } from "./http";
+import { HttpError, siteOrigin } from "./http";
 import { resourceMetadataPath } from "./oauth";
 import type { Quizzes } from "./quizzes";
 
@@ -55,8 +55,10 @@ export function createMcp({ accounts, connections, quizzes, revision }: McpConte
         let quiz;
         try {
           quiz = quizzes.get(id, user);
-        } catch {
-          return notFound;
+        } catch (error) {
+          if (error instanceof HttpError && error.code === "not-found") return notFound;
+          console.error(error);
+          throw error;
         }
         return answer({
           title: quiz.title,
