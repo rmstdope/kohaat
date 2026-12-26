@@ -1,0 +1,178 @@
+<!doctype html>
+<!--
+  The house frame of a detailed drawing (cb-buko; the agreed look is docs/ui/cb-buko-tabs.html and
+  cb-buko-states.html). scripts/ux-sheet fills the two marker lines below; nothing else writes here.
+  Every class starts with `ux-' and only `body' is styled by element, so what is drawn inside a tab
+  keeps the product's own look.
+-->
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>What happens to an assistant connected while it could only read? · AI assistants can write, change, delete and share your quizzes</title>
+<style>
+  body{margin:0;padding:1px 8px;background:#f4f4f5}
+  .ux-page{max-width:980px;margin:14px auto 30px;background:#fff;border:1px solid #e4e4e7;border-radius:10px}
+  .ux-head,.ux-tabs,.ux-intro{font-family:system-ui,-apple-system,sans-serif;line-height:normal;text-align:left;color:#18181b}
+  .ux-head{padding:14px 16px 0}
+  .ux-work{font-size:12px;color:#71717a;text-transform:uppercase;letter-spacing:.04em}
+  .ux-heading{margin:2px 0 10px;font-size:19px}
+  .ux-tabrow{position:relative}
+  .ux-tabrow::before,.ux-tabrow::after{content:"";position:absolute;top:0;bottom:1px;width:44px;pointer-events:none;opacity:0}
+  .ux-tabrow::before{left:0;background:linear-gradient(to left,rgba(255,255,255,0),#fff)}
+  .ux-tabrow::after{right:0;background:linear-gradient(to right,rgba(255,255,255,0),#fff)}
+  .ux-tabrow.ux-more-left::before,.ux-tabrow.ux-more-right::after{opacity:1}
+  .ux-tabs{display:flex;gap:4px;border-bottom:1px solid #e4e4e7;padding:0 16px;overflow-x:auto}
+  .ux-tab{flex:none;border:0;border-radius:0;background:none;margin:0;font:inherit;font-size:14px;padding:8px 12px;color:#52525b;border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap}
+  .ux-tab[aria-selected="true"]{color:#18181b;border-bottom-color:#7c3aed;font-weight:600}
+  .ux-tag{display:inline-block;font-size:11px;border-radius:999px;padding:1px 7px;margin-left:6px;font-weight:600}
+  .ux-rec{background:#ede9fe;color:#5b21b6}
+  .ux-agreed{background:#dcfce7;color:#166534}
+  .ux-panel[hidden]{display:none!important}
+  .ux-intro{padding:12px 16px 4px}
+  .ux-name{margin:0;font-size:16px}
+  .ux-cost{margin:3px 0 0;font-size:13px;color:#52525b}
+  .ux-why{margin:3px 0 0;font-size:13px;color:#5b21b6}
+  .ux-draw{padding:12px 16px 16px}
+</style></head><body>
+
+<style>
+.app{font-family:system-ui,sans-serif;font-size:16px;line-height:1.4;background:#10243e;color:#fff;border-radius:8px;overflow:hidden;padding-bottom:24px;text-align:left}
+.app *{box-sizing:border-box}
+.app .top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:12px 16px;background:rgb(0 0 0/.25)}
+.app .top b{font-size:20px}.app .top .nav{flex:1;display:flex;gap:16px}.app .top .nav span{opacity:.75}.app .top .nav span.on{opacity:1;border-bottom:2px solid #ffb703}
+.app .top .who{opacity:.75;overflow-wrap:anywhere}
+.app .pg{width:min(704px,100% - 32px);margin:24px auto 0;display:flex;flex-direction:column;gap:16px}
+.app .cen{width:min(448px,100% - 32px);margin:0 auto;padding:40px 0 16px;text-align:center}
+.app .cen .card{text-align:left;margin:20px 0 16px}
+.app .logo{font-size:56px;font-weight:700;line-height:1.2}
+.app h1,.app h2{margin:0;color:#fff;font-weight:700}.app h1{font-size:32px;line-height:1.4}.app h2{font-size:24px;line-height:1.4}
+.app p{margin:0;font-size:16px}
+.app .r{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px}.app .g{flex:1;overflow-wrap:anywhere}.app .g.w{min-width:180px}
+.app .rows{display:flex;flex-direction:column;gap:8px}
+.app .card{background:rgb(255 255 255/.1);border-radius:12px;padding:16px 20px;display:flex;flex-direction:column;gap:12px}
+.app .m{opacity:.7}.app .sm{font-size:14.4px}
+.app .b{font:600 16px/1.4 system-ui,sans-serif;padding:9.6px 16px;border-radius:8px;border:1px solid transparent;background:#ffb703;color:#10243e;white-space:nowrap}
+.app .b.q{background:transparent;border-color:rgb(255 255 255/.25);color:#fff;font-weight:400}.app .b.q.d{color:#ff8a80}.app .b.red{background:#ff8a80;color:#3b0a05}.app .b.off{opacity:.5}
+.app .bad{font-size:12px;padding:1.6px 8px;border-radius:16px;border:1px solid rgb(255 255 255/.25);white-space:nowrap}
+.app .seg{display:flex}.app .seg span{padding:6px 14px;border:1px solid rgb(255 255 255/.25)}
+.app .seg span:first-child{border-radius:8px 0 0 8px}.app .seg span:last-child{border-radius:0 8px 8px 0;border-left:0}
+.app .seg span.on{background:#ffb703;border-color:#ffb703;color:#10243e;font-weight:700}
+.app .foc{outline:3px solid #ffb703;outline-offset:2px}
+.app .err,.app .ok{padding:8px 12px;border-radius:8px;background:rgb(0 0 0/.25)}.app .err{color:#ff8a80}.app .ok{color:#7dffa0}
+.app .lk{color:#ffb703;text-decoration:underline}
+.app .goo{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:44px;padding:10px 16px;border-radius:8px;border:1px solid #747775;background:#fff;color:#1f1f1f;font:500 16px/1.4 Roboto,system-ui,sans-serif}
+.app .goo svg{width:20px;height:20px;flex:none}.app .goo.off{opacity:.5}
+.cap{font:600 14px/1.4 system-ui,sans-serif;color:#3f3f46;margin:20px 0 6px}.cap:first-child{margin-top:0}
+.app .f{display:flex;flex-direction:column;gap:4px;font-size:14.4px}
+.app .in{display:flex;align-items:center;gap:8px;min-height:44px;padding:9.6px 12px;border-radius:8px;border:1px solid rgb(255 255 255/.25);background:rgb(0 0 0/.25);font-size:16px;overflow-wrap:anywhere}
+.app .in .v{flex:1;min-width:0}.app .in.code{justify-content:center;font-size:32px;letter-spacing:.3em;padding-left:.7em;font-variant-numeric:tabular-nums;min-height:64px}
+.app .wide{display:block;width:100%;text-align:center}
+.app .or{display:flex;align-items:center;gap:12px;opacity:.7}.app .or::before,.app .or::after{content:"";flex:1;border-top:1px solid rgb(255 255 255/.35)}
+.app .hint{opacity:.7;font-size:14.4px}
+.app .bad2{color:#ff8a80;font-size:14.4px}
+.mail{font-family:system-ui,sans-serif;font-size:16px;line-height:1.5;background:#fff;color:#1f1f1f;border:1px solid #d4d4d8;border-radius:8px;max-width:520px;overflow:hidden;text-align:left}
+.mail .hd{background:#f4f4f5;padding:12px 16px;font-size:14px;border-bottom:1px solid #e4e4e7}.mail .hd b{display:block;font-size:16px}
+.mail .bd{padding:16px}.mail p{margin:0 0 12px}.mail .cd{font-size:32px;font-weight:700;letter-spacing:.12em;margin:4px 0 12px}
+
+.app .top .who.lkk{opacity:1;color:#ffb703;text-decoration:underline}
+.app .top .who.on{opacity:1;border-bottom:2px solid #ffb703}
+.app .ar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}.app .ar .t{flex:1 1 130px;min-width:0;overflow-wrap:anywhere}
+.app .ar .t strong{display:block}
+.ph{max-width:360px}
+.app .slim{max-width:416px;display:flex;flex-direction:column;gap:12px}
+.app .ico{width:18px;height:18px;vertical-align:-3px;margin-right:6px}
+
+.app .stp{margin:0;padding-left:24px;display:flex;flex-direction:column;gap:12px}.app .stp li{padding-left:4px}
+.app .in.ad{font-family:ui-monospace,Menlo,monospace;font-size:14.4px}
+.app .adr{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;margin-top:6px}.app .adr .in{flex:1 1 250px;min-width:0;max-width:100%}.app .adr .b{align-self:center}
+.app .ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}.app .ul li{display:flex;gap:10px}.app .ul i{font-style:normal;flex:none;width:18px;text-align:center}
+.app .gd{color:#7dffa0}.app .no{color:#ff8a80}
+.app .cn{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding-top:12px;border-top:1px solid rgb(255 255 255/.15)}.app .cn .t{flex:1 1 150px;min-width:0;overflow-wrap:anywhere}.app .cn strong{display:block}
+.two{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}.two>div{flex:1 1 300px;min-width:0}
+
+.chat{font:16px/1.5 system-ui,sans-serif;background:#fff;color:#1f1f1f;border:1px solid #d4d4d8;border-radius:8px;padding:16px;max-width:560px;text-align:left}
+.chat p{margin:0 0 10px}.chat .you{background:#f4f4f5;border-radius:12px;padding:10px 14px;margin-left:15%}.chat ul{margin:0 0 4px;padding-left:22px}
+.chat .tool{border:1px solid #d4d4d8;border-radius:8px;padding:6px 12px;font-size:14px;color:#52525b}
+</style>
+<div class="ux-page">
+<header class="ux-head">
+<div class="ux-work">AI assistants can write, change, delete and share your quizzes</div>
+<h1 class="ux-heading">What happens to an assistant connected while it could only read?</h1>
+</header>
+<div class="ux-tabrow"><div class="ux-tabs" role="tablist">
+<button type="button" class="ux-tab" role="tab" data-ux-tab="A" id="ux-tab-A" aria-controls="ux-panel-A" aria-selected="true" tabindex="0">A — It goes on reading until connected again<span class="ux-tag ux-rec">Recommended</span><span class="ux-tag ux-agreed">Agreed</span></button>
+<button type="button" class="ux-tab" role="tab" data-ux-tab="B" id="ux-tab-B" aria-controls="ux-panel-B" aria-selected="false" tabindex="-1">B — Everything old is disconnected once</button>
+<button type="button" class="ux-tab" role="tab" data-ux-tab="C" id="ux-tab-C" aria-controls="ux-panel-C" aria-selected="false" tabindex="-1">C — It can change things at once</button>
+</div></div>
+<section class="ux-panel" role="tabpanel" id="ux-panel-A" aria-labelledby="ux-tab-A">
+<div class="ux-intro">
+<h2 class="ux-name">A — It goes on reading until connected again<span class="ux-tag ux-rec">Recommended</span><span class="ux-tag ux-agreed">Agreed</span></h2>
+<p class="ux-cost">An older connection carries an extra line until it has been connected again.</p>
+<p class="ux-why">Recommended: it gets only what the person said yes to, and nothing stops working</p>
+</div>
+<div class="ux-draw">
+<div class="cap">In "Mitt konto"</div><div class="app"><div class="top"><b>Kohaat</b><span class="nav"><span class="">Quiz</span></span><span class="who on"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>Karin</span><span class="b q">Logga ut</span></div><div class="pg"><h1>Mitt konto</h1><div class="card"><h2 style="font-size:17.6px">AI-assistenter</h2><p>De här kan läsa och ändra dina quiz, och läsa dem som andra har delat.</p><div class="cn"><div class="t"><strong>ChatGPT</strong><span class="m sm">Ansluten 26 december 2026. Användes senast i dag.</span></div><span class="b q d">Koppla från</span></div><div class="cn"><div class="t"><strong>Claude Code</strong><span class="m sm">Ansluten 3 november 2026. Användes senast 12 november 2026.</span><div class="sm" style="margin-top:4px">Kan bara läsa. Anslut den igen för att den ska kunna ändra.</div></div><span class="b q d">Koppla från</span></div><div class="r"><span class="b q">Anslut en till</span><span class="b q">Stäng</span></div></div></div></div><div class="cap">In the assistant</div><div class="chat"><p class="you">Gör ett quiz om rymden med tio frågor.</p><p class="tool">Kohaat · Skapa quiz</p><p>Jag får bara läsa dina quiz. Anslut Kohaat igen och tryck på Tillåt, så kan jag skapa det.</p></div>
+</div>
+</section>
+<section class="ux-panel" role="tabpanel" id="ux-panel-B" aria-labelledby="ux-tab-B" hidden>
+<div class="ux-intro">
+<h2 class="ux-name">B — Everything old is disconnected once</h2>
+<p class="ux-cost">An assistant that worked yesterday stops working until it is connected again, even for reading.</p>
+</div>
+<div class="ux-draw">
+<div class="cap">In "Mitt konto", the day it arrives</div><div class="app"><div class="top"><b>Kohaat</b><span class="nav"><span class="">Quiz</span></span><span class="who on"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>Karin</span><span class="b q">Logga ut</span></div><div class="pg"><h1>Mitt konto</h1><div class="card"><div class="r" style="align-items:flex-start;flex-wrap:nowrap"><div class="g"><h2 style="font-size:17.6px">AI-assistenter</h2><p class="m" style="margin-top:4px">Låt en AI-assistent läsa och ändra dina quiz.</p></div><span class="b q">Anslut</span></div></div></div></div><div class="cap">In the assistant</div><div class="chat"><p class="you">Vilka quiz har jag?</p><p>Kohaat är inte anslutet längre. Anslut det igen, så kan jag läsa och ändra dina quiz.</p></div>
+</div>
+</section>
+<section class="ux-panel" role="tabpanel" id="ux-panel-C" aria-labelledby="ux-tab-C" hidden>
+<div class="ux-intro">
+<h2 class="ux-name">C — It can change things at once</h2>
+<p class="ux-cost">Somebody who agreed to &quot;kan inte ändra eller ta bort något&quot; gets an assistant that can, without being asked.</p>
+</div>
+<div class="ux-draw">
+<div class="cap">In "Mitt konto"</div><div class="app"><div class="top"><b>Kohaat</b><span class="nav"><span class="">Quiz</span></span><span class="who on"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>Karin</span><span class="b q">Logga ut</span></div><div class="pg"><h1>Mitt konto</h1><div class="card"><h2 style="font-size:17.6px">AI-assistenter</h2><p>De här kan läsa och ändra dina quiz, och läsa dem som andra har delat.</p><div class="cn"><div class="t"><strong>Claude Code</strong><span class="m sm">Ansluten 3 november 2026. Användes senast 12 november 2026.</span></div><span class="b q d">Koppla från</span></div><div class="r"><span class="b q">Anslut en till</span><span class="b q">Stäng</span></div></div></div></div><div class="cap">In the assistant</div><div class="chat"><p class="you">Gör ett quiz om rymden med tio frågor.</p><p class="tool">Kohaat · Skapa quiz</p><p>Klart! Rymden finns nu bland dina quiz. Det har tio frågor och är privat.</p></div>
+</div>
+</section>
+</div>
+<script>
+// Tabs: one panel on screen, the left and right arrow keys move between them, nothing persists.
+(function(){
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('.ux-tabs > .ux-tab'));
+  if (!tabs.length) return;
+  var row = tabs[0].parentNode, wrap = row.parentNode;
+  function selected(){ return tabs.findIndex(function(t){ return t.getAttribute('aria-selected') === 'true'; }); }
+  // A faded edge on whichever side has tabs out of view.
+  function fade(){
+    wrap.classList.toggle('ux-more-left', row.scrollLeft > 1);
+    wrap.classList.toggle('ux-more-right', row.scrollLeft + row.clientWidth < row.scrollWidth - 1);
+  }
+  // Scrolls the row alone: scrollIntoView would move the page too.
+  function reveal(tab){
+    var t = tab.getBoundingClientRect(), r = row.getBoundingClientRect();
+    if (t.left < r.left) row.scrollLeft -= r.left - t.left + 16;
+    else if (t.right > r.right) row.scrollLeft += t.right - r.right + 16;
+    fade();
+  }
+  function select(i){
+    tabs.forEach(function(t, n){
+      t.setAttribute('aria-selected', n === i ? 'true' : 'false');
+      t.tabIndex = n === i ? 0 : -1;
+      document.getElementById(t.getAttribute('aria-controls')).hidden = n !== i;
+    });
+    reveal(tabs[i]);
+  }
+  tabs.forEach(function(t, i){ t.addEventListener('click', function(){ select(i); }); });
+  document.addEventListener('keydown', function(e){
+    var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (!step || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    // A control a drawing carries (a field, a button, a slider) keeps its own arrows.
+    if (e.target.closest && e.target.closest('.ux-draw')) return;
+    e.preventDefault();
+    var focused = tabs.indexOf(document.activeElement) >= 0;
+    var i = (selected() + step + tabs.length) % tabs.length;
+    select(i);
+    if (focused) tabs[i].focus({preventScroll: true});
+  });
+  row.addEventListener('scroll', fade);
+  window.addEventListener('resize', fade);
+  window.addEventListener('load', function(){ reveal(tabs[selected()]); });
+  reveal(tabs[selected()]);
+})();
+</script></body></html>
