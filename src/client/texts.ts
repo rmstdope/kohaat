@@ -330,6 +330,12 @@ export const texts = {
     unsaved: "Osparade ändringar",
     back: "Tillbaka till alla quiz",
     confirmLeave: "Du har osparade ändringar. Vill du lämna sidan ändå?",
+    changedElsewhere:
+      "Quizet har ändrats på ett annat ställe sedan du öppnade det. Om du sparar försvinner de ändringarna. Om du hämtar det nya försvinner det du har skrivit här.",
+    takeNew: "Hämta det nya",
+    saveAnyway: "Spara ändå",
+    goneElsewhere: "Quizet har tagits bort på ett annat ställe. Det du har skrivit finns bara här.",
+    saveAsNew: "Spara som nytt quiz",
     problems: {
       title: "Quizet behöver en titel (högst 100 tecken).",
       description: "Beskrivningen får vara högst 500 tecken.",

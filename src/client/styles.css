@@ -867,6 +867,15 @@ button.open-game:focus {
   padding: 0;
 }
 
+/* The words first; in a narrow window the buttons wrap beneath them. */
+.savebar.asking {
+  flex-wrap: wrap;
+}
+
+.savebar.asking .grow {
+  flex: 1 1 16rem;
+}
+
 /* Home */
 
 .pin-input {
